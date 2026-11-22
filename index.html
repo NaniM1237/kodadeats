@@ -615,6 +615,15 @@
     </div>
   </div>
 
+  <!-- ================= LIVE ADMIN ANNOUNCEMENT / TOWN NOTICE BANNER ================= -->
+  <div id="adminTownNoticeBanner" class="hidden bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 text-slate-950 px-4 py-2.5 text-xs font-black shadow-md flex items-center justify-between gap-2 z-40 sticky top-14 border-b border-amber-600/30">
+    <div class="flex items-center gap-2 max-w-4xl mx-auto truncate">
+      <span class="text-base shrink-0 animate-bounce">📢</span>
+      <span id="adminTownNoticeText" class="truncate font-black">Live announcement from Eat.in Kodad Admin</span>
+    </div>
+    <button onclick="document.getElementById('adminTownNoticeBanner').classList.add('hidden')" class="text-slate-900 hover:text-black font-black text-xs px-2 py-0.5 rounded-lg bg-black/10">✕</button>
+  </div>
+
   <!-- ================= 1-TAP PWA INSTALL BANNER (Direct Download & Install) ================= -->
   <div id="pwaInstallBanner" class="hidden fixed top-3 inset-x-3 sm:inset-x-auto sm:right-3 z-[60] max-w-sm bg-gradient-to-r from-slate-950 via-slate-900 to-orange-950 text-white p-3.5 rounded-2xl shadow-2xl border border-orange-500/50 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4">
     <div class="flex items-center gap-2.5">
@@ -1146,23 +1155,6 @@
           <span class="text-amber-600 font-black text-base group-hover:translate-x-1 transition shrink-0">➔</span>
         </button>
 
-        <!-- Box 4: Master Admin Portal -->
-        <a href="admin.html" class="w-full text-left p-3.5 rounded-2xl border-2 border-purple-200 hover:border-purple-500 bg-gradient-to-r from-purple-50/80 to-indigo-50/50 hover:from-purple-100/70 hover:to-indigo-100/50 transition group flex items-center justify-between gap-3 shadow-xs">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-2xl shadow-md shadow-purple-600/30 group-hover:scale-105 transition shrink-0">
-              ⚡
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="font-black text-sm text-slate-900 group-hover:text-purple-600 transition">Master Admin Portal</span>
-                <span class="bg-purple-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Owner & Menu</span>
-              </div>
-              <p class="text-xs text-slate-500 font-medium mt-0.5">Live orders radar, add dishes/restaurants & change photos anytime</p>
-            </div>
-          </div>
-          <span class="text-purple-600 font-black text-base group-hover:translate-x-1 transition shrink-0">➔</span>
-        </a>
-
         <div class="pt-2 text-center border-t border-slate-100">
           <button onclick="closeAuthGateModal()" class="text-xs font-bold text-slate-500 hover:text-orange-600 transition">
             Explore Eat.in Stores as Guest ➔
@@ -1203,6 +1195,11 @@
           <button onclick="handleSendCustomerOtp()" class="w-full bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs py-3 rounded-xl shadow-md transition active:scale-95 flex items-center justify-center gap-1.5">
             <span>Send Real SMS OTP</span> ➔
           </button>
+          <div class="text-center pt-1">
+            <button onclick="closeAuthGateModal()" class="text-xs font-bold text-slate-400 hover:text-orange-600 transition">
+              Explore Eat.in Stores as Guest ➔
+            </button>
+          </div>
         </div>
 
         <!-- Customer Step 2: OTP -->
@@ -1451,6 +1448,7 @@
       renderQuickCouponPills();
       applyFilters();
       populateLandmarkDropdowns();
+      applyTownSettings();
       initRealtimeListener();
       checkActiveOrder();
     }
@@ -1489,8 +1487,8 @@
           if (currentUser && currentUser.isLoggedIn && currentUser.phone) {
             console.log('Customer session restored:', currentUser.phone);
           } else {
-            // New / unauthenticated visitor: show 3-box portal selector modal (Customer, Captain, Kitchen)
-            openAuthGateModal('selector');
+            // New / unauthenticated visitor: show Customer Mobile OTP login directly
+            openAuthGateModal('customer');
           }
         }, 400);
       }, 4100);
@@ -2193,9 +2191,10 @@
     function renderCartUI() {
       const count = cart.reduce((acc, c) => acc + c.quantity, 0);
       const subtotal = cart.reduce((acc, c) => acc + (c.price * c.quantity), 0);
-      const deliveryFee = count > 0 ? 30 : 0;
+      const townSettings = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : { deliveryFee: 25, platformFee: 5 };
+      const currentDeliveryFee = count > 0 ? (townSettings.deliveryFee !== undefined ? townSettings.deliveryFee : 25) : 0;
       const discount = activeCoupon ? activeCoupon.discount : 0;
-      const grandTotal = Math.max(0, subtotal + deliveryFee - discount);
+      const grandTotal = Math.max(0, subtotal + currentDeliveryFee - discount);
 
       // Header Badges
       const cartCountBadge = document.getElementById('cartCountBadge');
@@ -2216,6 +2215,8 @@
 
       // Drawer Content
       document.getElementById('billSubtotal').textContent = `₹${subtotal}`;
+      const billDelEl = document.getElementById('billDelivery');
+      if (billDelEl) billDelEl.textContent = count > 0 ? `₹${currentDeliveryFee}` : '₹0';
       document.getElementById('billGrandTotal').textContent = `₹${grandTotal}`;
       document.getElementById('proceedBtnAmount').textContent = `₹${grandTotal}`;
       document.getElementById('step2TotalDisplay').textContent = `₹${grandTotal}`;
@@ -3071,7 +3072,7 @@
         RealtimeBus.logoutUser();
         initUserProfile();
         closeProfileDrawer();
-        openAuthGateModal('selector');
+        openAuthGateModal('customer');
       }
     }
 
@@ -3196,7 +3197,7 @@
     function openProfileDrawer(section = 'profile') {
       const user = RealtimeBus.getCurrentUser();
       if (!user || !user.isLoggedIn || !user.phone) {
-        openAuthGateModal('selector');
+        openAuthGateModal('customer');
         return;
       }
       renderProfileDrawerContent();
@@ -3415,12 +3416,31 @@
       sessionStorage.setItem('kodadeats_pwa_dismissed', 'true');
     }
 
-    // 18. Realtime Listener & Proactive Event Dispatcher
+    // 18. Live Town Settings & Announcement Broadcast Engine
+    function applyTownSettings() {
+      if (!window.RealtimeBus || !RealtimeBus.getTownSettings) return;
+      const settings = RealtimeBus.getTownSettings();
+      const banner = document.getElementById('adminTownNoticeBanner');
+      const textEl = document.getElementById('adminTownNoticeText');
+      if (banner && textEl) {
+        if (settings.announcement && settings.announcement.enabled && settings.announcement.text) {
+          textEl.textContent = settings.announcement.text;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+      renderCartUI();
+    }
+
+    // 19. Realtime Listener & Proactive Event Dispatcher
     function initRealtimeListener() {
       // Auto-request browser push notifications
       if (RealtimeBus && RealtimeBus.requestNotificationPermission) {
         RealtimeBus.requestNotificationPermission();
       }
+
+      applyTownSettings();
 
       RealtimeBus.on((event) => {
         if (!activeOrderId) activeOrderId = RealtimeBus.getActiveOrderId();
@@ -3436,7 +3456,7 @@
 
           if (event.type === 'ACCEPTED' || (event.type === 'ORDER_UPDATED' && event.payload.status === 'ACCEPTED')) {
             showProactiveToast("🍳 Kitchen Confirmed!", `${restName} is preparing your food freshly.`, "👨‍🍳");
-          } else if (event.type === 'ASSIGNED' || (event.type === 'ORDER_UPDATED' && event.payload.status === 'ASSIGNED')) {
+          } else if (event.type === 'CAPTAIN_ASSIGNED' || event.type === 'ASSIGNED' || (event.type === 'ORDER_UPDATED' && event.payload.status === 'CAPTAIN_ASSIGNED')) {
             showProactiveToast("🛵 Captain Assigned!", `Captain ${riderName} is heading to pick up your order.`, "🛵");
           } else if (event.type === 'PICKED_UP' || (event.type === 'ORDER_UPDATED' && event.payload.status === 'PICKED_UP')) {
             showProactiveToast("🚀 Order on the way!", `Captain ${riderName} picked up your meal and is speeding to you!`, "🛵");
@@ -3447,16 +3467,34 @@
             if (RealtimeBus.Sounds && RealtimeBus.Sounds.playSuccessChime) {
               RealtimeBus.Sounds.playSuccessChime();
             }
-          } else if (event.type === 'ORDER_CANCELLED' || event.type === 'CANCELLED') {
+          } else if (event.type === 'ORDER_CANCELLED' || event.type === 'CANCELLED' || (event.type === 'ORDER_UPDATED' && event.payload.status === 'CANCELLED')) {
             showProactiveToast("⚠️ Order Cancelled", event.payload.cancelReason || "Your order was cancelled.", "❌");
           }
         }
 
-        if (event.type === 'RESTAURANT_SAVED' || event.type === 'PRODUCT_SAVED' || event.type === 'RESTAURANT_STATUS_CHANGED') {
+        // Live Menu & Dishes synchronization from Admin Portal
+        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED') {
+          console.log('[Realtime] Admin updated menu/dishes. Live re-rendering...');
+          applyFilters();
+          renderCravingsShowcase();
+          showProactiveToast("🍽️ Menu Updated!", "Dishes, prices and photos updated live by Admin.", "ℹ️");
+        }
+
+        // Live Restaurant Open/Closed status synchronization from Admin Portal
+        if (event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANT_STATUS_CHANGED') {
+          console.log('[Realtime] Admin updated restaurant status. Live re-rendering...');
           renderRestaurants();
           applyFilters();
+          showProactiveToast("🏪 Store Status Updated!", "Restaurant availability updated live.", "ℹ️");
         }
-        if (event.type === 'ORDER_DELIVERED' || event.type === 'ORDER_CANCELLED') {
+
+        // Live Town Settings & Announcement Broadcast from Admin Portal
+        if (event.type === 'TOWN_SETTINGS_UPDATED') {
+          console.log('[Realtime] Admin updated town delivery settings / flash broadcast...');
+          applyTownSettings();
+        }
+
+        if (event.type === 'ORDER_DELIVERED' || event.type === 'ORDER_CANCELLED' || event.type === 'ORDER_STATUS_CHANGED') {
           checkActiveOrder();
           renderProfileDrawerContent();
         }

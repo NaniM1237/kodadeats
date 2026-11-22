@@ -18,6 +18,39 @@ const RealtimeBus = (function() {
   const STORAGE_KEY_RESTAURANTS = 'kodadeats_dynamic_restaurants';
   const STORAGE_KEY_PRODUCTS = 'kodadeats_dynamic_products';
   const STORAGE_KEY_REST_STATUS = 'eatin_restaurant_status';
+  const STORAGE_KEY_TOWN_SETTINGS = 'kodadeats_town_settings';
+
+  const DEFAULT_TOWN_SETTINGS = {
+    deliveryFee: 25,
+    platformFee: 5,
+    captainPayout: 30,
+    minOrderValue: 99,
+    townName: 'Kodad',
+    isServiceActive: true,
+    announcement: {
+      enabled: false,
+      text: '⚡ Fast delivery active across all Kodad landmarks!',
+      type: 'info'
+    }
+  };
+
+  function getTownSettings() {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY_TOWN_SETTINGS);
+      if (stored) return { ...DEFAULT_TOWN_SETTINGS, ...JSON.parse(stored) };
+    } catch (e) {}
+    return { ...DEFAULT_TOWN_SETTINGS };
+  }
+
+  function saveTownSettings(newSettings) {
+    const current = getTownSettings();
+    const merged = { ...current, ...newSettings };
+    try {
+      localStorage.setItem(STORAGE_KEY_TOWN_SETTINGS, JSON.stringify(merged));
+    } catch (e) {}
+    emit('TOWN_SETTINGS_UPDATED', merged);
+    return merged;
+  }
 
   // Authorized Admin Mobile Numbers (Restricted to Owner only)
   const ADMIN_AUTHORIZED_PHONES = ['9640103505', '9182348241'];
@@ -123,6 +156,33 @@ const RealtimeBus = (function() {
         });
       } catch (e) {
         console.warn('Audio play error:', e);
+      }
+    },
+
+    // Loud, urgent emergency delay & incident alert siren (distinct pulsating emergency alarm)
+    playIncidentAlertSiren: function() {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        // High-pitched rapid alternating sweep between 850Hz and 1500Hz with sawtooth waveform
+        [0, 0.16, 0.32, 0.48, 0.64, 0.80].forEach((startTime, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          const startFreq = idx % 2 === 0 ? 1350 : 850;
+          const endFreq = idx % 2 === 0 ? 1500 : 750;
+          osc.frequency.setValueAtTime(startFreq, now + startTime);
+          osc.frequency.linearRampToValueAtTime(endFreq, now + startTime + 0.14);
+          gain.gain.setValueAtTime(0.65, now + startTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + startTime + 0.15);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startTime);
+          osc.stop(now + startTime + 0.16);
+        });
+      } catch (e) {
+        console.warn('Incident Audio play error:', e);
       }
     },
 
@@ -553,6 +613,29 @@ const RealtimeBus = (function() {
     try {
       localStorage.setItem(STORAGE_KEY_CAPTAINS, JSON.stringify(captains));
     } catch (e) {}
+    emit('CAPTAINS_UPDATED', captains);
+  }
+
+  function setCaptainDutyStatus(captainId, isOnDuty) {
+    const captains = getCaptains();
+    const cap = captains.find(c => c.id === captainId);
+    if (cap) {
+      cap.isOnDuty = !!isOnDuty;
+      saveCaptains(captains);
+      const current = getCurrentCaptain();
+      if (current && current.id === captainId) {
+        current.isOnDuty = !!isOnDuty;
+        setCurrentCaptain(current);
+      }
+      return cap;
+    }
+    return null;
+  }
+
+  function deleteCaptain(captainId) {
+    let captains = getCaptains().filter(c => c.id !== captainId);
+    saveCaptains(captains);
+    return true;
   }
 
   function getCurrentCaptain() {
@@ -649,7 +732,30 @@ const RealtimeBus = (function() {
     const baseList = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.restaurants) ? KODAD_DATA.restaurants : [];
     const map = new Map();
     baseList.forEach(r => map.set(r.id, { ...r }));
-    list.forEach(r => map.set(r.id, { ...(map.get(r.id) || {}), ...r }));
+
+    // Merge custom added / modified restaurants from localStorage
+    list.forEach(r => {
+      const base = map.get(r.id);
+      if (base) {
+        // If stored name has corrupted question marks or mojibake, prioritize clean base name
+        const isCorrupt = !r.name || r.name.includes('???') || r.name.includes('à°') || /\([^\)]*\?\?[^\)]*\)/.test(r.name);
+        const cleanName = isCorrupt ? base.name : r.name;
+        map.set(r.id, {
+          ...base,
+          ...r,
+          name: cleanName,
+          cuisine: (r.cuisine && !r.cuisine.includes('???') && !r.cuisine.includes('à°')) ? r.cuisine : base.cuisine,
+          badge: (r.badge && !r.badge.includes('???') && !r.badge.includes('à°')) ? r.badge : base.badge
+        });
+      } else {
+        const cleanName = (r.name || 'Partner Kitchen').replace(/\s*\([^)]*[\?]+[^)]*\)/g, '').replace(/[\?]+/g, '').trim();
+        map.set(r.id, {
+          ...r,
+          name: cleanName || 'Partner Kitchen'
+        });
+      }
+    });
+
     const merged = Array.from(map.values());
 
     return merged.map(r => ({
@@ -682,6 +788,25 @@ const RealtimeBus = (function() {
     if (idx >= 0) list[idx] = newRest; else list.push(newRest);
     try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(list)); } catch (e) {}
     if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = list;
+
+    // Synchronize restName across any stored products belonging to this restaurant
+    try {
+      const storedProds = localStorage.getItem(STORAGE_KEY_PRODUCTS);
+      if (storedProds) {
+        const prodList = JSON.parse(storedProds);
+        let updatedProds = false;
+        prodList.forEach(p => {
+          if (p.restId === id) {
+            p.restName = newRest.name;
+            updatedProds = true;
+          }
+        });
+        if (updatedProds) {
+          localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(prodList));
+        }
+      }
+    } catch (e) {}
+
     emit('RESTAURANT_SAVED', newRest);
     return newRest;
   }
@@ -700,7 +825,21 @@ const RealtimeBus = (function() {
     const map = new Map();
     baseList.forEach(p => map.set(p.id, { ...p }));
     list.forEach(p => map.set(p.id, { ...(map.get(p.id) || {}), ...p }));
-    return Array.from(map.values());
+
+    // Build restaurant ID to name lookup from dynamic getRestaurants() so user edits to restaurant names reflect immediately
+    const restLookup = new Map();
+    try {
+      const allRests = (typeof getRestaurants === 'function') ? getRestaurants() : ((typeof KODAD_DATA !== 'undefined' && KODAD_DATA.restaurants) ? KODAD_DATA.restaurants : []);
+      allRests.forEach(r => restLookup.set(r.id, r.name));
+    } catch (e) {}
+
+    return Array.from(map.values()).map(p => {
+      const resolvedRestName = restLookup.get(p.restId) || (p.restName ? p.restName.replace(/\s*\([^)]*[\?]+[^)]*\)/g, '').replace(/[\?]+/g, '').trim() : 'Partner Kitchen');
+      return {
+        ...p,
+        restName: resolvedRestName
+      };
+    });
   }
 
   function saveProduct(data) {
@@ -717,6 +856,8 @@ const RealtimeBus = (function() {
       isVeg: data.isVeg !== undefined ? !!data.isVeg : true,
       rating: data.rating || 4.8,
       description: data.description || 'Freshly prepared hot & delicious.',
+      badge: data.badge || (data.isVeg ? 'Pure Veg' : 'Bestseller'),
+      inStock: data.inStock !== false,
       image: data.image || 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80'
     };
     const idx = list.findIndex(p => p.id === id);
@@ -936,6 +1077,34 @@ _Please prepare and dispatch KodadEats Captain!_`;
     Sounds.playSuccessChime();
     emit('ORDER_PLACED', newOrder);
     return newOrder;
+  }
+
+  function updateOrderStatus(orderId, newStatus, extraData = {}) {
+    const order = getOrderById(orderId);
+    if (!order) return null;
+    const oldStatus = order.status;
+    order.status = newStatus;
+    order.updatedAt = Date.now();
+    if (!Array.isArray(order.history)) order.history = [];
+    order.history.push({
+      status: newStatus,
+      title: extraData.title || `Status updated to ${newStatus.replace('_', ' ')} by Admin`,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+    Object.assign(order, extraData);
+    upsertOrder(order);
+
+    emit('ORDER_UPDATED', order);
+    emit('ORDER_STATUS_CHANGED', { orderId, oldStatus, newStatus, order });
+    emit(newStatus, order);
+
+    sendApiRequest(`/api/orders/${orderId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus, ...extraData })
+    });
+
+    return order;
   }
 
   function acceptOrder(orderId, prepTimeMinutes = 20) {
@@ -1283,6 +1452,8 @@ _Please prepare and dispatch KodadEats Captain!_`;
     saveCustomerProfile,
     getCaptains,
     saveCaptains,
+    setCaptainDutyStatus,
+    deleteCaptain,
     getCurrentCaptain,
     setCurrentCaptain,
     logoutCaptain,
@@ -1290,6 +1461,8 @@ _Please prepare and dispatch KodadEats Captain!_`;
     getCaptainByPhone,
     switchCaptain,
     registerCaptain,
+    getTownSettings,
+    saveTownSettings,
     getRestaurants,
     saveRestaurant,
     deleteRestaurant,
@@ -1299,6 +1472,7 @@ _Please prepare and dispatch KodadEats Captain!_`;
     saveProduct,
     deleteProduct,
     deleteProducts,
+    updateOrderStatus,
     captainAcceptOrder,
     captainDeclineOrder,
     getUserOrderHistory,

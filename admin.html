@@ -19,6 +19,11 @@
       50% { background-color: #1d4ed8; }
     }
     .siren-active { animation: alertFlash 1s infinite; }
+    @keyframes incidentFlash {
+      0%, 100% { background-color: #dc2626; box-shadow: 0 0 25px rgba(220, 38, 38, 0.85); }
+      50% { background-color: #991b1b; box-shadow: 0 0 10px rgba(153, 27, 27, 0.5); }
+    }
+    .incident-siren-active { animation: incidentFlash 0.8s infinite; }
     #adminLiveMap { height: 260px; width: 100%; border-radius: 1.25rem; z-index: 10; }
   </style>
 </head>
@@ -59,6 +64,34 @@
           ← Back to Customer App
         </a>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= AUTONOMOUS INCIDENT & DELAY ALERT BANNER ================= -->
+  <div id="incidentAlertBanner" class="hidden incident-siren-active text-white p-4 shadow-2xl flex flex-wrap items-center justify-between gap-3 sticky top-0 z-[60] border-b-4 border-red-950">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-white/20 text-white flex items-center justify-center text-2xl shadow-inner shrink-0 animate-bounce">
+        🚨
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-black uppercase tracking-wider text-white">OPERATIONAL BOTTLENECK / DELAY WATCHDOG</h3>
+          <span id="incidentSeverityBadge" class="bg-black/50 text-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">SLA Breached</span>
+        </div>
+        <p id="incidentBannerText" class="text-xs text-red-100 font-medium">Order delayed! Kitchen or Rider SLA breached in Kodad.</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="stopIncidentSiren()" class="bg-white text-red-900 hover:bg-slate-100 font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5">
+        <span>🔕</span>
+        <span>Mute Siren</span>
+      </button>
+      <button onclick="resolveCurrentIncident()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs px-3.5 py-2 rounded-xl transition shadow-md">
+        ✓ Clear Alert
+      </button>
+      <button onclick="scrollToDelayedOrder()" class="bg-black/40 hover:bg-black/60 text-white font-black text-xs px-4 py-2 rounded-xl transition border border-white/20">
+        Fix Order ➔
+      </button>
     </div>
   </div>
 
@@ -114,9 +147,13 @@
 
       <!-- Quick Actions -->
       <div class="flex items-center gap-2.5">
-        <button onclick="testOrderSiren()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 flex items-center gap-1.5 transition">
+        <button onclick="testOrderSiren()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 flex items-center gap-1.5 transition" title="Test New Order Chime">
           <span>🔊</span>
-          <span class="hidden sm:inline">Test Siren</span>
+          <span class="hidden sm:inline">Order Siren</span>
+        </button>
+        <button onclick="testIncidentSiren()" class="bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold px-3 py-2 rounded-xl border border-rose-300 flex items-center gap-1.5 transition" title="Test Loud Urgent Incident / Delay Alarm">
+          <span>🚨</span>
+          <span class="hidden sm:inline">Incident Siren</span>
         </button>
         <button onclick="generateSampleOrder()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md shadow-blue-600/25 flex items-center gap-1.5 transition">
           <span>+</span>
@@ -192,20 +229,23 @@
     </div>
 
     <!-- Navigation Tabs -->
-    <div class="flex border-b border-slate-200 gap-6 text-sm font-extrabold">
-      <button onclick="switchTab('orders')" id="tab-orders" class="pb-3 text-blue-600 border-b-2 border-blue-600 transition flex items-center gap-1.5">
+    <div class="flex border-b border-slate-200 gap-6 text-sm font-extrabold overflow-x-auto">
+      <button onclick="switchTab('orders')" id="tab-orders" class="pb-3 text-blue-600 border-b-2 border-blue-600 transition flex items-center gap-1.5 shrink-0">
         <span>⚡ Live Orders Radar</span>
         <span id="tabOrderCountBadge" class="bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full font-black">0</span>
       </button>
-      <button onclick="switchTab('captains')" id="tab-captains" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5">
+      <button onclick="switchTab('captains')" id="tab-captains" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
         <span>🛵 Delivery Captains</span>
         <span id="tabFleetCountBadge" class="bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
       </button>
-      <button onclick="switchTab('customers')" id="tab-customers" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5">
+      <button onclick="switchTab('customers')" id="tab-customers" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
         <span>👥 Customer CRM</span>
       </button>
-      <button onclick="switchTab('menu')" id="tab-menu" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5">
+      <button onclick="switchTab('menu')" id="tab-menu" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
         <span>🍽️ Menu & Stock Manager</span>
+      </button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
+        <span>⚙️ Town Ops & Broadcast</span>
       </button>
     </div>
 
@@ -228,10 +268,10 @@
         </div>
         <div class="flex items-center gap-2">
           <input id="adminFleetSearch" type="text" oninput="renderCaptainsFleet(this.value)" placeholder="🔍 Search Rider ID, Name, Phone..." class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs">
-          <a href="captain.html" target="_blank" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2 rounded-xl transition shadow-sm flex items-center gap-1.5 shrink-0">
+          <button onclick="openAddCaptainModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2 rounded-xl transition shadow-sm flex items-center gap-1.5 shrink-0">
             <span>+</span>
-            <span>Register / Open Captain App</span>
-          </a>
+            <span>Add Captain</span>
+          </button>
         </div>
       </div>
 
@@ -283,11 +323,21 @@
           </button>
         </div>
 
+        <!-- Restaurant Search Bar -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+          <div class="relative flex-1">
+            <span class="absolute left-3 top-2.5 text-xs text-slate-400">🔍</span>
+            <input id="adminPartnerSearchInput" type="text" oninput="renderAdminPartners(this.value)" placeholder="Search restaurant or dhaba by name, cuisine, phone, or location..." class="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-8 py-2 text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs">
+            <button type="button" onclick="document.getElementById('adminPartnerSearchInput').value=''; renderAdminPartners();" class="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold" title="Clear">✕</button>
+          </div>
+          <span id="adminPartnerCountBadge" class="text-[11px] font-bold text-slate-500 self-center px-1 shrink-0">Showing 27 restaurants</span>
+        </div>
+
         <div id="adminPartnersList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
 
       <!-- Section 2: Dish Menus with Live Search & Image Management -->
-      <div class="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-xs space-y-4">
+      <div id="section-dishes" class="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h3 class="font-black text-base text-slate-900 flex items-center gap-2">
@@ -309,6 +359,18 @@
           </div>
         </div>
 
+        <!-- Interactive Restaurant Filter Buttons (Scrollable Chips) -->
+        <div class="space-y-1.5 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-[10px] font-black text-slate-600 uppercase tracking-wider flex items-center gap-1">
+              <span>🏪</span>
+              <span>Filter by Restaurant Buttons:</span>
+            </label>
+            <span class="text-[10px] font-bold text-slate-400">Click any restaurant button to view its dishes</span>
+          </div>
+          <div id="adminDishRestPills" class="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 scrollbar-thin"></div>
+        </div>
+
         <!-- Dish Filters & Instant Search -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200">
           <div>
@@ -316,8 +378,8 @@
             <input id="adminDishSearchInput" type="text" oninput="renderAdminDishes()" placeholder="Type dish name (e.g. Biryani, Talakaya...)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs">
           </div>
           <div>
-            <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">🏪 Filter by Restaurant</label>
-            <select id="adminDishRestFilter" onchange="renderAdminDishes()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 shadow-xs">
+            <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">🏪 Filter by Restaurant Dropdown</label>
+            <select id="adminDishRestFilter" onchange="selectDishRestFilter(this.value)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 shadow-xs">
               <option value="ALL">All Restaurants & Dhabas</option>
             </select>
           </div>
@@ -354,7 +416,158 @@
       </div>
     </div>
 
+    <!-- ================= TAB 5: TOWN OPERATIONS & BROADCAST ================= -->
+    <div id="view-settings" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-200 shadow-xs">
+        <div>
+          <h3 class="font-black text-lg text-slate-900 flex items-center gap-2">
+            <span>⚙️</span>
+            <span>Central Town Operations & Global Broadcast</span>
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">Control pricing, delivery fees, service state & push announcements across Customer, Kitchen and Captain portals in real time.</p>
+        </div>
+        <button onclick="saveAndBroadcastSettings()" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs px-4 py-2.5 rounded-xl shadow-md shadow-blue-600/30 transition flex items-center gap-1.5 active:scale-95 shrink-0">
+          <span>⚡</span>
+          <span>Broadcast Changes to All Portals</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Fees & Payouts Card -->
+        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <span class="text-xl">💰</span>
+            <h4 class="font-black text-sm text-slate-900">Town Delivery & Payout Fees</h4>
+          </div>
+
+          <div class="space-y-3.5 text-xs">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Customer Delivery Fee (₹):</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                <input id="settingDeliveryFee" type="number" min="0" max="150" value="25" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs font-bold focus:outline-none focus:border-blue-500">
+              </div>
+              <span class="text-[10px] text-slate-400 block mt-0.5">Charged to customer on checkout across Kodad (Default: ₹25)</span>
+            </div>
+
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Platform Convenience Fee (₹):</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                <input id="settingPlatformFee" type="number" min="0" max="50" value="5" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs font-bold focus:outline-none focus:border-blue-500">
+              </div>
+              <span class="text-[10px] text-slate-400 block mt-0.5">App platform charge per order (Default: ₹5)</span>
+            </div>
+
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Captain Rider Commission Payout (₹ / order):</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                <input id="settingCaptainPayout" type="number" min="10" max="150" value="30" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs font-bold focus:outline-none focus:border-blue-500">
+              </div>
+              <span class="text-[10px] text-slate-400 block mt-0.5">Credited to rider wallet upon OTP delivery (Default: ₹30)</span>
+            </div>
+
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Minimum Order Value for Checkout (₹):</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                <input id="settingMinOrderValue" type="number" min="0" max="500" value="99" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-2 text-xs font-bold focus:outline-none focus:border-blue-500">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Town Status & Flash Announcement Card -->
+        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <span class="text-xl">📢</span>
+            <h4 class="font-black text-sm text-slate-900">Town Service State & Flash Announcement</h4>
+          </div>
+
+          <div class="space-y-3.5 text-xs">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Town Service Operating Status:</label>
+              <select id="settingServiceActive" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-blue-500">
+                <option value="true">🟢 Town Service Open (Taking Live Orders)</option>
+                <option value="false">🔴 Town Service Paused (Heavy Rain / Night Pause)</option>
+              </select>
+              <span class="text-[10px] text-slate-400 block mt-0.5">If paused, customers in Kodad see a gentle warning banner.</span>
+            </div>
+
+            <div class="pt-1">
+              <label class="flex items-center gap-2 cursor-pointer font-black text-slate-800">
+                <input id="settingAnnouncementEnabled" type="checkbox" class="accent-blue-600 w-4 h-4 rounded">
+                <span>Display Flash Announcement Banner on Customer App</span>
+              </label>
+            </div>
+
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Live Announcement Text:</label>
+              <textarea id="settingAnnouncementText" rows="3" placeholder="e.g. ⚡ Special Offer: Free delivery on biryani orders above ₹299 across Kodad town today!" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-xs font-semibold focus:outline-none focus:border-blue-500"></textarea>
+              <span class="text-[10px] text-slate-400 block mt-0.5">Appears immediately across all active customer screens in real time without reloading.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 p-4 rounded-3xl flex flex-wrap items-center justify-between gap-3 text-xs text-blue-950">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">📡</span>
+          <div>
+            <h5 class="font-black text-xs text-blue-900">100% Real-Time Centralized Synchronization</h5>
+            <p class="text-[11px] text-blue-700">Any menu edit, price change, restaurant open/close toggle, or fee update immediately syncs to all phones in Kodad.</p>
+          </div>
+        </div>
+        <button onclick="saveAndBroadcastSettings()" class="bg-blue-600 hover:bg-blue-700 text-white font-black px-4 py-2.5 rounded-xl transition shadow-md shadow-blue-600/25 active:scale-95">
+          Apply & Broadcast Now ➔
+        </button>
+      </div>
+    </div>
+
   </main>
+
+  <!-- ================= ADD CAPTAIN MODAL ================= -->
+  <div id="addCaptainModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h4 class="font-black text-base text-slate-900 flex items-center gap-2">
+          <span>🛵</span>
+          <span>Register New Delivery Captain</span>
+        </h4>
+        <button onclick="closeAddCaptainModal()" class="text-slate-400 font-bold hover:text-slate-600">✕</button>
+      </div>
+
+      <form onsubmit="submitAddCaptain(event)" class="space-y-3">
+        <div>
+          <label class="text-[11px] font-black text-slate-700 uppercase tracking-wider block mb-1">Rider Full Name *</label>
+          <input id="captainFormName" required type="text" placeholder="e.g. Ramesh Goud" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+        </div>
+
+        <div>
+          <label class="text-[11px] font-black text-slate-700 uppercase tracking-wider block mb-1">Mobile Number *</label>
+          <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus-within:border-blue-500">
+            <span class="text-xs font-black text-slate-400 pr-2 border-r border-slate-200">+91</span>
+            <input id="captainFormPhone" required type="tel" maxlength="10" placeholder="9848012345" class="w-full bg-transparent pl-2 text-xs font-bold text-slate-800 focus:outline-none font-mono">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-black text-slate-700 uppercase tracking-wider block mb-1">Bike / Vehicle Details</label>
+          <input id="captainFormVehicle" type="text" placeholder="e.g. Hero Splendor (TS-05-AB-1234)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+        </div>
+
+        <div class="pt-3 flex gap-2">
+          <button type="button" onclick="closeAddCaptainModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-3 rounded-xl transition">
+            Cancel
+          </button>
+          <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md transition">
+            Save Captain ➔
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- ================= ADD PARTNER MODAL ================= -->
   <div id="addPartnerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
@@ -747,6 +960,10 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
   <script>
     let currentAssignOrderId = null;
     let sirenInterval = null;
+    let incidentSirenInterval = null;
+    let activeIncidents = [];
+    let currentIncidentOrderId = null;
+    let mutedIncidentOrderIds = new Set();
     let adminMap = null;
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -755,9 +972,14 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
       renderCaptainsFleet();
       renderCustomerCRM();
       renderMenuControl();
+      renderTownSettingsControl();
       updateKPICounters();
       initAdminRealtime();
       initAdminLiveMap();
+
+      // Launch Autonomous Operations Watchdog (checks every 12 seconds)
+      runOperationsWatchdog();
+      setInterval(runOperationsWatchdog, 12000);
     });
 
     function checkAdminAccess() {
@@ -847,15 +1069,35 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
     }
 
     function switchTab(tabName) {
-      ['orders', 'captains', 'customers', 'menu'].forEach(t => {
-        document.getElementById(`view-${t}`).classList.add('hidden');
-        document.getElementById(`tab-${t}`).classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
-        document.getElementById(`tab-${t}`).classList.add('text-slate-500');
+      ['orders', 'captains', 'customers', 'menu', 'settings'].forEach(t => {
+        const el = document.getElementById(`view-${t}`);
+        if (el) el.classList.add('hidden');
+        const tabEl = document.getElementById(`tab-${t}`);
+        if (tabEl) {
+          tabEl.classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
+          tabEl.classList.add('text-slate-500');
+        }
       });
 
-      document.getElementById(`view-${tabName}`).classList.remove('hidden');
-      document.getElementById(`tab-${tabName}`).classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
-      document.getElementById(`tab-${tabName}`).classList.remove('text-slate-500');
+      const activeView = document.getElementById(`view-${tabName}`);
+      if (activeView) activeView.classList.remove('hidden');
+      const activeTab = document.getElementById(`tab-${tabName}`);
+      if (activeTab) {
+        activeTab.classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+        activeTab.classList.remove('text-slate-500');
+      }
+
+      if (tabName === 'menu') {
+        renderMenuControl();
+      } else if (tabName === 'orders') {
+        renderOrders();
+      } else if (tabName === 'captains') {
+        renderCaptainsFleet();
+      } else if (tabName === 'customers') {
+        renderCustomerCRM();
+      } else if (tabName === 'settings') {
+        renderTownSettingsControl();
+      }
     }
 
     function renderOrders() {
@@ -880,6 +1122,8 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
         const isAssigned = order.status === 'CAPTAIN_ASSIGNED';
         const isDelivered = order.status === 'DELIVERED';
 
+        const orderIncident = activeIncidents.find(inc => inc.orderId === order.id);
+
         let badgeBg = 'bg-slate-100 text-slate-800';
         if (isNew) badgeBg = 'bg-red-100 text-red-700 font-black border border-red-300 animate-pulse';
         if (isAccepted) badgeBg = 'bg-amber-100 text-amber-800 font-bold';
@@ -887,18 +1131,49 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
         if (order.status === 'PICKED_UP') badgeBg = 'bg-purple-100 text-purple-800 font-bold';
         if (isDelivered) badgeBg = 'bg-emerald-100 text-emerald-800 font-bold';
 
+        const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+        const orderRestName = (order.restaurant && typeof order.restaurant === 'object' && order.restaurant.name) 
+          ? order.restaurant.name 
+          : (typeof order.restaurant === 'string' 
+              ? (allRests.find(r => r.id === order.restaurant)?.name || order.restaurant) 
+              : (allRests.find(r => r.id === (order.restaurantId || order.restaurant?.id))?.name || 'Partner Kitchen'));
+
+        const cardBorder = orderIncident 
+          ? 'border-2 border-red-500 shadow-xl ring-2 ring-red-400 bg-red-50/20' 
+          : (isNew ? 'border-red-400 shadow-lg ring-1 ring-red-400' : 'border-slate-200');
+
         return `
-          <div id="order-card-${order.id}" class="bg-white rounded-3xl p-4 md:p-5 border ${isNew ? 'border-red-400 shadow-lg ring-1 ring-red-400' : 'border-slate-200'} transition shadow-xs space-y-3">
+          <div id="order-card-${order.id}" class="bg-white rounded-3xl p-4 md:p-5 ${cardBorder} transition shadow-xs space-y-3">
             
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div class="flex items-center gap-2">
                 <span class="font-black text-base text-slate-900">#${order.id}</span>
                 <span class="text-xs text-slate-500">• ${order.timeFormatted || 'Today'}</span>
-                <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">
-                  🏪 ${order.restaurant.name}
+                <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full" title="${orderRestName}">
+                  🏪 ${orderRestName}
                 </span>
+                ${orderIncident ? `
+                  <span class="text-[11px] font-black bg-red-600 text-white px-2.5 py-0.5 rounded-full animate-pulse flex items-center gap-1">
+                    🚨 ${orderIncident.severity} (${orderIncident.elapsedMinutes}m)
+                  </span>
+                ` : ''}
               </div>
               <span class="text-xs px-3 py-1 rounded-full ${badgeBg}">
+                ● ${order.status.replace('_', ' ')}
+              </span>
+            </div>
+
+            ${orderIncident ? `
+              <div class="bg-red-50 border border-red-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-red-900">
+                <div class="flex items-center gap-2 font-semibold">
+                  <span class="text-xl">⚠️</span>
+                  <span>${orderIncident.message}</span>
+                </div>
+                <button onclick="resolveCurrentIncident()" class="bg-red-600 text-white font-bold px-3 py-1.5 rounded-xl shrink-0 hover:bg-red-700 transition">
+                  Acknowledge
+                </button>
+              </div>
+            ` : ''}
                 ● ${order.status.replace('_', ' ')}
               </span>
             </div>
@@ -991,6 +1266,24 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
               ` : ''}
             </div>
 
+            <!-- Central Admin Master Status Override -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 bg-slate-50/80 -mx-4 -mb-4 md:-mx-5 md:-mb-5 p-3 rounded-b-3xl">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-black text-slate-700">⚡ Master Status Override:</span>
+                <select onchange="adminForceOrderStatus('${order.id}', this.value)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-black text-slate-800 shadow-xs focus:outline-none focus:border-blue-500">
+                  <option value="PLACED" ${order.status === 'PLACED' ? 'selected' : ''}>PLACED (New Order)</option>
+                  <option value="ACCEPTED" ${order.status === 'ACCEPTED' ? 'selected' : ''}>ACCEPTED (Kitchen Prep)</option>
+                  <option value="PREPARING" ${order.status === 'PREPARING' ? 'selected' : ''}>PREPARING (Cooking)</option>
+                  <option value="READY_FOR_PICKUP" ${order.status === 'READY_FOR_PICKUP' ? 'selected' : ''}>READY FOR PICKUP (Food Ready)</option>
+                  <option value="CAPTAIN_ASSIGNED" ${order.status === 'CAPTAIN_ASSIGNED' ? 'selected' : ''}>CAPTAIN ASSIGNED (Dispatched)</option>
+                  <option value="PICKED_UP" ${order.status === 'PICKED_UP' ? 'selected' : ''}>PICKED UP (Food Collected)</option>
+                  <option value="DELIVERED" ${order.status === 'DELIVERED' ? 'selected' : ''}>DELIVERED (Completed)</option>
+                  <option value="CANCELLED" ${order.status === 'CANCELLED' ? 'selected' : ''}>CANCELLED (Cancelled)</option>
+                </select>
+              </div>
+              <span class="text-[10px] text-slate-400 font-semibold">Instantly updates Customer, Kitchen & Captain screens</span>
+            </div>
+
           </div>
         `;
       }).join('');
@@ -1070,6 +1363,16 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
       updateKPICounters();
     }
 
+    function adminForceOrderStatus(orderId, newStatus) {
+      if (confirm(`Change order #${orderId} status to "${newStatus.replace('_', ' ')}"?\n\nThis will immediately reflect live across Customer App, Kitchen Portal and Captain Portal.`)) {
+        RealtimeBus.updateOrderStatus(orderId, newStatus);
+        renderOrders();
+        updateKPICounters();
+      } else {
+        renderOrders();
+      }
+    }
+
     function renderCaptainsFleet(searchQuery = '') {
       const fleet = RealtimeBus.getCaptains();
       const container = document.getElementById('captainsFleetContainer');
@@ -1097,6 +1400,9 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
         `;
         return;
       }
+
+      const townSettings = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : { captainPayout: 30 };
+      const payout = townSettings.captainPayout || 30;
 
       container.innerHTML = filtered.map(c => `
         <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-xs space-y-3">
@@ -1128,8 +1434,8 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
               <span class="font-bold text-slate-900">${c.ordersCompleted !== undefined ? c.ordersCompleted : (c.completedTrips || 0)}</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-slate-500">Earnings (₹30/trip):</span>
-              <span class="font-black text-blue-600">₹${c.earningsTotal !== undefined ? c.earningsTotal : (c.earnings || (c.ordersCompleted || 0) * 30)}</span>
+              <span class="text-slate-500">Earnings (₹${payout}/trip):</span>
+              <span class="font-black text-blue-600">₹${c.earningsTotal !== undefined ? c.earningsTotal : (c.earnings || (c.ordersCompleted || 0) * payout)}</span>
             </div>
           </div>
 
@@ -1141,8 +1447,62 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
               💬 WhatsApp
             </a>
           </div>
+
+          <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+            <button onclick="toggleAdminCaptainDuty('${c.id}')" class="flex-1 ${c.isOnDuty === false ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} border text-[11px] font-bold py-1.5 rounded-xl transition flex items-center justify-center gap-1">
+              <span>${c.isOnDuty === false ? '🟢' : '⚪'}</span>
+              <span>${c.isOnDuty === false ? 'Set On Duty' : 'Set Offline'}</span>
+            </button>
+            <button onclick="deleteAdminCaptain('${c.id}', '${c.name.replace(/'/g, "\\'")}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition" title="Delete Captain">
+              🗑️
+            </button>
+          </div>
         </div>
       `).join('');
+    }
+
+    function toggleAdminCaptainDuty(captainId) {
+      const cap = RealtimeBus.getCaptainById(captainId);
+      if (cap) {
+        const nextDuty = (cap.isOnDuty === false) ? true : false;
+        RealtimeBus.setCaptainDutyStatus(captainId, nextDuty);
+        renderCaptainsFleet();
+      }
+    }
+
+    function deleteAdminCaptain(captainId, name) {
+      if (confirm(`Remove Captain "${name}" (${captainId}) from active Kodad fleet?\n\nThis will immediately remove the captain account.`)) {
+        RealtimeBus.deleteCaptain(captainId);
+        renderCaptainsFleet();
+      }
+    }
+
+    function openAddCaptainModal() {
+      document.getElementById('addCaptainModal').classList.remove('hidden');
+    }
+
+    function closeAddCaptainModal() {
+      document.getElementById('addCaptainModal').classList.add('hidden');
+    }
+
+    function submitAddCaptain(e) {
+      e.preventDefault();
+      const name = document.getElementById('captainFormName').value.trim();
+      const phone = document.getElementById('captainFormPhone').value.replace(/\D/g, '').slice(-10);
+      const vehicle = document.getElementById('captainFormVehicle').value.trim() || 'Hero Splendor (Kodad)';
+
+      if (phone.length < 10) {
+        alert("Please enter a valid 10-digit mobile number!");
+        return;
+      }
+
+      RealtimeBus.registerCaptain({ name, phone, vehicle });
+      closeAddCaptainModal();
+      document.getElementById('captainFormName').value = '';
+      document.getElementById('captainFormPhone').value = '';
+      document.getElementById('captainFormVehicle').value = '';
+      renderCaptainsFleet();
+      alert(`✅ Captain "${name}" registered successfully and added to live Kodad fleet!`);
     }
 
     function renderCustomerCRM() {
@@ -1213,24 +1573,100 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
       `).join('');
     }
 
+    // ================= TOWN OPERATIONS & GLOBAL BROADCAST =================
+    function renderTownSettingsControl() {
+      const settings = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : {
+        deliveryFee: 25,
+        platformFee: 5,
+        captainPayout: 30,
+        minOrderValue: 99,
+        isServiceActive: true,
+        announcement: { enabled: false, text: '' }
+      };
+
+      const delFeeInput = document.getElementById('settingDeliveryFee');
+      if (delFeeInput) delFeeInput.value = settings.deliveryFee !== undefined ? settings.deliveryFee : 25;
+
+      const platFeeInput = document.getElementById('settingPlatformFee');
+      if (platFeeInput) platFeeInput.value = settings.platformFee !== undefined ? settings.platformFee : 5;
+
+      const payoutInput = document.getElementById('settingCaptainPayout');
+      if (payoutInput) payoutInput.value = settings.captainPayout !== undefined ? settings.captainPayout : 30;
+
+      const minOrderInput = document.getElementById('settingMinOrderValue');
+      if (minOrderInput) minOrderInput.value = settings.minOrderValue !== undefined ? settings.minOrderValue : 99;
+
+      const serviceSelect = document.getElementById('settingServiceActive');
+      if (serviceSelect) serviceSelect.value = settings.isServiceActive !== false ? 'true' : 'false';
+
+      const annCb = document.getElementById('settingAnnouncementEnabled');
+      if (annCb) annCb.checked = !!(settings.announcement && settings.announcement.enabled);
+
+      const annText = document.getElementById('settingAnnouncementText');
+      if (annText) annText.value = (settings.announcement && settings.announcement.text) ? settings.announcement.text : '';
+    }
+
+    function saveAndBroadcastSettings() {
+      const deliveryFee = Number(document.getElementById('settingDeliveryFee')?.value) || 25;
+      const platformFee = Number(document.getElementById('settingPlatformFee')?.value) || 5;
+      const captainPayout = Number(document.getElementById('settingCaptainPayout')?.value) || 30;
+      const minOrderValue = Number(document.getElementById('settingMinOrderValue')?.value) || 99;
+      const isServiceActive = document.getElementById('settingServiceActive')?.value === 'true';
+      const announcementEnabled = !!document.getElementById('settingAnnouncementEnabled')?.checked;
+      const announcementText = document.getElementById('settingAnnouncementText')?.value.trim() || '';
+
+      RealtimeBus.saveTownSettings({
+        deliveryFee,
+        platformFee,
+        captainPayout,
+        minOrderValue,
+        isServiceActive,
+        announcement: {
+          enabled: announcementEnabled,
+          text: announcementText
+        }
+      });
+
+      alert("⚡ SUCCESS: Town settings & live announcement broadcasted to Customer App, Kitchen Portal & Captain Portal in real time!");
+    }
+
     // ================= IMAGE PREVIEW & FILE READER UTILITIES =================
     function handleImageFileSelect(event, previewId, inputId) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
 
-      // Max 5MB check
-      if (file.size > 5 * 1024 * 1024) {
-        alert("Selected image is larger than 5MB. Please choose a smaller image!");
-        return;
-      }
-
       const reader = new FileReader();
       reader.onload = function(e) {
-        const dataUrl = e.target.result;
-        const preview = document.getElementById(previewId);
-        if (preview) preview.src = dataUrl;
-        const input = document.getElementById(inputId);
-        if (input) input.value = dataUrl;
+        const rawUrl = e.target.result;
+        const img = new Image();
+        img.onload = function() {
+          const maxDim = 640;
+          let width = img.width;
+          let height = img.height;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Compress to lightweight JPEG (~35KB-55KB) so it saves permanently in localStorage without ever exceeding quota
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+          const preview = document.getElementById(previewId);
+          if (preview) preview.src = compressedDataUrl;
+          const input = document.getElementById(inputId);
+          if (input) input.value = compressedDataUrl;
+        };
+        img.src = rawUrl;
       };
       reader.readAsDataURL(file);
     }
@@ -1254,42 +1690,123 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
 
     function populateDishRestFilter() {
       const select = document.getElementById('adminDishRestFilter');
-      if (!select) return;
-      const currentVal = select.value || 'ALL';
+      const pillsContainer = document.getElementById('adminDishRestPills');
       const rests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      
-      let html = '<option value="ALL">All Restaurants & Dhabas</option>';
-      rests.forEach(r => {
-        html += `<option value="${r.id}">${r.name}</option>`;
-      });
-      select.innerHTML = html;
-      select.value = currentVal;
+      const products = (window.RealtimeBus && RealtimeBus.getProducts) ? RealtimeBus.getProducts() : (KODAD_DATA.products || []);
+
+      const countMap = new Map();
+      products.forEach(p => countMap.set(p.restId, (countMap.get(p.restId) || 0) + 1));
+
+      const currentVal = select ? (select.value || 'ALL') : 'ALL';
+
+      if (select) {
+        let html = '<option value="ALL">All Restaurants & Dhabas (' + products.length + ' dishes)</option>';
+        rests.forEach(r => {
+          const c = countMap.get(r.id) || 0;
+          html += `<option value="${r.id}" ${r.id === currentVal ? 'selected' : ''}>${r.name} (${c})</option>`;
+        });
+        select.innerHTML = html;
+        select.value = currentVal;
+      }
+
+      if (pillsContainer) {
+        let pillsHtml = `
+          <button type="button" onclick="selectDishRestFilter('ALL')" data-rest-id="ALL" class="pill-rest-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition flex items-center gap-1.5 ${currentVal === 'ALL' ? 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-400/30' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">
+            <span>🌟 All Stores</span>
+            <span class="text-[10px] ${currentVal === 'ALL' ? 'text-blue-100' : 'text-slate-400'}">(${products.length})</span>
+          </button>
+        `;
+        rests.forEach(r => {
+          const c = countMap.get(r.id) || 0;
+          const isActive = (currentVal === r.id);
+          pillsHtml += `
+            <button type="button" onclick="selectDishRestFilter('${r.id}')" data-rest-id="${r.id}" class="pill-rest-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition flex items-center gap-1.5 ${isActive ? 'bg-blue-600 text-white shadow-xs ring-2 ring-blue-400/30' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">
+              <span class="truncate max-w-[150px]">${r.name}</span>
+              <span class="text-[10px] ${isActive ? 'text-blue-100' : 'text-blue-600 font-bold'}">(${c})</span>
+            </button>
+          `;
+        });
+        pillsContainer.innerHTML = pillsHtml;
+      }
     }
 
-    function renderAdminPartners() {
+    function selectDishRestFilter(restId) {
+      const select = document.getElementById('adminDishRestFilter');
+      if (select) select.value = restId;
+      updateRestFilterPills(restId);
+      renderAdminDishes();
+    }
+
+    function updateRestFilterPills(selectedId) {
+      const pillsContainer = document.getElementById('adminDishRestPills');
+      if (!pillsContainer) return;
+      const buttons = pillsContainer.querySelectorAll('button');
+      buttons.forEach(btn => {
+        const btnRestId = btn.getAttribute('data-rest-id') || 'ALL';
+        const isActive = (btnRestId === selectedId);
+        if (isActive) {
+          btn.className = 'pill-rest-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition flex items-center gap-1.5 bg-blue-600 text-white shadow-xs ring-2 ring-blue-400/30';
+          btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        } else {
+          btn.className = 'pill-rest-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-100';
+        }
+      });
+    }
+
+    function filterDishesByRestaurant(restId) {
+      selectDishRestFilter(restId);
+      const dishesSection = document.getElementById('section-dishes');
+      if (dishesSection) {
+        dishesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function renderAdminPartners(searchQuery = '') {
       const list = document.getElementById('adminPartnersList');
       if (!list) return;
+
+      const q = (searchQuery !== undefined && typeof searchQuery === 'string' ? searchQuery : (document.getElementById('adminPartnerSearchInput')?.value || '')).toLowerCase().trim();
       const rests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      if (!rests || rests.length === 0) {
+      const products = (window.RealtimeBus && RealtimeBus.getProducts) ? RealtimeBus.getProducts() : (KODAD_DATA.products || []);
+
+      const countMap = new Map();
+      products.forEach(p => countMap.set(p.restId, (countMap.get(p.restId) || 0) + 1));
+
+      const filtered = q ? rests.filter(r => {
+        const matchName = (r.name || '').toLowerCase().includes(q);
+        const matchCuisine = (r.cuisine || '').toLowerCase().includes(q);
+        const matchLocation = (r.location || '').toLowerCase().includes(q);
+        const matchPhone = (r.phone || '').includes(q);
+        return matchName || matchCuisine || matchLocation || matchPhone;
+      }) : rests;
+
+      const countBadge = document.getElementById('adminPartnerCountBadge');
+      if (countBadge) {
+        countBadge.textContent = q ? `Showing ${filtered.length} of ${rests.length} restaurants` : `All ${rests.length} partner kitchens`;
+      }
+
+      if (filtered.length === 0) {
         list.innerHTML = `
           <div class="col-span-full py-8 px-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-2">
-            <span class="text-3xl block">🏪</span>
-            <p class="font-extrabold text-xs text-slate-800">No partner kitchens added yet</p>
-            <p class="text-[11px] text-slate-500 max-w-sm mx-auto">Click "+ Add Restaurant / Dhaba" above to add real Kodad Highway Dhabas & Tiffin Centres!</p>
+            <span class="text-3xl block">🔍</span>
+            <p class="font-extrabold text-xs text-slate-800">No restaurants match "${q}"</p>
+            <p class="text-[11px] text-slate-500 max-w-sm mx-auto">Try clearing your search query or add a new restaurant above.</p>
           </div>
         `;
         return;
       }
-      list.innerHTML = rests.map(r => {
+
+      list.innerHTML = filtered.map(r => {
         const isOpen = r.isOpen !== false;
         const img = r.image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=200';
+        const dishCount = countMap.get(r.id) || 0;
         return `
-          <div class="bg-white p-3.5 rounded-2xl border ${isOpen ? 'border-slate-200' : 'border-rose-200 bg-rose-50/30'} shadow-xs flex flex-col justify-between gap-3">
+          <div class="bg-white p-3.5 rounded-2xl border ${isOpen ? 'border-slate-200' : 'border-rose-200 bg-rose-50/30'} shadow-xs flex flex-col justify-between gap-3 transition hover:border-slate-300">
             <div class="flex items-start gap-3 min-w-0">
               <img src="${img}" alt="${r.name}" class="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-100 shadow-xs" onerror="this.src='https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=200'">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
-                  <h5 class="font-black text-xs text-slate-900 truncate">${r.name}</h5>
+                  <h5 class="font-black text-xs md:text-sm text-slate-900 truncate" title="${r.name}">${r.name}</h5>
                   <button onclick="toggleAdminRestStatus('${r.id}')" title="Click to toggle OPEN / CLOSED" class="text-[9px] font-black px-2 py-0.5 rounded-full transition shrink-0 ${
                     isOpen 
                       ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300' 
@@ -1298,19 +1815,25 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
                     ${isOpen ? '🟢 OPEN' : '🔴 CLOSED'}
                   </button>
                 </div>
-                <p class="text-[10px] text-slate-500 truncate">${r.cuisine || 'Multi-Cuisine'} • 📍 ${r.location || 'Kodad'}</p>
+                <p class="text-[10px] text-slate-500 truncate mt-0.5">${r.cuisine || 'Multi-Cuisine'} • 📍 ${r.location || 'Kodad'}</p>
                 <p class="text-[10px] text-blue-600 font-bold mt-0.5">📞 +91 ${r.phone} • ⏰ ${r.timings || '10 AM - 10 PM'}</p>
               </div>
             </div>
 
-            <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-              <button onclick="openEditPartnerModal('${r.id}')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold py-1.5 rounded-xl transition flex items-center justify-center gap-1">
-                <span>✏️</span>
-                <span>Edit & Change Photo</span>
+            <div class="space-y-1.5 pt-2 border-t border-slate-100">
+              <button onclick="filterDishesByRestaurant('${r.id}')" class="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold py-1.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-blue-200" title="Click to filter dishes below for ${r.name}">
+                <span>🍲</span>
+                <span>Filter & Edit Dishes (${dishCount} items)</span>
               </button>
-              <button onclick="deleteAdminPartner('${r.id}', '${r.name.replace(/'/g, "\\'")}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition" title="Delete Restaurant">
-                🗑️
-              </button>
+              <div class="flex items-center gap-2">
+                <button onclick="openEditPartnerModal('${r.id}')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold py-1.5 rounded-xl transition flex items-center justify-center gap-1">
+                  <span>✏️</span>
+                  <span>Edit Name & Photo</span>
+                </button>
+                <button onclick="deleteAdminPartner('${r.id}', '${r.name.replace(/'/g, "\\'")}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition" title="Delete Restaurant">
+                  🗑️
+                </button>
+              </div>
             </div>
           </div>
         `;
@@ -1415,6 +1938,10 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
       const list = document.getElementById('adminMenuList');
       if (!list) return;
 
+      const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+      const restMap = new Map();
+      allRests.forEach(r => restMap.set(r.id, r.name));
+
       const products = (window.RealtimeBus && RealtimeBus.getProducts) ? RealtimeBus.getProducts() : (KODAD_DATA.products || []);
       const searchVal = (document.getElementById('adminDishSearchInput')?.value || '').toLowerCase().trim();
       const restFilter = document.getElementById('adminDishRestFilter')?.value || 'ALL';
@@ -1425,8 +1952,9 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
         if (vegFilter === 'VEG' && !p.isVeg) return false;
         if (vegFilter === 'NONVEG' && p.isVeg) return false;
         if (searchVal) {
+          const rName = restMap.get(p.restId) || p.restName || '';
           const matchName = (p.name || '').toLowerCase().includes(searchVal);
-          const matchRest = (p.restName || '').toLowerCase().includes(searchVal);
+          const matchRest = rName.toLowerCase().includes(searchVal);
           const matchCat = (p.category || '').toLowerCase().includes(searchVal);
           const matchBadge = (p.badge || '').toLowerCase().includes(searchVal);
           if (!matchName && !matchRest && !matchCat && !matchBadge) return false;
@@ -1458,6 +1986,7 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
         const inStock = p.inStock !== false;
         const isSelected = selectedDishIds.has(p.id);
         const img = p.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=100';
+        const dishRestName = restMap.get(p.restId) || p.restName || 'Partner Kitchen';
         return `
           <div class="bg-white p-3.5 rounded-3xl border ${isSelected ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/20' : 'border-slate-200'} shadow-xs flex flex-col justify-between gap-3 transition hover:border-slate-300">
             <div class="flex items-start gap-2.5 min-w-0">
@@ -1473,7 +2002,7 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
                   <span class="text-xs shrink-0">${p.isVeg ? '🟢' : '🔴'}</span>
                   <h5 class="font-bold text-xs text-slate-900 truncate" title="${p.name}">${p.name}</h5>
                 </div>
-                <p class="text-[10px] text-slate-500 truncate mt-0.5">🏪 ${p.restName || 'Partner Kitchen'}</p>
+                <p class="text-[11px] font-bold text-slate-700 truncate mt-0.5" title="${dishRestName}">🏪 ${dishRestName}</p>
                 <div class="flex items-center gap-2 mt-1">
                   <span class="text-xs text-blue-600 font-black">₹${p.price}</span>
                   ${p.originalPrice ? `<span class="text-[10px] text-slate-400 line-through">₹${p.originalPrice}</span>` : ''}
@@ -1899,6 +2428,140 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
       switchTab('orders');
     }
 
+    // ================= AUTONOMOUS OPERATIONS WATCHDOG =================
+    function runOperationsWatchdog() {
+      const orders = RealtimeBus.getAllOrders();
+      const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+      const now = Date.now();
+      const detectedIncidents = [];
+
+      orders.forEach(order => {
+        if (order.status === 'DELIVERED' || order.status === 'CANCELLED') return;
+
+        // Determine timestamp
+        const orderTime = order.createdAt ? new Date(order.createdAt).getTime() : (order.timestamp || now);
+        const elapsedMinutes = Math.max(0, Math.floor((now - orderTime) / 60000));
+
+        const restName = (order.restaurant && typeof order.restaurant === 'object' && order.restaurant.name) 
+          ? order.restaurant.name 
+          : (allRests.find(r => r.id === (order.restaurantId || order.restaurant?.id || order.restaurant))?.name || 'Partner Kitchen');
+
+        // Rule 1: Kitchen Preparation Delay (> 15 minutes without ready status)
+        if ((order.status === 'PLACED' || order.status === 'ACCEPTED' || order.status === 'PREPARING') && elapsedMinutes >= 15) {
+          detectedIncidents.push({
+            orderId: order.id,
+            type: 'KITCHEN_DELAY',
+            severity: elapsedMinutes >= 25 ? 'CRITICAL DELAY' : 'PREP DELAY',
+            message: `⚠️ Kitchen Delay: Order #${order.id} at "${restName}" cooking for ${elapsedMinutes} mins without ready status! Call kitchen partner now.`,
+            order,
+            elapsedMinutes
+          });
+        }
+        // Rule 2: Unassigned Rider Delay (> 8 minutes without captain)
+        else if ((order.status === 'ACCEPTED' || order.status === 'READY_FOR_PICKUP') && (!order.captain && !order.assignedCaptainId) && elapsedMinutes >= 8) {
+          detectedIncidents.push({
+            orderId: order.id,
+            type: 'RIDER_UNASSIGNED',
+            severity: 'RIDER UNASSIGNED',
+            message: `🛵 Rider Delay: Order #${order.id} at "${restName}" has been waiting for captain assignment for ${elapsedMinutes} mins!`,
+            order,
+            elapsedMinutes
+          });
+        }
+        // Rule 3: Delivery Delay (> 25 minutes on route)
+        else if ((order.status === 'PICKED_UP' || order.status === 'OUT_FOR_DELIVERY') && elapsedMinutes >= 25) {
+          detectedIncidents.push({
+            orderId: order.id,
+            type: 'DELIVERY_DELAY',
+            severity: 'DELIVERY OVERDUE',
+            message: `🚨 Delivery SLA Delay: Order #${order.id} with Rider ${order.captain?.name || 'Captain'} on route for ${elapsedMinutes} mins to ${order.customer?.landmark || 'Customer'}!`,
+            order,
+            elapsedMinutes
+          });
+        }
+      });
+
+      activeIncidents = detectedIncidents;
+
+      // Filter out muted incidents
+      const unmuted = activeIncidents.filter(inc => !mutedIncidentOrderIds.has(inc.orderId));
+
+      if (unmuted.length > 0) {
+        triggerIncidentAlert(unmuted[0]);
+      } else if (activeIncidents.length === 0) {
+        stopIncidentSiren();
+      }
+    }
+
+    function triggerIncidentAlert(incident) {
+      currentIncidentOrderId = incident.orderId;
+      const banner = document.getElementById('incidentAlertBanner');
+      if (banner) {
+        banner.classList.remove('hidden');
+        document.getElementById('incidentBannerText').textContent = incident.message;
+        document.getElementById('incidentSeverityBadge').textContent = incident.severity;
+      }
+
+      if (!incidentSirenInterval) {
+        RealtimeBus.Sounds.playIncidentAlertSiren();
+        incidentSirenInterval = setInterval(() => {
+          RealtimeBus.Sounds.playIncidentAlertSiren();
+        }, 3200);
+      }
+    }
+
+    function stopIncidentSiren() {
+      if (incidentSirenInterval) {
+        clearInterval(incidentSirenInterval);
+        incidentSirenInterval = null;
+      }
+      if (currentIncidentOrderId) {
+        mutedIncidentOrderIds.add(currentIncidentOrderId);
+      }
+      const banner = document.getElementById('incidentAlertBanner');
+      if (banner && activeIncidents.length === 0) {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function resolveCurrentIncident() {
+      stopIncidentSiren();
+      const banner = document.getElementById('incidentAlertBanner');
+      if (banner) banner.classList.add('hidden');
+      if (currentIncidentOrderId) {
+        mutedIncidentOrderIds.add(currentIncidentOrderId);
+      }
+      currentIncidentOrderId = null;
+      renderOrders();
+    }
+
+    function scrollToDelayedOrder() {
+      stopIncidentSiren();
+      switchTab('orders');
+      if (currentIncidentOrderId) {
+        const el = document.getElementById(`order-card-${currentIncidentOrderId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-4', 'ring-red-500');
+          setTimeout(() => el.classList.remove('ring-4', 'ring-red-500'), 4000);
+        }
+      }
+    }
+
+    function testIncidentSiren() {
+      RealtimeBus.Sounds.playIncidentAlertSiren();
+      const banner = document.getElementById('incidentAlertBanner');
+      if (banner) {
+        banner.classList.remove('hidden');
+        document.getElementById('incidentBannerText').textContent = "🚨 TEST INCIDENT SIREN: Simulating urgent delay / bottleneck alert! (Loud pulsating siren is active)";
+        document.getElementById('incidentSeverityBadge').textContent = "SIMULATED ALERT";
+      }
+      if (incidentSirenInterval) clearInterval(incidentSirenInterval);
+      incidentSirenInterval = setInterval(() => {
+        RealtimeBus.Sounds.playIncidentAlertSiren();
+      }, 3200);
+    }
+
     function generateSampleOrder() {
       const sampleNames = ['Sita Ramaiah', 'Anil Kumar', 'Pooja Reddy', 'Naveen Goud'];
       const sampleLandmarks = ['Huzurnagar Road, Kodad', 'Bus Stand Circle, Kodad', 'Gandhi Chowk, Kodad'];
@@ -1938,10 +2601,17 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
         if (event.type === 'ORDER_DELIVERED') {
           showDeliveredNotification(event.payload);
         }
+        runOperationsWatchdog();
         renderOrders();
         renderCaptainsFleet();
         renderCustomerCRM();
         updateKPICounters();
+        if (event.type === 'TOWN_SETTINGS_UPDATED') {
+          renderTownSettingsControl();
+        }
+        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'RESTAURANT_STATUS_CHANGED') {
+          renderMenuControl();
+        }
       });
     }
   </script>

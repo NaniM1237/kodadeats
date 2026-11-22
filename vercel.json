@@ -8,6 +8,8 @@
   },
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/owner-hub", "destination": "/admin.html" },
+    { "source": "/admin-ops", "destination": "/admin.html" },
     { "source": "/captain", "destination": "/captain.html" },
     { "source": "/restaurant", "destination": "/restaurant.html" }
   ]

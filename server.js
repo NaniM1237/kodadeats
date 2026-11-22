@@ -97,6 +97,12 @@ app.get('/', (req, res) => {
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'admin.html'));
 });
+app.get('/owner-hub', (req, res) => {
+  res.sendFile(path.join(__dirname, 'admin.html'));
+});
+app.get('/admin-ops', (req, res) => {
+  res.sendFile(path.join(__dirname, 'admin.html'));
+});
 app.get('/captain', (req, res) => {
   res.sendFile(path.join(__dirname, 'captain.html'));
 });

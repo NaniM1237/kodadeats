@@ -174,12 +174,9 @@
         </div>
       </div>
 
-      <div class="text-center pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
+      <div class="text-center pt-2 border-t border-slate-800 text-xs">
         <a href="index.html" class="text-slate-400 hover:text-white font-semibold">
           ← Back to Customer App
-        </a>
-        <a href="admin.html" target="_blank" class="text-blue-400 hover:underline font-bold">
-          Admin Portal ➔
         </a>
       </div>
 
@@ -864,7 +861,16 @@
         if (event.type === 'ORDER_PLACED' && event.payload && event.payload.restaurant && event.payload.restaurant.id === activeRestaurantId) {
           startKitchenSiren(event.payload);
         }
-        if (event.type === 'CAPTAIN_ASSIGNED' || event.type === 'ORDER_PICKED_UP' || event.type === 'ORDER_DELIVERED' || event.type === 'ORDER_UPDATED') {
+        if (event.type === 'CAPTAIN_ASSIGNED' || event.type === 'ORDER_PICKED_UP' || event.type === 'ORDER_DELIVERED' || event.type === 'ORDER_UPDATED' || event.type === 'ORDER_STATUS_CHANGED') {
+          renderRestaurantOrders();
+        }
+        // Live Restaurant Open / Closed status and details update from Admin
+        if (event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED') {
+          loadRestaurantDetails();
+          renderPartnerCards();
+        }
+        // Live Menu updates from Admin
+        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED') {
           renderRestaurantOrders();
         }
       });

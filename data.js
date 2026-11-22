@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Eat.in (కొదాడ ఈట్స్) - Core Catalog, Categories, Geo-Data & Store Registry
  * Ultra-Fast 15-20 Min Delivery across Kodad Town
  */
@@ -185,7 +185,7 @@ const KODAD_DATA = {
   restaurants: [
     {
       id: 'rest-rajahamsa',
-      name: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      name: 'Raja Hamsa Hotel',
       category: 'restaurants',
       cuisine: 'Thalakayya Biryani, Prawns Biryani, Boti Curry, Fish Fry, Natu Kodi & Parota',
       location: 'Below Grand Furniture Showroom, Azad Nagar, NH-65, Kodad',
@@ -197,14 +197,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Rajahamsa Management',
       phone: '9460024026',
-      badge: '👑 Legendary Kodad Biryani',
+      badge: 'ðŸ‘ Legendary Kodad Biryani',
       image: 'rajahamsa-store.webp',
       lat: 16.9978,
       lng: 79.9682
     },
     {
       id: 'rest-kakatiya',
-      name: 'Sumadhura Ruchula Grand Kakatiya Multi-Cuisine Restaurant (à°—à±à°°à°¾à°‚à°¡à± à°•à°¾à°•à°¤à±€à°¯ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      name: 'Sumadhura Ruchula Grand Kakatiya Multi-Cuisine Restaurant',
       category: 'restaurants',
       cuisine: 'Multi-Cuisine, Tandoori Kababs, Starters, Rotis & Veg/Non-Veg Curries',
       location: '2nd Floor, Surya Plaza, Huzur Nagar Road (Opp. Amrutha Hospital), Kodad',
@@ -216,14 +216,33 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Grand Kakatiya Management',
       phone: '7286077779',
-      badge: 'ðŸ‘‘ Authentic Grand Kakatiya',
+      badge: '👑 Authentic Grand Kakatiya',
       image: 'grand-kakatiya-menu-1.png',
       lat: 16.9988,
       lng: 79.9705
     },
     {
+      id: 'rest-charminar',
+      name: 'Charminar Biryani House & Restaurant',
+      category: 'restaurants',
+      cuisine: 'Authentic Hyderabadi Dum Biryani, Chicken 65, Mirchi Ka Salan, Kebabs & Tandoori',
+      location: 'Near Clock Tower & Bus Stand Circle, Kodad',
+      timings: '11:00 AM - 11:00 PM',
+      distance: '0.30 km',
+      deliveryTime: '15-20 mins',
+      rating: 4.9,
+      isOpen: true,
+      isVeg: false,
+      ownerName: 'Charminar House Management',
+      phone: '9640103505',
+      badge: '🍗 Charminar Biryani Hit',
+      image: 'chicken-dum-biryani.jpg',
+      lat: 16.9985,
+      lng: 79.9700
+    },
+    {
       id: 'rest-manikanta',
-      name: 'Manikanta Tiffin Center - Suresh Tiffins (మణికంఠ టిఫిన్ సెంటర్)',
+      name: 'Manikanta Tiffin Center - Suresh Tiffins',
       category: 'tiffins',
       cuisine: '25-Year Iconic Mysore Bonda, Ghee Karam Dosa, Idli Sambar, Poori Masala',
       location: 'Beside Ranga Theatre, Bus Stand Road, Kodad',
@@ -235,14 +254,14 @@ const KODAD_DATA = {
       isVeg: true,
       ownerName: 'Suresh & Manikanta Team',
       phone: '9640103505',
-      badge: '🥞 25 Years Iconic Kodad Landmark',
+      badge: 'ðŸ¥ž 25 Years Iconic Kodad Landmark',
       image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=700&auto=format&fit=crop&q=80',
       lat: 16.9982,
       lng: 79.9698
     },
     {
       id: 'rest-muralikrishna',
-      name: 'Murali Krishna Family Dhaba & AC Restaurant (మురళీ కృష్ణ దాబా)',
+      name: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       cuisine: 'Butter Tandoori Roti, Kadai Chicken, Highway Natu Kodi, Dal Tadka, Kaju Paneer',
       location: 'Near Huzurnagar Road Flyover, Kodad',
@@ -254,14 +273,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Murali Krishna',
       phone: '9640103505',
-      badge: '🫓 Highway Flyover Dhaba Hit',
+      badge: 'ðŸ«“ Highway Flyover Dhaba Hit',
       image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700&auto=format&fit=crop&q=80',
       lat: 16.9935,
       lng: 79.9670
     },
     {
       id: 'rest-mehfil',
-      name: 'Mehfil Arabian Mandi (మెహఫిల్ అరేబియన్ మండి)',
+      name: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       cuisine: 'Faham Chicken Mandi, Juicy Mutton Mandi, Arabian BBQ Platter, Fish Mandi',
       location: 'Huzurnagar Road, Kodad',
@@ -273,14 +292,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Mehfil Management',
       phone: '9640103505',
-      badge: '🫓 Authentic Arabian Mandi',
+      badge: 'ðŸ«“ Authentic Arabian Mandi',
       image: 'https://plus.unsplash.com/premium_photo-1703417465970-e1b71f697cc4?w=700&auto=format&fit=crop&q=80',
       lat: 16.9950,
       lng: 79.9688
     },
     {
       id: 'rest-greenbucket',
-      name: 'Green Bucket Biryani - KDD (గ్రీన్ బకెట్ బిర్యాని)',
+      name: 'Green Bucket Biryani - KDD',
       category: 'restaurants',
       cuisine: 'Mini, Regular & Jumbo Bucket Biryani, Chicken 65, Tangdi Fry',
       location: 'Main Road, Near Clock Tower, Kodad',
@@ -292,14 +311,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Green Bucket Kodad',
       phone: '9640103505',
-      badge: '🍗 Family Bucket Specials',
+      badge: 'ðŸ— Family Bucket Specials',
       image: 'https://images.unsplash.com/photo-1633945274405-b6c8069047b0?w=700&auto=format&fit=crop&q=80',
       lat: 16.9985,
       lng: 79.9695
     },
     {
       id: 'rest-suribabu',
-      name: 'Suri Babu Pulav (సూరి బాబు పులావ్)',
+      name: 'Suri Babu Pulav',
       category: 'restaurants',
       cuisine: 'Andhra Military Chicken Pulav, Raju Gari Mutton Pulav, Bagara Rice with Curry',
       location: 'Mellacheruvu Road, Kodad',
@@ -311,14 +330,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Suri Babu',
       phone: '9640103505',
-      badge: '🥘 Andhra Military Pulav',
+      badge: 'ðŸ¥˜ Andhra Military Pulav',
       image: 'https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=700&auto=format&fit=crop&q=80',
       lat: 16.9910,
       lng: 79.9675
     },
     {
       id: 'rest-chowdary',
-      name: 'Chowdary Family Dabha & Orissa Dhaba (చౌదరి ఫ్యామిలీ దాబా)',
+      name: 'Chowdary Family Dabha & Orissa Dhaba',
       category: 'dhabas',
       cuisine: 'Butter Tandoori Roti, Country Chicken Pulusu, Andhra Egg Curry, Dal Fry',
       location: 'Flyover Junction, NH-65, Kodad',
@@ -330,14 +349,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Chowdary Dhaba',
       phone: '9640103505',
-      badge: '🍗 Roti & Pulav Special',
+      badge: 'ðŸ— Roti & Pulav Special',
       image: 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=700&auto=format&fit=crop&q=80',
       lat: 17.0060,
       lng: 79.9610
     },
     {
       id: 'rest-ruchi',
-      name: 'Ruchi Family Dhaba (రుచి ఫ్యామిలీ దాబా)',
+      name: 'Ruchi Family Dhaba',
       category: 'dhabas',
       cuisine: 'Butter Tandoori Roti, Kadai Chicken, Dal Tadka, Paneer Butter Masala',
       location: 'Highway NH-65 Garden, Kodad',
@@ -349,14 +368,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Ruchi Garden',
       phone: '9640103505',
-      badge: '🫓 Garden Dhaba Special',
+      badge: 'ðŸ«“ Garden Dhaba Special',
       image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=700&auto=format&fit=crop&q=80',
       lat: 17.0045,
       lng: 79.9620
     },
     {
       id: 'rest-midland',
-      name: 'Dine In Mid-Land (మిడ్-ల్యాండ్ రెస్టారెంట్ & ఐస్ క్రీమ్స్)',
+      name: 'Dine In Mid-Land Diner & Ice Creams',
       category: 'bakery',
       cuisine: 'Cold Stone Ice Creams, Thick Shakes, Waffles, Rolls, Multicuisine Diner',
       location: 'NH-65 Bypass Junction, Kodad',
@@ -368,14 +387,14 @@ const KODAD_DATA = {
       isVeg: true,
       ownerName: 'Mid-Land Ice Creams',
       phone: '9640103505',
-      badge: '🍨 Cold Stone Ice Creams',
+      badge: 'ðŸ¨ Cold Stone Ice Creams',
       image: 'https://images.unsplash.com/photo-1501443762994-82bd5dace89a?w=700&auto=format&fit=crop&q=80',
       lat: 17.0160,
       lng: 79.9490
     },
     {
       id: 'rest-srisai',
-      name: 'Sri Sai Surya Food Plaza & 7 Food Court (7 ఫుడ్ కోర్ట్ - హైవే)',
+      name: 'Sri Sai Surya Food Plaza & 7 Food Court',
       category: 'restaurants',
       cuisine: 'Highway Multi-Cuisine, South Indian Thali, Dosa, Tandoor & Curries',
       location: 'NH-65 Bypass Junction, Kodad',
@@ -387,14 +406,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Sri Sai Surya Plaza',
       phone: '9640103505',
-      badge: '🍱 NH-65 Highway Plaza',
+      badge: 'ðŸ± NH-65 Highway Plaza',
       image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=700&auto=format&fit=crop&q=80',
       lat: 17.0150,
       lng: 79.9500
     },
     {
       id: 'rest-foodies',
-      name: 'Foodies (Ravi Bakers Inn) (ఫూడీస్ - రవి బేకర్స్)',
+      name: 'Foodies - Ravi Bakers Inn',
       category: 'bakery',
       cuisine: 'Crispy Burgers, Cheese Pizza, Thick Shakes, Pastries & Fresh Birthday Cakes',
       location: 'Khammam Cross Road, Kodad',
@@ -406,14 +425,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Ravi Bakers',
       phone: '9640103505',
-      badge: '🍔 Pizza, Burgers & Bakery',
+      badge: 'ðŸ” Pizza, Burgers & Bakery',
       image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=700&auto=format&fit=crop&q=80',
       lat: 17.0005,
       lng: 79.9670
     },
     {
       id: 'rest-lahari',
-      name: 'Lahari Hotel (లాహరి హోటల్)',
+      name: 'Lahari Hotel',
       category: 'tiffins',
       cuisine: 'Ghee Karam Dosa, Idli Sambar, Medu Vada, South Indian Afternoon Meals',
       location: 'Old Bus Stand, Kodad',
@@ -425,14 +444,14 @@ const KODAD_DATA = {
       isVeg: true,
       ownerName: 'Lahari Caterers',
       phone: '9640103505',
-      badge: '🥞 Morning & Lunch Favorite',
+      badge: 'ðŸ¥ž Morning & Lunch Favorite',
       image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=700&auto=format&fit=crop&q=80',
       lat: 16.9992,
       lng: 79.9712
     },
     {
       id: 'rest-taj',
-      name: 'Taj Family Restaurant (తాజ్ ఫ్యామిలీ రెస్టారెంట్)',
+      name: 'Taj Family Restaurant',
       category: 'restaurants',
       cuisine: 'Hyderabadi Chicken Dum Biryani, Mutton Biryani, Kebabs',
       location: 'Suryapet Road, Kodad',
@@ -444,7 +463,7 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Taj Team',
       phone: '9640103505',
-      badge: '🥘 Dum Biryani Specialist',
+      badge: 'ðŸ¥˜ Dum Biryani Specialist',
       image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=700&auto=format&fit=crop&q=80',
       lat: 17.0070,
       lng: 79.9600
@@ -463,14 +482,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Food Plaza Team',
       phone: '9640103505',
-      badge: '🍗 Mandi & AC Family Dining',
+      badge: 'ðŸ— Mandi & AC Family Dining',
       image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=700&auto=format&fit=crop&q=80',
       lat: 17.0035,
       lng: 79.9640
     },
     {
       id: 'rest-rr',
-      name: 'RR Family Dhaba & Playzone (RR ఫ్యామిలీ దాబా)',
+      name: 'RR Family Dhaba & Playzone',
       category: 'dhabas',
       cuisine: 'Tandoori Chicken, Mughlai Biryani, Paneer Tikka, Naan',
       location: 'Highway NH-65, Kodad',
@@ -482,14 +501,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'RR Management',
       phone: '9640103505',
-      badge: '🎡 Family Garden & Tandoori',
+      badge: 'ðŸŽ¡ Family Garden & Tandoori',
       image: 'https://images.unsplash.com/photo-1606471191009-63994c53433b?w=700&auto=format&fit=crop&q=80',
       lat: 17.0085,
       lng: 79.9590
     },
     {
       id: 'rest-crispy',
-      name: 'Crispy Crunchi Corner (క్రిస్పీ క్రంచీ కార్నర్)',
+      name: 'Crispy Crunchi Corner',
       category: 'fastfood',
       cuisine: 'Fried Chicken Wings, Chicken Burgers, Crispy Fries',
       location: 'Main Bazar, Kodad',
@@ -501,14 +520,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Crispy Corner',
       phone: '9640103505',
-      badge: '🍗 Hot Crispy Chicken',
+      badge: 'ðŸ— Hot Crispy Chicken',
       image: 'https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=700&auto=format&fit=crop&q=80',
       lat: 16.9970,
       lng: 79.9690
     },
     {
       id: 'rest-sidra',
-      name: 'Sidra Home Foods (సిద్రా హోమ్ ఫుడ్స్)',
+      name: 'Sidra Home Foods',
       category: 'restaurants',
       cuisine: 'Homestyle Chicken Dum Biryani, Haleem, Snacks',
       location: 'Balaji Nagar, Kodad',
@@ -520,14 +539,14 @@ const KODAD_DATA = {
       isVeg: false,
       ownerName: 'Sidra Team',
       phone: '9640103505',
-      badge: '🍲 Authentic Home Flavors',
+      badge: 'ðŸ² Authentic Home Flavors',
       image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=700&auto=format&fit=crop&q=80',
       lat: 16.9925,
       lng: 79.9635
     },
     {
       id: 'rest-1',
-      name: 'Sri Kanya Family Restaurant (శ్రీ కన్య రెస్టారెంట్)',
+      name: 'Sri Kanya Family Restaurant',
       category: 'restaurants',
       cuisine: 'Dum Biryani, Andhra Thali, Chinese',
       location: 'Bus Stand Road, Kodad',
@@ -546,7 +565,7 @@ const KODAD_DATA = {
     },
     {
       id: 'rest-2',
-      name: 'Kaveri Highway Dhaba (కావేరి హైవే దాబా)',
+      name: 'Kaveri Highway Dhaba',
       category: 'dhabas',
       cuisine: 'Tandoori Roti, Butter Chicken, Dal Tadka',
       location: 'NH-65 Bypass Junction, Kodad',
@@ -565,7 +584,7 @@ const KODAD_DATA = {
     },
     {
       id: 'rest-3',
-      name: 'Sri Venkateshwara Tiffin Centre (శ్రీ వెంకటేశ్వర టిఫిన్స్)',
+      name: 'Sri Venkateshwara Tiffin Centre',
       category: 'tiffins',
       cuisine: 'Ghee Karam Dosa, Idli, Vada, Poori',
       location: 'Old Bus Stand Circle, Kodad',
@@ -584,7 +603,7 @@ const KODAD_DATA = {
     },
     {
       id: 'rest-5',
-      name: 'Fresh Farm Live Chicken Centre (ఫ్రెష్ ఫామ్ లైవ్ చికెన్)',
+      name: 'Fresh Farm Live Chicken Centre',
       category: 'chickenshop',
       cuisine: 'Skinless Chicken, Boneless Breast, Country Natu Kodi',
       location: 'Main Bazar, Kodad',
@@ -603,7 +622,7 @@ const KODAD_DATA = {
     },
     {
       id: 'rest-6',
-      name: 'Al-Madina Fresh Meat & Mutton (అల్-మదీనా ఫ్రెష్ మీట్ & మటన్)',
+      name: 'Al-Madina Fresh Meat & Mutton',
       category: 'meat',
       cuisine: 'Tender Fresh Goat Mutton, Keema, Rib Cuts',
       location: 'Khammam Cross Road, Kodad',
@@ -622,7 +641,7 @@ const KODAD_DATA = {
     },
     {
       id: 'rest-7',
-      name: 'Karachi Bakery & Scoop Ice Creams (కరాచీ బేకరీ)',
+      name: 'Karachi Bakery & Scoop Ice Creams',
       category: 'bakery',
       cuisine: 'Fresh Pastries, Birthday Cakes, Puffs, Cold Scoops',
       location: 'Gandhi Chowk, Kodad',
@@ -641,7 +660,7 @@ const KODAD_DATA = {
     },
     {
       id: 'rest-8',
-      name: 'Kodad Fresh Fruit Mart & Juice Bar (కొదాడ ఫ్రెష్ ఫ్రూట్ మార్ట్)',
+      name: 'Kodad Fresh Fruit Mart & Juice Bar',
       category: 'fruits',
       cuisine: 'Fresh Apples, Bananas, Papaya, Mosambi & Anar Juices',
       location: 'Balaji Nagar, Kodad',
@@ -660,7 +679,7 @@ const KODAD_DATA = {
     },
     {
       id: 'rest-9',
-      name: 'Apollo / 24x7 Emergency Medicals (అపోలో ఎమర్జెన్సీ మెడికల్స్)',
+      name: 'Apollo 24x7 Emergency Medicals',
       category: 'medicine',
       cuisine: 'First Aid, Pain Relief, Baby Care, Healthcare Essentials',
       location: 'Venkateswara Theatre Area, Kodad',
@@ -703,7 +722,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cb-2',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Hyderabad Bawarchi Chicken Dum Biryani',
       price: 240,
@@ -718,7 +737,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cb-3',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Chicken Hyderabadi Boneless Biryani',
       price: 250,
@@ -747,7 +766,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cb-5',
       restId: 'rest-greenbucket',
-      restName: 'Green Bucket Biryani (à°—à±à°°à±€à°¨à± à°¬à°•à±†à°Ÿà± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿)',
+      restName: 'Green Bucket Biryani - KDD',
       category: 'restaurants',
       name: 'Green Bucket Chicken Dum Biryani',
       price: 299,
@@ -762,7 +781,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cb-6',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Raja Hamsa Chicken Fry Piece Biryani',
       price: 220,
@@ -779,7 +798,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mb-1',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Hyderabadi Style Mutton Dum Biryani',
       price: 320,
@@ -794,7 +813,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mb-2',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Ruchi Special Mutton Biryani',
       price: 310,
@@ -823,7 +842,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mb-4',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Thalakayya (Head Meat) Biryani (Raja Hamsa)',
       price: 300,
@@ -838,7 +857,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mb-5',
       restId: 'rest-suribabu',
-      restName: 'Suri Babu Military Hotel (à°¸à±‚à°°à°¿à°¬à°¾à°¬à± à°®à°¿à°²à°¿à°Ÿà°°à±€ à°¹à±‹à°Ÿà°²à±)',
+      restName: 'Suri Babu Pulav',
       category: 'restaurants',
       name: 'Raju Gari Mutton Pulav',
       price: 290,
@@ -853,7 +872,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mb-6',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Spicy Mutton Fry Piece Biryani',
       price: 310,
@@ -868,7 +887,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mb-7',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (à°®à±†à°¹à°«à°¿à°²à± à°…à°°à±‡à°¬à°¿à°¯à°¨à± à°®à°‚à°¡à°¿)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mehfil Juicy Mutton Mandi Platter',
       price: 340,
@@ -899,7 +918,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sb-1',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (à°®à±†à°¹à°«à°¿à°²à± à°…à°°à±‡à°¬à°¿à°¯à°¨à± à°®à°‚à°¡à°¿)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Paradise Special Prawns Biryani',
       price: 280,
@@ -914,7 +933,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sb-2',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Nizami Royal Fish Biryani (Tastes of India)',
       price: 270,
@@ -943,7 +962,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sb-4',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Raja Hamsa Special Prawns Biryani (Royyala Biryani)',
       price: 260,
@@ -958,7 +977,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sb-5',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (à°®à±†à°¹à°«à°¿à°²à± à°…à°°à±‡à°¬à°¿à°¯à°¨à± à°®à°‚à°¡à°¿)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Crispy Prawns Fry Mandi Platter',
       price: 290,
@@ -973,7 +992,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sb-6',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'King Fish Tawa Fry Biryani',
       price: 280,
@@ -988,7 +1007,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sb-7',
       restId: 'rest-suribabu',
-      restName: 'Suri Babu Military Hotel (à°¸à±‚à°°à°¿à°¬à°¾à°¬à± à°®à°¿à°²à°¿à°Ÿà°°à±€ à°¹à±‹à°Ÿà°²à±)',
+      restName: 'Suri Babu Pulav',
       category: 'restaurants',
       name: 'Prawns Desi Ghee Roast Pulav',
       price: 270,
@@ -1003,7 +1022,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sb-8',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (à°®à±†à°¹à°«à°¿à°²à± à°…à°°à±‡à°¬à°¿à°¯à°¨à± à°®à°‚à°¡à°¿)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Arabian Crispy Fish Mandi 1 Piece',
       price: 260,
@@ -1018,7 +1037,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sb-9',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (à°®à±†à°¹à°«à°¿à°²à± à°…à°°à±‡à°¬à°¿à°¯à°¨à± à°®à°‚à°¡à°¿)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Jumbo Prawns Juicy Mandi',
       price: 310,
@@ -1049,7 +1068,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cs-1',
       restId: 'rest-greenbucket',
-      restName: 'Green Bucket Biryani (à°—à±à°°à±€à°¨à± à°¬à°•à±†à°Ÿà± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿)',
+      restName: 'Green Bucket Biryani - KDD',
       category: 'restaurants',
       name: 'Hyderabadi Classic Chicken 65',
       price: 180,
@@ -1078,7 +1097,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cs-3',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Crispy Pepper Chicken Fry (Triveni Style)',
       price: 195,
@@ -1093,7 +1112,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cs-4',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Crispy Chicken Lollipop (5 Pcs)',
       price: 210,
@@ -1122,7 +1141,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cs-6',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Tangy Lemon Chicken Dry Fry',
       price: 190,
@@ -1139,7 +1158,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ms-1',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Authentic Andhra Mutton Fry (Mamsam Vepudu)',
       price: 260,
@@ -1168,7 +1187,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ms-3',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Charcoal Grilled Mutton Seekh Kebab (4 Pcs)',
       price: 280,
@@ -1183,7 +1202,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ms-4',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Mutton Sukka (Dry Fry)',
       price: 250,
@@ -1198,7 +1217,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ms-5',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Spicy Mutton Boti Fry (Dry Starter)',
       price: 240,
@@ -1215,7 +1234,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cc-1',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Authentic Andhra Kodi Kura (Chicken Curry)',
       price: 180,
@@ -1230,7 +1249,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cc-2',
       restId: 'rest-muralikrishna',
-      restName: 'Murali Krishna Highway Dhaba (à°®à±à°°à°³à±€ à°•à±ƒà°·à±à°£ à°¹à±ˆà°µà±‡ à°¡à°¾à°¬à°¾)',
+      restName: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       name: 'Telangana Country Chicken Curry (Natu Kodi Pulusu)',
       price: 230,
@@ -1259,7 +1278,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cc-4',
       restId: 'rest-muralikrishna',
-      restName: 'Murali Krishna Highway Dhaba (à°®à±à°°à°³à±€ à°•à±ƒà°·à±à°£ à°¹à±ˆà°µà±‡ à°¡à°¾à°¬à°¾)',
+      restName: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       name: 'Murali Krishna Butter Chicken (Highway Dhaba Special)',
       price: 210,
@@ -1274,7 +1293,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cc-5',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Kadai Chicken (Dhaba Style)',
       price: 200,
@@ -1289,7 +1308,7 @@ const KODAD_DATA = {
     {
       id: 'nv-cc-6',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Mughlai Chicken Curry',
       price: 220,
@@ -1306,7 +1325,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mc-1',
       restId: 'rest-muralikrishna',
-      restName: 'Murali Krishna Highway Dhaba (à°®à±à°°à°³à±€ à°•à±ƒà°·à±à°£ à°¹à±ˆà°µà±‡ à°¡à°¾à°¬à°¾)',
+      restName: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       name: 'Telangana Village Style Mutton Curry',
       price: 260,
@@ -1335,7 +1354,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mc-3',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Kodad Legendary Talakaya Kura (Goat Head Meat)',
       price: 270,
@@ -1350,7 +1369,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mc-4',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Boti Curry (Telangana Village Style)',
       price: 290,
@@ -1365,7 +1384,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mc-5',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Raja Hamsa Tender Mutton Curry',
       price: 260,
@@ -1380,7 +1399,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mc-6',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Mutton Rogan Josh',
       price: 280,
@@ -1395,7 +1414,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mc-7',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Mutton Keema Masala Curry',
       price: 270,
@@ -1410,7 +1429,7 @@ const KODAD_DATA = {
     {
       id: 'nv-mc-8',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Hyderabadi Mutton Dalcha',
       price: 240,
@@ -1441,7 +1460,7 @@ const KODAD_DATA = {
     {
       id: 'nv-fp-1',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Crispy Andhra Tawa Fish Fry',
       price: 230,
@@ -1456,7 +1475,7 @@ const KODAD_DATA = {
     {
       id: 'nv-fp-2',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Authentic Nellore Chepala Pulusu',
       price: 180,
@@ -1485,7 +1504,7 @@ const KODAD_DATA = {
     {
       id: 'nv-fp-4',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Prawns Curry (Royyala Kura)',
       price: 270,
@@ -1514,7 +1533,7 @@ const KODAD_DATA = {
     {
       id: 'nv-fp-6',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Schezwan Prawns',
       price: 270,
@@ -1531,7 +1550,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ev-1',
       restId: 'rest-muralikrishna',
-      restName: 'Murali Krishna Highway Dhaba (à°®à±à°°à°³à±€ à°•à±ƒà°·à±à°£ à°¹à±ˆà°µà±‡ à°¡à°¾à°¬à°¾)',
+      restName: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       name: 'Dhaba Style Boiled Egg Masala Curry',
       price: 130,
@@ -1546,7 +1565,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ev-2',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Rayalaseema Special Guddu Pulusu',
       price: 140,
@@ -1561,7 +1580,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ev-3',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Street Style Spicy Masala Egg Fry (Guddu Vepudu)',
       price: 120,
@@ -1576,7 +1595,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ev-4',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Spicy Egg Biryani (2 Eggs)',
       price: 150,
@@ -1591,7 +1610,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ev-5',
       restId: 'rest-muralikrishna',
-      restName: 'Murali Krishna Highway Dhaba (à°®à±à°°à°³à±€ à°•à±ƒà°·à±à°£ à°¹à±ˆà°µà±‡ à°¡à°¾à°¬à°¾)',
+      restName: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       name: 'Special Egg Bhurji (3 Eggs)',
       price: 90,
@@ -1606,7 +1625,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ev-6',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Highway Dhaba (à°°à±à°šà°¿ à°«à±à°¯à°¾à°®à°¿à°²à±€ à°¡à°¾à°¬à°¾)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Fluffy Masala Omelette (Double Egg)',
       price: 60,
@@ -1621,7 +1640,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ev-7',
       restId: 'rest-crispy',
-      restName: 'Crispy Corner Fast Food (à°•à±à°°à°¿à°¸à±à°ªà±€ à°•à°¾à°°à±à°¨à°°à± à°«à°¾à°¸à±à°Ÿà± à°«à±à°¡à±)',
+      restName: 'Crispy Crunchi Corner',
       category: 'fastfood',
       name: 'Double Egg Fried Rice (Wok Tossed)',
       price: 120,
@@ -1636,7 +1655,7 @@ const KODAD_DATA = {
     {
       id: 'nv-ev-8',
       restId: 'rest-crispy',
-      restName: 'Crispy Corner Fast Food (à°•à±à°°à°¿à°¸à±à°ªà±€ à°•à°¾à°°à±à°¨à°°à± à°«à°¾à°¸à±à°Ÿà± à°«à±à°¡à±)',
+      restName: 'Crispy Crunchi Corner',
       category: 'fastfood',
       name: 'Street Style Egg Hakka Noodles',
       price: 120,
@@ -1653,7 +1672,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sn-1',
       restId: 'rest-sidra',
-      restName: 'Sidra Mandi & Family Restaurant (à°¸à°¿à°¦à±à°° à°®à°‚à°¡à°¿ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Sidra Home Foods',
       category: 'restaurants',
       name: 'Royal Irani Chicken Haleem (Pure Desi Ghee)',
       price: 220,
@@ -1668,7 +1687,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sn-2',
       restId: 'rest-sidra',
-      restName: 'Sidra Mandi & Family Restaurant (à°¸à°¿à°¦à±à°° à°®à°‚à°¡à°¿ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Sidra Home Foods',
       category: 'restaurants',
       name: 'Hyderabadi Shahi Mutton Haleem (SK Khazana)',
       price: 260,
@@ -1683,7 +1702,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sn-3',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Talakaya Kura (Goat Head Meat Curry)',
       price: 270,
@@ -1698,7 +1717,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sn-4',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Telangana Special Boti & Talakaya Kura',
       price: 290,
@@ -1713,7 +1732,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sn-5',
       restId: 'rest-suribabu',
-      restName: 'Suri Babu Military Hotel (à°¸à±‚à°°à°¿à°¬à°¾à°¬à± à°®à°¿à°²à°¿à°Ÿà°°à±€ à°¹à±‹à°Ÿà°²à±)',
+      restName: 'Suri Babu Pulav',
       category: 'restaurants',
       name: 'Natu Kodi Pulusu with Bagara Rice Combo',
       price: 290,
@@ -1728,7 +1747,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sn-6',
       restId: 'rest-taj',
-      restName: 'Taj Family Restaurant (à°¤à°¾à°œà± à°«à±à°¯à°¾à°®à°¿à°²à±€ à°°à±†à°¸à±à°Ÿà°¾à°°à±†à°‚à°Ÿà±)',
+      restName: 'Taj Family Restaurant',
       category: 'restaurants',
       name: 'Mutton Paya Shorba (Trotters Broth)',
       price: 240,
@@ -1743,7 +1762,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sn-7',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (à°®à±†à°¹à°«à°¿à°²à± à°…à°°à±‡à°¬à°¿à°¯à°¨à± à°®à°‚à°¡à°¿)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Faham Mandi (Smoked Charcoal BBQ)',
       price: 280,
@@ -1758,7 +1777,7 @@ const KODAD_DATA = {
     {
       id: 'nv-sn-8',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (à°°à°¾à°œà°¹à°‚à°¸ à°¦à°®à± à°¬à°¿à°°à±à°¯à°¾à°¨à°¿ à°¸à±†à°‚à°Ÿà°°à±)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Raja Hamsa Special Non-Veg Thali Feast',
       price: 290,
@@ -1775,7 +1794,7 @@ const KODAD_DATA = {
     {
       id: 'rh-1',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Thalakayya (Head Meat) Biryani',
       price: 300,
@@ -1790,7 +1809,7 @@ const KODAD_DATA = {
     {
       id: 'rh-2',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Prawns Biryani',
       price: 260,
@@ -1805,7 +1824,7 @@ const KODAD_DATA = {
     {
       id: 'rh-3',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Talakaya Curry (Thalakayya Mamsam)',
       price: 270,
@@ -1820,7 +1839,7 @@ const KODAD_DATA = {
     {
       id: 'rh-4',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Boti Curry (Full)',
       price: 290,
@@ -1837,7 +1856,7 @@ const KODAD_DATA = {
     {
       id: 'rh-5',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Normal Chicken Biryani',
       price: 140,
@@ -1852,7 +1871,7 @@ const KODAD_DATA = {
     {
       id: 'rh-6',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Fry Piece Biryani',
       price: 190,
@@ -1867,7 +1886,7 @@ const KODAD_DATA = {
     {
       id: 'rh-7',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Egg Biryani (2 Eggs)',
       price: 150,
@@ -1882,7 +1901,7 @@ const KODAD_DATA = {
     {
       id: 'rh-8',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Veg Biryani',
       price: 140,
@@ -1899,7 +1918,7 @@ const KODAD_DATA = {
     {
       id: 'rh-9',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Tender Mutton Curry',
       price: 260,
@@ -1914,7 +1933,7 @@ const KODAD_DATA = {
     {
       id: 'rh-10',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Boti Curry (Half)',
       price: 170,
@@ -1929,7 +1948,7 @@ const KODAD_DATA = {
     {
       id: 'rh-11',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Prawns Curry (Royyala Kura)',
       price: 270,
@@ -1944,7 +1963,7 @@ const KODAD_DATA = {
     {
       id: 'rh-12',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Fish Curry Half (Chepala Pulusu)',
       price: 140,
@@ -1959,7 +1978,7 @@ const KODAD_DATA = {
     {
       id: 'rh-13',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Spicy Liver Curry',
       price: 140,
@@ -1976,7 +1995,7 @@ const KODAD_DATA = {
     {
       id: 'rh-14',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Crispy Fish Fry (Tawa Shallow Fry)',
       price: 230,
@@ -1991,7 +2010,7 @@ const KODAD_DATA = {
     {
       id: 'rh-15',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Spicy Mutton Fry (Sukka / Vepudu)',
       price: 260,
@@ -2006,7 +2025,7 @@ const KODAD_DATA = {
     {
       id: 'rh-16',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Special Chicken Fry (Quick Fry)',
       price: 160,
@@ -2021,7 +2040,7 @@ const KODAD_DATA = {
     {
       id: 'rh-17',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Liver Fry Curry (Dry Pan Roast)',
       price: 140,
@@ -2038,7 +2057,7 @@ const KODAD_DATA = {
     {
       id: 'rh-18',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'White Rice + Fish Curry Combo',
       price: 180,
@@ -2053,7 +2072,7 @@ const KODAD_DATA = {
     {
       id: 'rh-19',
       restId: 'rest-rajahamsa',
-      restName: 'Raja Hamsa Hotel (రాజహంస దమ్ బిర్యాని సెంటర్)',
+      restName: 'Raja Hamsa Hotel',
       category: 'restaurants',
       name: 'Raja Hamsa Special Non-Veg Thali Meal',
       price: 190,
@@ -2193,7 +2212,7 @@ const KODAD_DATA = {
     {
       id: 'mf-1',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Fry Mandi 1 Piece',
       price: 299,
@@ -2208,7 +2227,7 @@ const KODAD_DATA = {
     {
       id: 'mf-2',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Fry Mandi 2 Pieces',
       price: 539,
@@ -2223,7 +2242,7 @@ const KODAD_DATA = {
     {
       id: 'mf-3',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Fry Mandi 3 Pieces',
       price: 729,
@@ -2238,7 +2257,7 @@ const KODAD_DATA = {
     {
       id: 'mf-4',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Fry Mandi 4 Pieces',
       price: 899,
@@ -2255,7 +2274,7 @@ const KODAD_DATA = {
     {
       id: 'mf-5',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Juicy Mandi 1 Piece',
       price: 339,
@@ -2270,7 +2289,7 @@ const KODAD_DATA = {
     {
       id: 'mf-6',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Juicy Mandi 2 Pieces',
       price: 589,
@@ -2285,7 +2304,7 @@ const KODAD_DATA = {
     {
       id: 'mf-7',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Juicy Mandi 3 Pieces',
       price: 809,
@@ -2300,7 +2319,7 @@ const KODAD_DATA = {
     {
       id: 'mf-8',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Juicy Mandi 4 Pieces',
       price: 998,
@@ -2317,7 +2336,7 @@ const KODAD_DATA = {
     {
       id: 'mf-9',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Fry Mandi 1 Piece',
       price: 365,
@@ -2332,7 +2351,7 @@ const KODAD_DATA = {
     {
       id: 'mf-10',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Fry Mandi 2 Pieces',
       price: 654,
@@ -2347,7 +2366,7 @@ const KODAD_DATA = {
     {
       id: 'mf-11',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Fry Mandi 3 Pieces',
       price: 930,
@@ -2362,7 +2381,7 @@ const KODAD_DATA = {
     {
       id: 'mf-12',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Fry Mandi 4 Pieces',
       price: 1164,
@@ -2379,7 +2398,7 @@ const KODAD_DATA = {
     {
       id: 'mf-13',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Juicy Mandi 1 Piece',
       price: 420,
@@ -2394,7 +2413,7 @@ const KODAD_DATA = {
     {
       id: 'mf-14',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Juicy Mandi 2 Pieces',
       price: 730,
@@ -2409,7 +2428,7 @@ const KODAD_DATA = {
     {
       id: 'mf-15',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Juicy Mandi 3 Pieces',
       price: 1020,
@@ -2424,7 +2443,7 @@ const KODAD_DATA = {
     {
       id: 'mf-16',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Juicy Mandi 4 Pieces',
       price: 1309,
@@ -2441,7 +2460,7 @@ const KODAD_DATA = {
     {
       id: 'mf-17',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Prawns Fry Mandi 1 Piece',
       price: 354,
@@ -2456,7 +2475,7 @@ const KODAD_DATA = {
     {
       id: 'mf-18',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Prawns Fry Mandi 2 Pieces',
       price: 720,
@@ -2471,7 +2490,7 @@ const KODAD_DATA = {
     {
       id: 'mf-19',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Prawns Fry Mandi 3 Pieces',
       price: 998,
@@ -2486,7 +2505,7 @@ const KODAD_DATA = {
     {
       id: 'mf-20',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Prawns Juicy Mandi 1 Piece',
       price: 354,
@@ -2503,7 +2522,7 @@ const KODAD_DATA = {
     {
       id: 'mf-21',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Dum Biryani Single',
       price: 186,
@@ -2518,7 +2537,7 @@ const KODAD_DATA = {
     {
       id: 'mf-22',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Dum Full Biryani',
       price: 319,
@@ -2533,7 +2552,7 @@ const KODAD_DATA = {
     {
       id: 'mf-23',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken 65 Biryani',
       price: 398,
@@ -2550,7 +2569,7 @@ const KODAD_DATA = {
     {
       id: 'mf-24',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Paneer 65',
       price: 354,
@@ -2565,7 +2584,7 @@ const KODAD_DATA = {
     {
       id: 'mf-25',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Paneer Majestic',
       price: 365,
@@ -2582,7 +2601,7 @@ const KODAD_DATA = {
     {
       id: 'mf-26',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken 65',
       price: 276,
@@ -2597,7 +2616,7 @@ const KODAD_DATA = {
     {
       id: 'mf-27',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chilli Chicken',
       price: 276,
@@ -2612,7 +2631,7 @@ const KODAD_DATA = {
     {
       id: 'mf-28',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Pepper Chicken',
       price: 276,
@@ -2627,7 +2646,7 @@ const KODAD_DATA = {
     {
       id: 'mf-29',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Lollipop (6pc)',
       price: 379,
@@ -2642,7 +2661,7 @@ const KODAD_DATA = {
     {
       id: 'mf-30',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Fry',
       price: 420,
@@ -2657,7 +2676,7 @@ const KODAD_DATA = {
     {
       id: 'mf-31',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chilli Mutton',
       price: 398,
@@ -2672,7 +2691,7 @@ const KODAD_DATA = {
     {
       id: 'mf-32',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Mutton Ghee Roast',
       price: 443,
@@ -2687,7 +2706,7 @@ const KODAD_DATA = {
     {
       id: 'mf-33',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Appollo Fish',
       price: 365,
@@ -2702,7 +2721,7 @@ const KODAD_DATA = {
     {
       id: 'mf-34',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Schezwan Prawns',
       price: 354,
@@ -2717,7 +2736,7 @@ const KODAD_DATA = {
     {
       id: 'mf-35',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Loose Prawns',
       price: 354,
@@ -2732,7 +2751,7 @@ const KODAD_DATA = {
     {
       id: 'mf-36',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Faham Mandi (Half)',
       price: 280,
@@ -2747,7 +2766,7 @@ const KODAD_DATA = {
     {
       id: 'mf-37',
       restId: 'rest-mehfil',
-      restName: 'Mehfil Arabian Mandi (మెహఫిల్ మండి)',
+      restName: 'Mehfil Arabian Mandi',
       category: 'restaurants',
       name: 'Chicken Shawarma Roll (Jumbo)',
       price: 110,
@@ -2765,7 +2784,7 @@ const KODAD_DATA = {
     {
       id: 'sb-1',
       restId: 'rest-suribabu',
-      restName: 'Suri Babu Pulav (సూరి బాబు పులావ్)',
+      restName: 'Suri Babu Pulav',
       category: 'restaurants',
       name: 'Suri Babu Special Chicken Pulav',
       price: 190,
@@ -2780,7 +2799,7 @@ const KODAD_DATA = {
     {
       id: 'sb-2',
       restId: 'rest-suribabu',
-      restName: 'Suri Babu Pulav (సూరి బాబు పులావ్)',
+      restName: 'Suri Babu Pulav',
       category: 'restaurants',
       name: 'Raju Gari Mutton Pulav',
       price: 310,
@@ -2795,7 +2814,7 @@ const KODAD_DATA = {
     {
       id: 'sb-3',
       restId: 'rest-suribabu',
-      restName: 'Suri Babu Pulav (సూరి బాబు పులావ్)',
+      restName: 'Suri Babu Pulav',
       category: 'restaurants',
       name: 'Natu Kodi (Country Chicken) Pulav',
       price: 290,
@@ -2810,7 +2829,7 @@ const KODAD_DATA = {
     {
       id: 'sb-4',
       restId: 'rest-suribabu',
-      restName: 'Suri Babu Pulav (సూరి బాబు పులావ్)',
+      restName: 'Suri Babu Pulav',
       category: 'restaurants',
       name: 'Prawns Ghee Roast Pulav',
       price: 280,
@@ -4879,7 +4898,7 @@ const KODAD_DATA = {
     {
       id: 'rc-1',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Family Dhaba (రుచి దాబా)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Butter Tandoori Roti (3 Pcs) & Dal Tadka',
       price: 130,
@@ -4894,7 +4913,7 @@ const KODAD_DATA = {
     {
       id: 'rc-2',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Family Dhaba (రుచి దాబా)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Dhaba Kadai Chicken (Boneless)',
       price: 220,
@@ -4909,7 +4928,7 @@ const KODAD_DATA = {
     {
       id: 'rc-3',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Family Dhaba (రుచి దాబా)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Kaju Paneer Butter Masala',
       price: 210,
@@ -4924,7 +4943,7 @@ const KODAD_DATA = {
     {
       id: 'rc-4',
       restId: 'rest-ruchi',
-      restName: 'Ruchi Family Dhaba (రుచి దాబా)',
+      restName: 'Ruchi Family Dhaba',
       category: 'dhabas',
       name: 'Jeera Rice + Dal Fry Combo',
       price: 150,
@@ -4941,7 +4960,7 @@ const KODAD_DATA = {
     {
       id: 'mk-1',
       restId: 'rest-muralikrishna',
-      restName: 'Murali Krishna Family Dhaba & AC Restaurant (మురళీ కృష్ణ దాబా)',
+      restName: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       name: 'Highway Butter Tandoori Roti (4 Pcs) & Chicken Curry',
       price: 210,
@@ -4956,7 +4975,7 @@ const KODAD_DATA = {
     {
       id: 'mk-2',
       restId: 'rest-muralikrishna',
-      restName: 'Murali Krishna Family Dhaba & AC Restaurant (మురళీ కృష్ణ దాబా)',
+      restName: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       name: 'Kaju Tomato Curry (Dhaba Special)',
       price: 190,
@@ -4971,7 +4990,7 @@ const KODAD_DATA = {
     {
       id: 'mk-3',
       restId: 'rest-muralikrishna',
-      restName: 'Murali Krishna Family Dhaba & AC Restaurant (మురళీ కృష్ణ దాబా)',
+      restName: 'Murali Krishna Family Dhaba & AC Restaurant',
       category: 'dhabas',
       name: 'Highway Andhra Chicken Fry (Dry)',
       price: 200,
@@ -5118,7 +5137,7 @@ const KODAD_DATA = {
     {
       id: 'mkt-1',
       restId: 'rest-manikanta',
-      restName: 'Manikanta Tiffin Center - Suresh Tiffins (మణికంఠ టిఫిన్ సెంటర్)',
+      restName: 'Manikanta Tiffin Center - Suresh Tiffins',
       category: 'tiffins',
       name: 'Iconic Mysore Bonda / Punugulu (4 Pcs)',
       price: 40,
@@ -5133,7 +5152,7 @@ const KODAD_DATA = {
     {
       id: 'mkt-2',
       restId: 'rest-manikanta',
-      restName: 'Manikanta Tiffin Center - Suresh Tiffins (మణికంఠ టిఫిన్ సెంటర్)',
+      restName: 'Manikanta Tiffin Center - Suresh Tiffins',
       category: 'tiffins',
       name: 'Ghee Neyyi Karam Podi Dosa',
       price: 50,
@@ -5148,7 +5167,7 @@ const KODAD_DATA = {
     {
       id: 'mkt-3',
       restId: 'rest-manikanta',
-      restName: 'Manikanta Tiffin Center - Suresh Tiffins (మణికంఠ టిఫిన్ సెంటర్)',
+      restName: 'Manikanta Tiffin Center - Suresh Tiffins',
       category: 'tiffins',
       name: 'Steaming Soft Idli (3 Pcs) with Drumstick Sambar',
       price: 35,
@@ -5163,7 +5182,7 @@ const KODAD_DATA = {
     {
       id: 'mkt-4',
       restId: 'rest-manikanta',
-      restName: 'Manikanta Tiffin Center - Suresh Tiffins (మణికంఠ టిఫిన్ సెంటర్)',
+      restName: 'Manikanta Tiffin Center - Suresh Tiffins',
       category: 'tiffins',
       name: 'Crispy Medu Vada (3 Pcs)',
       price: 45,
@@ -5178,7 +5197,7 @@ const KODAD_DATA = {
     {
       id: 'mkt-5',
       restId: 'rest-manikanta',
-      restName: 'Manikanta Tiffin Center - Suresh Tiffins (మణికంఠ టిఫిన్ సెంటర్)',
+      restName: 'Manikanta Tiffin Center - Suresh Tiffins',
       category: 'tiffins',
       name: 'Hot Poori Masala (3 Pcs) with Potato Kurma',
       price: 50,
@@ -5195,7 +5214,7 @@ const KODAD_DATA = {
     {
       id: 'lh-1',
       restId: 'rest-lahari',
-      restName: 'Lahari Hotel (లాహరి హోటల్)',
+      restName: 'Lahari Hotel',
       category: 'tiffins',
       name: 'Ghee Karam Podi Dosa',
       price: 50,
@@ -5210,7 +5229,7 @@ const KODAD_DATA = {
     {
       id: 'lh-2',
       restId: 'rest-lahari',
-      restName: 'Lahari Hotel (లాహరి హోటల్)',
+      restName: 'Lahari Hotel',
       category: 'tiffins',
       name: 'Steaming Idli (4 Pcs) & Crispy Medu Vada (1 Pc)',
       price: 45,
@@ -5225,7 +5244,7 @@ const KODAD_DATA = {
     {
       id: 'lh-3',
       restId: 'rest-lahari',
-      restName: 'Lahari Hotel (లాహరి హోటల్)',
+      restName: 'Lahari Hotel',
       category: 'tiffins',
       name: 'Crispy Onion Rava Dosa',
       price: 60,
@@ -5240,7 +5259,7 @@ const KODAD_DATA = {
     {
       id: 'lh-4',
       restId: 'rest-lahari',
-      restName: 'Lahari Hotel (లాహరి హోటల్)',
+      restName: 'Lahari Hotel',
       category: 'tiffins',
       name: 'Poori (3 Pcs) with Potato Bombay Chutney',
       price: 50,
@@ -5255,7 +5274,7 @@ const KODAD_DATA = {
     {
       id: 'lh-5',
       restId: 'rest-lahari',
-      restName: 'Lahari Hotel (లాహరి హోటల్)',
+      restName: 'Lahari Hotel',
       category: 'tiffins',
       name: 'South Indian Afternoon Meals',
       price: 110,
@@ -5323,7 +5342,7 @@ const KODAD_DATA = {
     {
       id: 'fd-1',
       restId: 'rest-foodies',
-      restName: 'Foodies (Ravi Bakers Inn)',
+      restName: 'Foodies - Ravi Bakers Inn',
       category: 'bakery',
       name: 'Crispy Crunchy Chicken Burger',
       price: 120,
@@ -5338,7 +5357,7 @@ const KODAD_DATA = {
     {
       id: 'fd-2',
       restId: 'rest-foodies',
-      restName: 'Foodies (Ravi Bakers Inn)',
+      restName: 'Foodies - Ravi Bakers Inn',
       category: 'bakery',
       name: 'Veg Cheesy Supreme Pizza (7 Inch)',
       price: 160,
@@ -5353,7 +5372,7 @@ const KODAD_DATA = {
     {
       id: 'fd-3',
       restId: 'rest-foodies',
-      restName: 'Foodies (Ravi Bakers Inn)',
+      restName: 'Foodies - Ravi Bakers Inn',
       category: 'bakery',
       name: 'Thick Belgian Chocolate Shake (Chilled)',
       price: 80,
@@ -5368,7 +5387,7 @@ const KODAD_DATA = {
     {
       id: 'fd-4',
       restId: 'rest-foodies',
-      restName: 'Foodies (Ravi Bakers Inn)',
+      restName: 'Foodies - Ravi Bakers Inn',
       category: 'bakery',
       name: 'Fresh Black Forest Cake Pastry',
       price: 60,
@@ -5385,7 +5404,7 @@ const KODAD_DATA = {
     {
       id: 'ml-1',
       restId: 'rest-midland',
-      restName: 'Dine In Mid-Land',
+      restName: 'Dine In Mid-Land Diner & Ice Creams',
       category: 'bakery',
       name: 'Choco Brownie Cold Stone Ice Cream',
       price: 130,
@@ -5400,7 +5419,7 @@ const KODAD_DATA = {
     {
       id: 'ml-2',
       restId: 'rest-midland',
-      restName: 'Dine In Mid-Land',
+      restName: 'Dine In Mid-Land Diner & Ice Creams',
       category: 'bakery',
       name: 'Mango Alphonso Thick Shake',
       price: 90,
@@ -5498,7 +5517,7 @@ const KODAD_DATA = {
     {
       id: 'med-1',
       restId: 'rest-9',
-      restName: 'Apollo / 24x7 Emergency Medicals',
+      restName: 'Apollo 24x7 Emergency Medicals',
       category: 'medicine',
       name: 'First Aid Emergency Kit & Pain Relief Spray',
       price: 110,

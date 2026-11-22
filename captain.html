@@ -149,12 +149,9 @@
         </div>
       </div>
 
-      <div class="text-center pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
+      <div class="text-center pt-2 border-t border-slate-800 text-xs">
         <a href="index.html" class="text-slate-400 hover:text-white font-semibold">
           ← Back to Customer App
-        </a>
-        <a href="admin.html" target="_blank" class="text-blue-400 hover:underline font-bold">
-          Admin Portal ➔
         </a>
       </div>
 
@@ -210,7 +207,7 @@
         </div>
         <div class="bg-slate-900/60 p-2.5 rounded-xl border border-slate-700/60">
           <span class="text-slate-400 text-[10px] block font-semibold">Trip Payout</span>
-          <span class="text-base font-black text-amber-400 mt-0.5 block">₹30/trip</span>
+          <span id="statTripPayoutBadge" class="text-base font-black text-amber-400 mt-0.5 block">₹30/trip</span>
         </div>
       </div>
 
@@ -223,7 +220,7 @@
     <div class="bg-slate-800/60 border border-slate-700 rounded-3xl p-4 shadow-xl space-y-3">
       <h3 class="font-extrabold text-sm text-white flex items-center justify-between">
         <span>My Completed Deliveries</span>
-        <span class="text-[10px] font-semibold text-emerald-400">₹30 per delivery</span>
+        <span id="historyPayoutSubtitle" class="text-[10px] font-semibold text-emerald-400">₹30 per delivery</span>
       </h3>
       <div id="historyList" class="space-y-2 text-xs"></div>
     </div>
@@ -545,8 +542,16 @@
       if (vehEl) vehEl.textContent = currentCaptain.vehicle || 'Bike (Kodad Delivery)';
       const phoneEl = document.getElementById('captainDisplayPhone');
       if (phoneEl) phoneEl.textContent = `+91 ${currentCaptain.phone}`;
+      
+      const townSettings = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : { captainPayout: 30 };
+      const payout = townSettings.captainPayout || 30;
+      const payoutBadge = document.getElementById('statTripPayoutBadge');
+      if (payoutBadge) payoutBadge.textContent = `₹${payout}/trip`;
+      const historySubtitle = document.getElementById('historyPayoutSubtitle');
+      if (historySubtitle) historySubtitle.textContent = `₹${payout} per delivery`;
+
       document.getElementById('statTripsCount').textContent = currentCaptain.ordersCompleted || 0;
-      document.getElementById('statEarnings').textContent = `₹${currentCaptain.earningsTotal || (currentCaptain.ordersCompleted || 0) * 30}`;
+      document.getElementById('statEarnings').textContent = `₹${currentCaptain.earningsTotal || (currentCaptain.ordersCompleted || 0) * payout}`;
     }
 
     function toggleDuty() {
@@ -1037,15 +1042,22 @@
             checkAssignedDeliveries();
           }
         }
-        if (event.type === 'CAPTAIN_ASSIGNED' || event.type === 'ORDER_PICKED_UP' || event.type === 'ORDER_DELIVERED') {
+        if (event.type === 'CAPTAIN_ASSIGNED' || event.type === 'ORDER_PICKED_UP' || event.type === 'ORDER_DELIVERED' || event.type === 'ORDER_UPDATED' || event.type === 'ORDER_STATUS_CHANGED') {
           checkAssignedDeliveries();
           renderHistory();
           renderCaptainProfile();
           renderModalFleetList();
         }
-        if (event.type === 'CAPTAIN_LOGGED_IN') {
+        if (event.type === 'CAPTAIN_LOGGED_IN' || event.type === 'CAPTAINS_UPDATED') {
+          const updated = RealtimeBus.getCurrentCaptain();
+          if (updated) currentCaptain = updated;
           renderCaptainProfile();
           checkAssignedDeliveries();
+          renderHistory();
+          renderModalFleetList();
+        }
+        if (event.type === 'TOWN_SETTINGS_UPDATED') {
+          renderCaptainProfile();
           renderHistory();
         }
       });
