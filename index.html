@@ -1886,6 +1886,7 @@
     function selectStoreFilter(restId, restName) {
       selectedRestaurantId = restId;
       selectedRestaurantName = restName;
+      selectedCategory = 'all';
       selectedCravingQuery = null;
       searchQuery = '';
 
@@ -1988,7 +1989,15 @@
 
       // Filter by Category
       if (selectedCategory !== 'all') {
-        list = list.filter(p => p.category === selectedCategory);
+        list = list.filter(p => {
+          if (p.category === selectedCategory) return true;
+          if (selectedCategory === 'restaurants') {
+            const allRests = RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+            const rest = allRests.find(r => r.id === p.restId);
+            return !rest || rest.category === 'restaurants' || ['starters', 'curries', 'meals', 'biryani', 'tandoori', 'chinese', 'fastfood'].includes(p.category);
+          }
+          return false;
+        });
       }
 
       // Filter by Veg Mode (Requirement 5)

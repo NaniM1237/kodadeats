@@ -19,6 +19,8 @@ const RealtimeBus = (function() {
   const STORAGE_KEY_PRODUCTS = 'kodadeats_dynamic_products';
   const STORAGE_KEY_REST_STATUS = 'eatin_restaurant_status';
   const STORAGE_KEY_TOWN_SETTINGS = 'kodadeats_town_settings';
+  const STORAGE_KEY_PRODUCTS_VERSION = 'kodadeats_products_ver_rh_v4';
+  const STORAGE_KEY_DELETED_PRODUCT_IDS = 'kodadeats_deleted_product_ids';
 
   const DEFAULT_TOWN_SETTINGS = {
     deliveryFee: 25,
@@ -811,7 +813,27 @@ const RealtimeBus = (function() {
     return newRest;
   }
 
+  function getDeletedProductIds() {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY_DELETED_PRODUCT_IDS);
+      if (stored) {
+        const arr = JSON.parse(stored);
+        if (Array.isArray(arr)) return new Set(arr);
+      }
+    } catch (e) {}
+    return new Set();
+  }
+
   function getProducts() {
+    // Check catalog version to automatically upgrade client storage to authentic real menus
+    try {
+      const storedVer = localStorage.getItem(STORAGE_KEY_PRODUCTS_VERSION);
+      if (storedVer !== 'v4_rajahamsa_real_110') {
+        localStorage.removeItem(STORAGE_KEY_PRODUCTS);
+        localStorage.setItem(STORAGE_KEY_PRODUCTS_VERSION, 'v4_rajahamsa_real_110');
+      }
+    } catch (e) {}
+
     let list = [];
     try {
       const stored = localStorage.getItem(STORAGE_KEY_PRODUCTS);
@@ -822,9 +844,22 @@ const RealtimeBus = (function() {
     } catch (e) {}
 
     const baseList = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.products) ? KODAD_DATA.products : [];
+    const deletedIds = getDeletedProductIds();
     const map = new Map();
-    baseList.forEach(p => map.set(p.id, { ...p }));
-    list.forEach(p => map.set(p.id, { ...(map.get(p.id) || {}), ...p }));
+
+    // Populate from base list if not deleted
+    baseList.forEach(p => {
+      if (!deletedIds.has(p.id)) {
+        map.set(p.id, { ...p });
+      }
+    });
+
+    // Merge custom or dynamically edited products from local storage
+    list.forEach(p => {
+      if (!deletedIds.has(p.id)) {
+        map.set(p.id, { ...(map.get(p.id) || {}), ...p });
+      }
+    });
 
     // Build restaurant ID to name lookup from dynamic getRestaurants() so user edits to restaurant names reflect immediately
     const restLookup = new Map();
@@ -860,6 +895,16 @@ const RealtimeBus = (function() {
       inStock: data.inStock !== false,
       image: data.image || 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80'
     };
+
+    // Remove from deleted set if re-saved
+    try {
+      const delSet = getDeletedProductIds();
+      if (delSet.has(id)) {
+        delSet.delete(id);
+        localStorage.setItem(STORAGE_KEY_DELETED_PRODUCT_IDS, JSON.stringify(Array.from(delSet)));
+      }
+    } catch (e) {}
+
     const idx = list.findIndex(p => p.id === id);
     if (idx >= 0) list[idx] = newProd; else list.push(newProd);
     try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
@@ -869,6 +914,13 @@ const RealtimeBus = (function() {
   }
 
   function deleteProduct(id) {
+    // Record in deleted set so base catalog does not revive it
+    try {
+      const delSet = getDeletedProductIds();
+      delSet.add(id);
+      localStorage.setItem(STORAGE_KEY_DELETED_PRODUCT_IDS, JSON.stringify(Array.from(delSet)));
+    } catch (e) {}
+
     let list = getProducts().filter(p => p.id !== id);
     try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
     if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = list;
@@ -879,6 +931,14 @@ const RealtimeBus = (function() {
   function deleteProducts(ids) {
     if (!Array.isArray(ids) || ids.length === 0) return true;
     const idSet = new Set(ids);
+
+    // Record in deleted set so base catalog does not revive them
+    try {
+      const delSet = getDeletedProductIds();
+      ids.forEach(id => delSet.add(id));
+      localStorage.setItem(STORAGE_KEY_DELETED_PRODUCT_IDS, JSON.stringify(Array.from(delSet)));
+    } catch (e) {}
+
     let list = getProducts().filter(p => !idSet.has(p.id));
     try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
     if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = list;
