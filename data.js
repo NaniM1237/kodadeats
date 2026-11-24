@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Eat.in (కొదాడ ఈట్స్) - Core Catalog, Categories, Geo-Data & Store Registry
  * Ultra-Fast 15-20 Min Delivery across Kodad Town
  */
@@ -198,7 +198,7 @@ const KODAD_DATA = {
       ownerName: 'Rajahamsa Management',
       phone: '9460024026',
       badge: 'ðŸ‘ Legendary Kodad Biryani',
-      image: 'rajahamsa-store.webp',
+      image: 'restaurant images/raja hamsa.jpg',
       lat: 16.9978,
       lng: 79.9682
     },
@@ -217,7 +217,7 @@ const KODAD_DATA = {
       ownerName: 'Grand Kakatiya Management',
       phone: '7286077779',
       badge: '👑 Authentic Grand Kakatiya',
-      image: 'grand-kakatiya-menu-1.png',
+      image: 'restaurant images/grand kakatiya.jpg',
       lat: 16.9988,
       lng: 79.9705
     },
@@ -255,7 +255,7 @@ const KODAD_DATA = {
       ownerName: 'Suresh & Manikanta Team',
       phone: '9640103505',
       badge: 'ðŸ¥ž 25 Years Iconic Kodad Landmark',
-      image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=700&auto=format&fit=crop&q=80',
+      image: 'restaurant images/manikanta tiffin.jpg',
       lat: 16.9982,
       lng: 79.9698
     },
@@ -274,7 +274,7 @@ const KODAD_DATA = {
       ownerName: 'Murali Krishna',
       phone: '9640103505',
       badge: 'ðŸ«“ Highway Flyover Dhaba Hit',
-      image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700&auto=format&fit=crop&q=80',
+      image: 'restaurant images/murali krishna family dhaba.jpg',
       lat: 16.9935,
       lng: 79.9670
     },
@@ -293,7 +293,7 @@ const KODAD_DATA = {
       ownerName: 'Mehfil Management',
       phone: '9640103505',
       badge: 'ðŸ«“ Authentic Arabian Mandi',
-      image: 'https://plus.unsplash.com/premium_photo-1703417465970-e1b71f697cc4?w=700&auto=format&fit=crop&q=80',
+      image: 'restaurant images/mehfil arabian.jpg',
       lat: 16.9950,
       lng: 79.9688
     },
@@ -312,7 +312,7 @@ const KODAD_DATA = {
       ownerName: 'Green Bucket Kodad',
       phone: '9640103505',
       badge: 'ðŸ— Family Bucket Specials',
-      image: 'https://images.unsplash.com/photo-1633945274405-b6c8069047b0?w=700&auto=format&fit=crop&q=80',
+      image: 'restaurant images/grenn bucket biryani.jpg',
       lat: 16.9985,
       lng: 79.9695
     },
@@ -331,7 +331,7 @@ const KODAD_DATA = {
       ownerName: 'Suri Babu',
       phone: '9640103505',
       badge: 'ðŸ¥˜ Andhra Military Pulav',
-      image: 'https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=700&auto=format&fit=crop&q=80',
+      image: 'restaurant images/suri babu pulav.jpg',
       lat: 16.9910,
       lng: 79.9675
     },
@@ -350,7 +350,7 @@ const KODAD_DATA = {
       ownerName: 'Chowdary Dhaba',
       phone: '9640103505',
       badge: 'ðŸ— Roti & Pulav Special',
-      image: 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=700&auto=format&fit=crop&q=80',
+      image: 'restaurant images/chowdhary family dhaba and orissa dhaba.jpg',
       lat: 17.0060,
       lng: 79.9610
     },
@@ -521,7 +521,7 @@ const KODAD_DATA = {
       ownerName: 'Crispy Corner',
       phone: '9640103505',
       badge: 'ðŸ— Hot Crispy Chicken',
-      image: 'https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=700&auto=format&fit=crop&q=80',
+      image: 'restaurant images/suri babu pulav.jpg',
       lat: 16.9970,
       lng: 79.9690
     },

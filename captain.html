@@ -627,10 +627,30 @@
       `;
     }
 
+    // Helper: Resolve dynamic restaurant details from RealtimeBus with fallback
+    function getLiveRestaurant(order) {
+      const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+      const restId = (order && order.restaurant) ? order.restaurant.id : null;
+      let found = allRests.find(r => r.id === restId);
+      if (!found && order && order.restaurant && order.restaurant.name) {
+        found = allRests.find(r => r.name.toLowerCase().trim() === order.restaurant.name.toLowerCase().trim());
+      }
+      if (found) return found;
+      return {
+        id: restId || 'rest-default',
+        name: (order && order.restaurant ? order.restaurant.name : 'Partner Kitchen'),
+        location: 'Kodad',
+        phone: '9640103505',
+        image: 'icon-192.png',
+        lat: 17.0015,
+        lng: 79.9660
+      };
+    }
+
     // Requirement 5: Accept / Decline Incoming Order Notification
     function renderIncomingRequestCard(order) {
       const container = document.getElementById('activeTaskContainer');
-      const rest = KODAD_DATA.restaurants.find(r => r.id === order.restaurant.id) || { name: order.restaurant.name, location: 'Kodad' };
+      const rest = getLiveRestaurant(order);
       const itemsList = order.items.map(i => `${i.quantity}x ${i.name}`).join(', ');
 
       container.innerHTML = `
@@ -657,14 +677,18 @@
               </div>
             </div>
             
-            <div class="text-xs text-slate-300 pt-2 border-t border-slate-700">
-              <div class="flex items-center gap-2">
-                <span>🏪</span>
-                <span class="font-bold text-white">${order.restaurant.name}</span>
+            <div class="text-xs text-slate-300 pt-2 border-t border-slate-700 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <img src="${rest.image || 'icon-192.png'}" alt="${rest.name}" onerror="this.src='icon-192.png';" class="w-10 h-10 rounded-xl object-cover border border-amber-400/50 shadow-sm shrink-0 bg-slate-700">
+                <div class="min-w-0">
+                  <span class="text-[9px] uppercase font-bold text-amber-300 block tracking-wider">Pickup From</span>
+                  <div class="font-bold text-white text-sm truncate">${rest.name}</div>
+                  <div class="text-[11px] text-slate-400 truncate">📍 ${rest.location || 'Kodad'}</div>
+                </div>
               </div>
-              <div class="flex items-center gap-2 mt-1">
-                <span>📍</span>
-                <span class="font-bold text-blue-300">${order.customer.landmark || 'Kodad'}</span>
+              <div class="text-right shrink-0">
+                <span class="text-[9px] uppercase font-bold text-blue-300 block tracking-wider">Delivery To</span>
+                <span class="font-bold text-blue-300 text-xs">📍 ${order.customer.landmark || 'Kodad'}</span>
               </div>
             </div>
           </div>
@@ -709,7 +733,7 @@
       const container = document.getElementById('activeTaskContainer');
       const isPickedUp = order.status === 'PICKED_UP';
       const isCOD = order.paymentMethod.includes('Cash');
-      const rest = KODAD_DATA.restaurants.find(r => r.id === order.restaurant.id) || { name: order.restaurant.name, lat: 17.0015, lng: 79.9660 };
+      const rest = getLiveRestaurant(order);
       const landmark = KODAD_DATA.landmarks.find(l => l.name === order.customer.landmark) || KODAD_DATA.landmarks[0];
       const custLat = order.customer.lat || landmark.lat;
       const custLng = order.customer.lng || landmark.lng;
@@ -758,22 +782,24 @@
           </div>
 
           <!-- Pickup Location Card -->
-          <div class="bg-slate-900/90 p-3 rounded-2xl border ${!isPickedUp ? 'border-blue-500/80 bg-blue-950/20' : 'border-slate-800'} space-y-1.5">
-            <div class="flex items-start justify-between">
-              <div class="flex items-start gap-2">
-                <span class="text-xl">🏪</span>
-                <div>
+          <div class="bg-slate-900/90 p-3.5 rounded-2xl border ${!isPickedUp ? 'border-blue-500/80 bg-blue-950/20' : 'border-slate-800'} space-y-2">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0">
+                <img src="${rest.image || 'icon-192.png'}" alt="${rest.name}" onerror="this.src='icon-192.png';" class="w-12 h-12 rounded-xl object-cover border border-slate-700 shadow-md shrink-0 bg-slate-800">
+                <div class="min-w-0">
                   <span class="text-[10px] uppercase font-bold ${!isPickedUp ? 'text-amber-300' : 'text-slate-400'} block">1. Kitchen Pickup</span>
-                  <h4 class="font-black text-sm text-white">${order.restaurant.name}</h4>
-                  <p class="text-xs text-slate-400">Khammam X Road, Kodad</p>
+                  <h4 class="font-black text-sm text-white truncate">${rest.name}</h4>
+                  <p class="text-xs text-slate-300 truncate">📍 ${rest.location || 'Kodad'}</p>
                 </div>
               </div>
-              <a href="tel:9848011111" class="bg-slate-800 hover:bg-slate-700 text-blue-400 text-xs px-2.5 py-1.5 rounded-xl border border-slate-700 font-bold">
-                📞 Call
+              <a href="tel:${rest.phone || '9640103505'}" class="bg-slate-800 hover:bg-slate-700 text-blue-400 text-xs px-3 py-2 rounded-xl border border-slate-700 font-bold flex items-center gap-1.5 shrink-0 shadow-sm transition">
+                <span>📞</span>
+                <span>Call Kitchen</span>
               </a>
             </div>
-            <div class="text-[11px] text-slate-300 pt-1 border-t border-slate-800">
-              <span>Items: <b>${order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}</b></span>
+            <div class="text-[11px] text-slate-300 pt-2 border-t border-slate-800 flex items-center justify-between">
+              <span>Items: <b class="text-white">${order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}</b></span>
+              <span class="text-xs font-bold text-amber-400">Total: ₹${order.total}</span>
             </div>
           </div>
 
@@ -902,7 +928,7 @@
 
     // Dynamic 2-Stage Route Map
     function initCaptainMap(order, isPickedUp) {
-      const rest = KODAD_DATA.restaurants.find(r => r.id === order.restaurant.id) || { name: order.restaurant.name, lat: 17.0015, lng: 79.9660 };
+      const rest = getLiveRestaurant(order);
       const landmark = KODAD_DATA.landmarks.find(l => l.name === order.customer.landmark) || KODAD_DATA.landmarks[0];
       const custLat = order.customer.lat || landmark.lat;
       const custLng = order.customer.lng || landmark.lng;
@@ -1021,15 +1047,21 @@
         return;
       }
 
-      list.innerHTML = orders.map(o => `
-        <div class="p-3 bg-slate-900/80 rounded-2xl border border-slate-700/60 flex items-center justify-between">
-          <div>
-            <span class="font-bold text-white block">#${o.id} • ${o.restaurant.name}</span>
-            <span class="text-slate-400 text-[11px]">To: ${o.customer.landmark || o.customer.address}</span>
+      list.innerHTML = orders.map(o => {
+        const restObj = getLiveRestaurant(o);
+        return `
+        <div class="p-3 bg-slate-900/80 rounded-2xl border border-slate-700/60 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${(restObj && restObj.image) ? restObj.image : 'icon-192.png'}" alt="${restObj ? restObj.name : o.restaurant.name}" onerror="this.src='icon-192.png';" class="w-9 h-9 rounded-xl object-cover border border-slate-700 shrink-0 bg-slate-800">
+            <div class="min-w-0">
+              <span class="font-bold text-white block truncate text-xs">#${o.id} • ${restObj ? restObj.name : o.restaurant.name}</span>
+              <span class="text-slate-400 text-[11px] block truncate">To: ${o.customer.landmark || o.customer.address}</span>
+            </div>
           </div>
-          <span class="font-black text-emerald-400 text-xs">+₹30.00</span>
+          <span class="font-black text-emerald-400 text-xs shrink-0">+₹30.00</span>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function initCaptainRealtime() {
@@ -1058,6 +1090,10 @@
         }
         if (event.type === 'TOWN_SETTINGS_UPDATED') {
           renderCaptainProfile();
+          renderHistory();
+        }
+        if (event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANTS_RESET' || event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED') {
+          checkAssignedDeliveries();
           renderHistory();
         }
       });

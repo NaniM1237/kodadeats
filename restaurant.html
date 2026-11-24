@@ -59,9 +59,7 @@
       
       <!-- Restaurant Identity -->
       <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white text-2xl shadow-md shadow-orange-500/20">
-          👨‍🍳
-        </div>
+        <img id="restHeaderImage" src="icon-192.png" alt="Kitchen Image" onerror="this.src='icon-192.png';" class="w-12 h-12 rounded-2xl object-cover border-2 border-orange-500/60 shadow-md shadow-orange-500/25 shrink-0 bg-slate-800">
         <div>
           <div class="flex items-center gap-2">
             <h1 id="restHeaderName" class="text-base md:text-lg font-black text-white">Kodad Biryani House</h1>
@@ -186,79 +184,134 @@
   <!-- ================= MAIN KITCHEN ORDERS VIEW ================= -->
   <main class="max-w-6xl mx-auto px-4 py-5 space-y-5">
 
-    <!-- PERIOD SELECTION TABS: Today, This Week, This Month, Entire Orders -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-      
-      <div class="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full">
-        <button onclick="setOrderPeriod('today')" id="period-today" class="period-btn px-4 py-2 rounded-xl text-xs font-black transition bg-orange-600 text-white shadow-md">
-          <span>📅 Today's Orders</span>
+    <!-- View Switcher Tabs: Live Orders vs Kitchen Menu -->
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2 p-1.5 bg-slate-900 border border-slate-800 rounded-2xl shadow-md">
+        <button id="btnTabOrders" onclick="switchKitchenMainView('orders')" class="px-4 py-2 rounded-xl text-xs font-black transition bg-orange-600 text-white shadow-xs flex items-center gap-2">
+          <span>📋 Live Orders (KOT)</span>
+          <span id="kotTabCountBadge" class="bg-black/30 px-2 py-0.5 rounded-full text-[10px]">0</span>
         </button>
-        <button onclick="setOrderPeriod('week')" id="period-week" class="period-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white hover:bg-slate-800">
-          <span>🗓️ This Week</span>
-        </button>
-        <button onclick="setOrderPeriod('month')" id="period-month" class="period-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white hover:bg-slate-800">
-          <span>📆 This Month</span>
-        </button>
-        <button onclick="setOrderPeriod('entire')" id="period-entire" class="period-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white hover:bg-slate-800">
-          <span>📊 Entire Orders</span>
+        <button id="btnTabMenu" onclick="switchKitchenMainView('menu')" class="px-4 py-2 rounded-xl text-xs font-black transition text-slate-400 hover:text-white flex items-center gap-2">
+          <span>🍽️ Kitchen Menu & Live Dishes</span>
+          <span id="kitchenMenuCountBadge" class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full text-[10px]">0</span>
         </button>
       </div>
 
-      <!-- Quick status filter badges -->
-      <div class="flex items-center gap-1 text-xs">
-        <button onclick="setStatusFilter('ALL')" id="filter-status-ALL" class="status-btn px-2.5 py-1.5 rounded-lg font-bold bg-slate-800 text-white">All</button>
-        <button onclick="setStatusFilter('ACTIVE')" id="filter-status-ACTIVE" class="status-btn px-2.5 py-1.5 rounded-lg font-bold text-amber-400 hover:bg-slate-800">⚡ Live</button>
-        <button onclick="setStatusFilter('HANDED')" id="filter-status-HANDED" class="status-btn px-2.5 py-1.5 rounded-lg font-bold text-purple-400 hover:bg-slate-800">📦 Handed Over</button>
-        <button onclick="setStatusFilter('DELIVERED')" id="filter-status-DELIVERED" class="status-btn px-2.5 py-1.5 rounded-lg font-bold text-emerald-400 hover:bg-slate-800">✓ Delivered</button>
-      </div>
-
-    </div>
-
-    <!-- KPI Metrics (Dynamically Calculated for Selected Period) -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Orders Received</span>
-        <h3 id="statRestOrders" class="text-2xl font-black text-white mt-1">0</h3>
-        <span id="statPeriodLabelOrders" class="text-[10px] text-blue-400 font-semibold block mt-0.5">Today's Kitchen Total</span>
-      </div>
-      <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Live in Kitchen</span>
-        <h3 id="statItemsToCook" class="text-2xl font-black text-amber-400 mt-1">0</h3>
-        <span class="text-[10px] text-amber-300 font-semibold block mt-0.5">Cooking / Awaiting Rider</span>
-      </div>
-      <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Food Sales Value</span>
-        <h3 id="statRestSales" class="text-2xl font-black text-emerald-400 mt-1">₹0</h3>
-        <span id="statPeriodLabelSales" class="text-[10px] text-emerald-300 font-semibold block mt-0.5">Gross Food Value</span>
-      </div>
-      <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Handed Over / Done</span>
-        <h3 id="statRestHanded" class="text-2xl font-black text-purple-400 mt-1">0</h3>
-        <span class="text-[10px] text-purple-300 font-semibold block mt-0.5">Given to Delivery Riders</span>
+      <div class="text-xs text-slate-400 flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="font-bold text-slate-300">Live 3-Portal Sync Active</span>
       </div>
     </div>
 
-    <!-- Active Orders for This Restaurant -->
-    <div class="space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="font-black text-base md:text-lg text-white flex items-center gap-2">
-            <span>Live Kitchen Order Tickets (KOT)</span>
-            <span id="restOrderCountBadge" class="bg-orange-500/20 text-orange-400 text-xs px-2.5 py-0.5 rounded-full border border-orange-500/30 font-bold">0 orders</span>
-          </h3>
-          <span id="periodSubtitle" class="text-xs text-slate-400">Showing orders placed today • Auto-syncs in realtime</span>
-        </div>
-        <div class="text-right">
-          <button onclick="renderRestaurantOrders()" class="text-xs text-slate-400 hover:text-white font-bold flex items-center gap-1">
-            <span>🔄</span>
-            <span>Refresh</span>
+    <!-- VIEW 1: LIVE ORDERS SECTION -->
+    <div id="kitchenOrdersSection" class="space-y-5">
+      <!-- PERIOD SELECTION TABS: Today, This Week, This Month, Entire Orders -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        
+        <div class="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full">
+          <button onclick="setOrderPeriod('today')" id="period-today" class="period-btn px-4 py-2 rounded-xl text-xs font-black transition bg-orange-600 text-white shadow-md">
+            <span>📅 Today's Orders</span>
+          </button>
+          <button onclick="setOrderPeriod('week')" id="period-week" class="period-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white hover:bg-slate-800">
+            <span>🗓️ This Week</span>
+          </button>
+          <button onclick="setOrderPeriod('month')" id="period-month" class="period-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white hover:bg-slate-800">
+            <span>📆 This Month</span>
+          </button>
+          <button onclick="setOrderPeriod('entire')" id="period-entire" class="period-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white hover:bg-slate-800">
+            <span>📊 Entire Orders</span>
           </button>
         </div>
+
+        <!-- Quick status filter badges -->
+        <div class="flex items-center gap-1 text-xs">
+          <button onclick="setStatusFilter('ALL')" id="filter-status-ALL" class="status-btn px-2.5 py-1.5 rounded-lg font-bold bg-slate-800 text-white">All</button>
+          <button onclick="setStatusFilter('ACTIVE')" id="filter-status-ACTIVE" class="status-btn px-2.5 py-1.5 rounded-lg font-bold text-amber-400 hover:bg-slate-800">⚡ Live</button>
+          <button onclick="setStatusFilter('HANDED')" id="filter-status-HANDED" class="status-btn px-2.5 py-1.5 rounded-lg font-bold text-purple-400 hover:bg-slate-800">📦 Handed Over</button>
+          <button onclick="setStatusFilter('DELIVERED')" id="filter-status-DELIVERED" class="status-btn px-2.5 py-1.5 rounded-lg font-bold text-emerald-400 hover:bg-slate-800">✓ Delivered</button>
+        </div>
+
       </div>
 
-      <!-- KOT Order Tickets Container -->
-      <div id="restOrdersList" class="space-y-4">
-        <!-- Rendered via JS -->
+      <!-- KPI Metrics (Dynamically Calculated for Selected Period) -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Orders Received</span>
+          <h3 id="statRestOrders" class="text-2xl font-black text-white mt-1">0</h3>
+          <span id="statPeriodLabelOrders" class="text-[10px] text-blue-400 font-semibold block mt-0.5">Today's Kitchen Total</span>
+        </div>
+        <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Live in Kitchen</span>
+          <h3 id="statItemsToCook" class="text-2xl font-black text-amber-400 mt-1">0</h3>
+          <span class="text-[10px] text-amber-300 font-semibold block mt-0.5">Cooking / Awaiting Rider</span>
+        </div>
+        <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Food Sales Value</span>
+          <h3 id="statRestSales" class="text-2xl font-black text-emerald-400 mt-1">₹0</h3>
+          <span id="statPeriodLabelSales" class="text-[10px] text-emerald-300 font-semibold block mt-0.5">Gross Food Value</span>
+        </div>
+        <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Handed Over / Done</span>
+          <h3 id="statRestHanded" class="text-2xl font-black text-purple-400 mt-1">0</h3>
+          <span class="text-[10px] text-purple-300 font-semibold block mt-0.5">Given to Delivery Riders</span>
+        </div>
+      </div>
+
+      <!-- Active Orders for This Restaurant -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-black text-base md:text-lg text-white flex items-center gap-2">
+              <span>Live Kitchen Order Tickets (KOT)</span>
+              <span id="restOrderCountBadge" class="bg-orange-500/20 text-orange-400 text-xs px-2.5 py-0.5 rounded-full border border-orange-500/30 font-bold">0 orders</span>
+            </h3>
+            <span id="periodSubtitle" class="text-xs text-slate-400">Showing orders placed today • Auto-syncs in realtime</span>
+          </div>
+          <div class="text-right">
+            <button onclick="renderRestaurantOrders()" class="text-xs text-slate-400 hover:text-white font-bold flex items-center gap-1">
+              <span>🔄</span>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KOT Order Tickets Container -->
+        <div id="restOrdersList" class="space-y-4">
+          <!-- Rendered via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: KITCHEN MENU & LIVE DISHES -->
+    <div id="kitchenMenuSection" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 md:p-5 shadow-lg space-y-4">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h3 class="font-black text-base md:text-lg text-white flex items-center gap-2">
+              <span>🍽️ Kitchen Menu & Dish Availability</span>
+              <span id="kitchenMenuLiveBadge" class="bg-emerald-500/20 text-emerald-400 text-xs px-2.5 py-0.5 rounded-full border border-emerald-500/30 font-bold">0 items</span>
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Toggle dish In-Stock / Sold-Out status. Images and prices update instantly from Admin Portal.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="kitchenDishSearchInput" type="text" oninput="renderKitchenMenu()" placeholder="Search dishes in this kitchen..." class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white placeholder-slate-400 focus:outline-none focus:border-orange-500 w-48 sm:w-64">
+            <button onclick="renderKitchenMenu()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1">
+              <span>🔄</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter pills -->
+        <div class="flex items-center gap-2 overflow-x-auto py-1 text-xs">
+          <button onclick="setKitchenMenuVegFilter('ALL')" id="km-filter-ALL" class="km-filter-btn px-3 py-1.5 rounded-xl font-bold bg-orange-600 text-white">All Dishes</button>
+          <button onclick="setKitchenMenuVegFilter('VEG')" id="km-filter-VEG" class="km-filter-btn px-3 py-1.5 rounded-xl font-bold bg-slate-800 text-slate-400 hover:text-white">🟢 Pure Veg</button>
+          <button onclick="setKitchenMenuVegFilter('NONVEG')" id="km-filter-NONVEG" class="km-filter-btn px-3 py-1.5 rounded-xl font-bold bg-slate-800 text-slate-400 hover:text-white">🔴 Non-Veg</button>
+        </div>
+      </div>
+
+      <!-- Dishes Grid -->
+      <div id="kitchenDishesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- Rendered dynamically -->
       </div>
     </div>
 
@@ -273,6 +326,8 @@
     let currentStatusFilter = 'ALL'; // 'ALL', 'ACTIVE', 'HANDED', 'DELIVERED'
     let sirenInterval = null;
     let pendingRestPhone = '';
+    let currentKitchenMainView = 'orders'; // 'orders' or 'menu'
+    let currentKitchenVegFilter = 'ALL'; // 'ALL', 'VEG', 'NONVEG'
 
     document.addEventListener('DOMContentLoaded', () => {
       initRestaurantApp();
@@ -287,6 +342,7 @@
         activeRestaurantId = storedRestId;
         loadRestaurantDetails();
         renderRestaurantOrders();
+        renderKitchenMenu();
       } else {
         openRestAuthModal('switch');
       }
@@ -366,13 +422,11 @@
         return `
           <div class="p-3.5 rounded-2xl border ${isCurrent ? 'bg-orange-950/50 border-orange-500' : 'bg-slate-800/90 border-slate-700 hover:border-slate-600'} transition flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-xl ${isCurrent ? 'bg-orange-600 text-white' : 'bg-slate-700 text-orange-400'} flex items-center justify-center text-xl shrink-0">
-                🍳
-              </div>
+              <img src="${r.image || 'icon-192.png'}" alt="${r.name}" onerror="this.src='icon-192.png';" class="w-12 h-12 rounded-xl object-cover border border-slate-700 shrink-0 shadow-xs bg-slate-900">
               <div class="min-w-0">
                 <h4 class="font-black text-sm text-white truncate">${r.name}</h4>
                 <p class="text-[11px] text-slate-300">Owner: <b class="text-amber-400">${r.ownerName || 'Partner'}</b> • +91 ${r.phone}</p>
-                <p class="text-[10px] text-slate-400 truncate mt-0.5">${r.location || 'Kodad'}</p>
+                <p class="text-[10px] text-slate-400 truncate mt-0.5">${r.location || 'Kodad'} • <span class="text-amber-300">${r.cuisine || 'Authentic Food'}</span></p>
               </div>
             </div>
             <button onclick="selectRestaurant('${r.id}')" class="${isCurrent ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-orange-600 hover:bg-orange-500'} text-white text-xs font-black px-3 py-2 rounded-xl transition shrink-0">
@@ -389,6 +443,7 @@
       document.getElementById('restAuthModal').classList.add('hidden');
       loadRestaurantDetails();
       renderRestaurantOrders();
+      renderKitchenMenu();
       if (typeof confetti === 'function') confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
     }
 
@@ -475,8 +530,11 @@
         name: 'Kodad Partner Kitchen',
         location: 'Kodad Town',
         ownerName: 'Kitchen Partner',
-        phone: '9640103505'
+        phone: '9640103505',
+        image: 'icon-192.png'
       };
+      const headerImg = document.getElementById('restHeaderImage');
+      if (headerImg) headerImg.src = rest.image || 'icon-192.png';
       document.getElementById('restHeaderName').textContent = rest.name;
       document.getElementById('restHeaderLocation').textContent = rest.location || 'Kodad';
       document.getElementById('restHeaderOwner').textContent = rest.ownerName || 'Partner';
@@ -671,15 +729,16 @@
 
               <div class="divide-y divide-slate-800/60">
                 ${order.items.map(item => `
-                  <div class="py-2.5 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                      <span class="w-8 h-8 rounded-xl bg-orange-600 text-white font-black text-sm flex items-center justify-center shadow-xs">${item.quantity}x</span>
-                      <div>
-                        <span class="text-sm sm:text-base font-extrabold text-white block">${item.name}</span>
+                  <div class="py-2.5 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-8 h-8 rounded-xl bg-orange-600 text-white font-black text-sm flex items-center justify-center shadow-xs shrink-0">${item.quantity}x</span>
+                      <img src="${item.image || 'icon-192.png'}" alt="${item.name}" onerror="this.src='icon-192.png';" class="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0 shadow-xs bg-slate-900">
+                      <div class="min-w-0">
+                        <span class="text-sm sm:text-base font-extrabold text-white block truncate">${item.name}</span>
                         ${item.isVeg !== undefined ? (item.isVeg ? '<span class="text-[10px] text-emerald-400 font-bold">🟢 Pure Veg</span>' : '<span class="text-[10px] text-red-400 font-bold">🔴 Non-Veg</span>') : ''}
                       </div>
                     </div>
-                    <span class="text-xs font-bold text-slate-300">₹${item.price * item.quantity}</span>
+                    <span class="text-xs font-bold text-slate-300 shrink-0">₹${item.price * item.quantity}</span>
                   </div>
                 `).join('')}
               </div>
@@ -856,6 +915,122 @@
       document.getElementById('kitchenAlarmText').textContent = "Test Buzzer ringing! Loud siren alert working perfectly.";
     }
 
+    function switchKitchenMainView(view) {
+      currentKitchenMainView = view;
+      const ordersSec = document.getElementById('kitchenOrdersSection');
+      const menuSec = document.getElementById('kitchenMenuSection');
+      const btnOrders = document.getElementById('btnTabOrders');
+      const btnMenu = document.getElementById('btnTabMenu');
+
+      if (view === 'orders') {
+        if (ordersSec) ordersSec.classList.remove('hidden');
+        if (menuSec) menuSec.classList.add('hidden');
+        if (btnOrders) {
+          btnOrders.className = 'px-4 py-2 rounded-xl text-xs font-black transition bg-orange-600 text-white shadow-xs flex items-center gap-2';
+        }
+        if (btnMenu) {
+          btnMenu.className = 'px-4 py-2 rounded-xl text-xs font-black transition text-slate-400 hover:text-white flex items-center gap-2';
+        }
+        renderRestaurantOrders();
+      } else {
+        if (ordersSec) ordersSec.classList.add('hidden');
+        if (menuSec) menuSec.classList.remove('hidden');
+        if (btnOrders) {
+          btnOrders.className = 'px-4 py-2 rounded-xl text-xs font-black transition text-slate-400 hover:text-white flex items-center gap-2';
+        }
+        if (btnMenu) {
+          btnMenu.className = 'px-4 py-2 rounded-xl text-xs font-black transition bg-orange-600 text-white shadow-xs flex items-center gap-2';
+        }
+        renderKitchenMenu();
+      }
+    }
+
+    function setKitchenMenuVegFilter(filter) {
+      currentKitchenVegFilter = filter;
+      document.querySelectorAll('.km-filter-btn').forEach(btn => {
+        btn.className = 'km-filter-btn px-3 py-1.5 rounded-xl font-bold bg-slate-800 text-slate-400 hover:text-white';
+      });
+      const activeBtn = document.getElementById(`km-filter-${filter}`);
+      if (activeBtn) activeBtn.className = 'km-filter-btn px-3 py-1.5 rounded-xl font-bold bg-orange-600 text-white';
+      renderKitchenMenu();
+    }
+
+    function renderKitchenMenu() {
+      const grid = document.getElementById('kitchenDishesGrid');
+      const badge = document.getElementById('kitchenMenuCountBadge');
+      const liveBadge = document.getElementById('kitchenMenuLiveBadge');
+      if (!grid) return;
+
+      const allProds = RealtimeBus.getProducts ? RealtimeBus.getProducts() : (KODAD_DATA.products || []);
+      const restProds = allProds.filter(p => p.restId === activeRestaurantId);
+
+      if (badge) badge.textContent = `${restProds.length}`;
+      if (liveBadge) liveBadge.textContent = `${restProds.length} items`;
+
+      let list = [...restProds];
+
+      const query = (document.getElementById('kitchenDishSearchInput')?.value || '').toLowerCase().trim();
+      if (query) {
+        list = list.filter(p => (p.name || '').toLowerCase().includes(query) || (p.category || '').toLowerCase().includes(query));
+      }
+
+      if (currentKitchenVegFilter === 'VEG') {
+        list = list.filter(p => p.isVeg === true);
+      } else if (currentKitchenVegFilter === 'NONVEG') {
+        list = list.filter(p => p.isVeg === false);
+      }
+
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-2">
+            <span class="text-3xl block">🍽️</span>
+            <h4 class="font-bold text-sm text-white">No dishes found</h4>
+            <p class="text-xs text-slate-400">Add or manage dishes for this kitchen in the Admin Portal.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = list.map(p => {
+        const inStock = p.inStock !== false;
+        return `
+          <div class="bg-slate-900 border ${inStock ? 'border-slate-800' : 'border-rose-900/60 bg-rose-950/20'} rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-md hover:border-slate-700 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <img src="${p.image || 'icon-192.png'}" alt="${p.name}" onerror="this.src='icon-192.png';" class="w-14 h-14 rounded-xl object-cover border border-slate-700 shrink-0 shadow-xs bg-slate-950">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-black text-white truncate max-w-[160px] sm:max-w-[200px]" title="${p.name}">${p.name}</span>
+                  ${p.isVeg ? '<span class="text-[9px] font-black text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-1.5 py-0.2 rounded">VEG</span>' : '<span class="text-[9px] font-black text-rose-400 bg-rose-950/80 border border-rose-800 px-1.5 py-0.2 rounded">NON-VEG</span>'}
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="text-xs font-black text-amber-400">₹${p.price}</span>
+                  ${p.originalPrice ? `<span class="text-[10px] text-slate-500 line-through">₹${p.originalPrice}</span>` : ''}
+                  <span class="text-[10px] text-slate-400 uppercase tracking-wider">(${p.category || 'Dishes'})</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="toggleKitchenDishStock('${p.id}')" title="Click to toggle Stock Status" class="px-3 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1 shadow-xs ${inStock ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-rose-950/80 border border-rose-800 text-rose-300 hover:bg-rose-900'}">
+                <span>${inStock ? '✓ In Stock' : '✕ Sold Out'}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleKitchenDishStock(dishId) {
+      const prods = RealtimeBus.getProducts ? RealtimeBus.getProducts() : (KODAD_DATA.products || []);
+      const p = prods.find(x => x.id === dishId);
+      if (!p) return;
+      const nextStock = p.inStock === false ? true : false;
+      p.inStock = nextStock;
+      if (RealtimeBus.saveProduct) {
+        RealtimeBus.saveProduct(p);
+      }
+      renderKitchenMenu();
+    }
+
     function initRestaurantRealtime() {
       RealtimeBus.on((event) => {
         if (event.type === 'ORDER_PLACED' && event.payload && event.payload.restaurant && event.payload.restaurant.id === activeRestaurantId) {
@@ -868,10 +1043,12 @@
         if (event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED') {
           loadRestaurantDetails();
           renderPartnerCards();
+          renderKitchenMenu();
         }
         // Live Menu updates from Admin
         if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED') {
           renderRestaurantOrders();
+          renderKitchenMenu();
         }
       });
     }

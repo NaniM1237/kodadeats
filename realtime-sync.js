@@ -742,10 +742,14 @@ const RealtimeBus = (function() {
         // If stored name has corrupted question marks or mojibake, prioritize clean base name
         const isCorrupt = !r.name || r.name.includes('???') || r.name.includes('à°') || /\([^\)]*\?\?[^\)]*\)/.test(r.name);
         const cleanName = isCorrupt ? base.name : r.name;
+        // If stored image is old unsplash placeholder but base now has real local image, prioritize local image
+        const isOldUnsplash = (r.image && r.image.includes('images.unsplash.com')) && (base.image && base.image.startsWith('restaurant images/'));
+        const resolvedImage = isOldUnsplash ? base.image : (r.image || base.image);
         map.set(r.id, {
           ...base,
           ...r,
           name: cleanName,
+          image: resolvedImage,
           cuisine: (r.cuisine && !r.cuisine.includes('???') && !r.cuisine.includes('à°')) ? r.cuisine : base.cuisine,
           badge: (r.badge && !r.badge.includes('???') && !r.badge.includes('à°')) ? r.badge : base.badge
         });
