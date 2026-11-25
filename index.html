@@ -1426,6 +1426,7 @@
     let selectedVegMode = 'all'; // 'all', 'veg', 'nonveg'
     let selectedRestaurantId = null;
     let selectedRestaurantName = null;
+    let selectedStoreCategory = 'all'; // In-store category navigation (e.g. Biryani, Curries, Chinese, Starters)
     let searchQuery = '';
     let sortBy = 'relevance';
     let selectedLandmark = 'Bus Stand Circle, Kodad';
@@ -1886,6 +1887,7 @@
     function selectStoreFilter(restId, restName) {
       selectedRestaurantId = restId;
       selectedRestaurantName = restName;
+      selectedStoreCategory = 'all';
       selectedCategory = 'all';
       selectedCravingQuery = null;
       searchQuery = '';
@@ -1901,6 +1903,7 @@
     function clearSelectedStore() {
       selectedRestaurantId = null;
       selectedRestaurantName = null;
+      selectedStoreCategory = 'all';
       const hero = document.getElementById('activeStoreHeroView');
       if (hero) hero.classList.add('hidden');
       renderRestaurants();
@@ -1908,6 +1911,14 @@
 
       const stores = document.getElementById('storesSectionHeading');
       if (stores) stores.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function setStoreCategoryFilter(catId) {
+      selectedStoreCategory = catId;
+      if (selectedRestaurantId) {
+        renderStoreHeroBanner(selectedRestaurantId);
+      }
+      applyFilters();
     }
 
     function renderStoreHeroBanner(restId) {
@@ -1922,6 +1933,31 @@
       }
 
       const isOpen = rest.isOpen !== false;
+
+      // Calculate categories available specifically in this restaurant
+      const allProds = RealtimeBus.getProducts ? RealtimeBus.getProducts() : (KODAD_DATA.products || []);
+      const storeProds = allProds.filter(p => p.restId === restId);
+
+      const catCountMap = {};
+      storeProds.forEach(p => {
+        catCountMap[p.category] = (catCountMap[p.category] || 0) + 1;
+      });
+
+      const catMetaMap = {
+        'biryani': { label: "Biryani's & Pulao's", icon: '🍚' },
+        'curries': { label: 'Veg Curries', icon: '🍲' },
+        'chinese': { label: 'Noodles & Fried Rice', icon: '🍜' },
+        'starters': { label: 'Starters & Kebabs', icon: '🍗' },
+        'dhabas': { label: 'Dhaba Specials', icon: '🫓' },
+        'tiffins': { label: 'Tiffins', icon: '🥞' },
+        'fastfood': { label: 'Fast Food', icon: '🍔' },
+        'meals': { label: 'Thali & Meals', icon: '🍱' },
+        'bakery': { label: 'Bakery & Sweets', icon: '🍰' },
+        'fruits': { label: 'Fruits & Juices', icon: '🍎' },
+        'beverages': { label: 'Beverages', icon: '☕' }
+      };
+
+      const storeCats = Object.keys(catCountMap);
 
       hero.classList.remove('hidden');
       hero.innerHTML = `
@@ -1967,11 +2003,32 @@
             <div class="flex items-center gap-2 text-slate-700 font-bold">
               <span>🛵 Flat ₹30 Express Delivery across Kodad</span>
               <span>•</span>
-              <span class="text-emerald-700 font-black">Showing Authentic Menu</span>
+              <span class="text-emerald-700 font-black">Showing Authentic Menu (${storeProds.length} items)</span>
             </div>
             <button onclick="clearSelectedStore()" class="text-orange-600 hover:text-orange-700 font-black text-xs underline">
               Browse Other Stores ➔
             </button>
+          </div>
+
+          <!-- In-Store Category Wise Navigation Bar -->
+          <div class="px-4 py-3 bg-white border-t border-slate-200 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <span class="text-[11px] font-black text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1">
+              <span>📂</span> Categories:
+            </span>
+            <button onclick="setStoreCategoryFilter('all')" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${selectedStoreCategory === 'all' ? 'bg-orange-600 text-white shadow-sm ring-2 ring-orange-500/20' : 'bg-slate-100 hover:bg-orange-50 text-slate-700'}">
+              <span>🍽️</span>
+              <span>All Menu (${storeProds.length})</span>
+            </button>
+            ${storeCats.map(cat => {
+              const meta = catMetaMap[cat] || { label: cat.charAt(0).toUpperCase() + cat.slice(1), icon: '🍴' };
+              const isSel = selectedStoreCategory === cat;
+              return `
+                <button onclick="setStoreCategoryFilter('${cat}')" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${isSel ? 'bg-orange-600 text-white shadow-sm ring-2 ring-orange-500/20' : 'bg-slate-100 hover:bg-orange-50 text-slate-700'}">
+                  <span>${meta.icon}</span>
+                  <span>${meta.label} (${catCountMap[cat]})</span>
+                </button>
+              `;
+            }).join('')}
           </div>
         </div>
       `;
@@ -1985,6 +2042,9 @@
       // Filter by Store
       if (selectedRestaurantId) {
         list = list.filter(p => p.restId === selectedRestaurantId);
+        if (selectedStoreCategory && selectedStoreCategory !== 'all') {
+          list = list.filter(p => p.category === selectedStoreCategory);
+        }
       }
 
       // Filter by Category
@@ -2042,9 +2102,28 @@
       const heading = document.getElementById('dishesHeading');
       if (!heading) return;
 
+      const catMetaMap = {
+        'biryani': { label: "Biryani's & Pulao's", icon: '🍚' },
+        'curries': { label: 'Veg Curries', icon: '🍲' },
+        'chinese': { label: 'Noodles & Fried Rice', icon: '🍜' },
+        'starters': { label: 'Starters & Kebabs', icon: '🍗' },
+        'dhabas': { label: 'Dhaba Specials', icon: '🫓' },
+        'tiffins': { label: 'Tiffins', icon: '🥞' },
+        'fastfood': { label: 'Fast Food', icon: '🍔' },
+        'meals': { label: 'Thali & Meals', icon: '🍱' },
+        'bakery': { label: 'Bakery & Sweets', icon: '🍰' },
+        'fruits': { label: 'Fruits & Juices', icon: '🍎' },
+        'beverages': { label: 'Beverages', icon: '☕' }
+      };
+
       let title = 'All Dishes & Items';
       if (selectedRestaurantName) {
-        title = `🍽️ ${selectedRestaurantName} Original Menu`;
+        if (selectedStoreCategory && selectedStoreCategory !== 'all') {
+          const m = catMetaMap[selectedStoreCategory] || { label: selectedStoreCategory, icon: '🍴' };
+          title = `${selectedRestaurantName} • ${m.icon} ${m.label}`;
+        } else {
+          title = `🍽️ ${selectedRestaurantName} Original Menu`;
+        }
       } else if (selectedCravingQuery) {
         title = `✨ Cravings: "${selectedCravingQuery.toUpperCase()}"`;
       } else if (selectedCategory !== 'all') {
@@ -2061,7 +2140,7 @@
             <span>${title}</span>
             <span class="text-xs bg-orange-100 text-orange-800 font-extrabold px-2 py-0.5 rounded-full">${count} items</span>
           </div>
-          ${(selectedCategory !== 'all' || selectedRestaurantId || selectedVegMode !== 'all' || searchQuery || selectedCravingQuery) ? `
+          ${(selectedCategory !== 'all' || selectedRestaurantId || selectedStoreCategory !== 'all' || selectedVegMode !== 'all' || searchQuery || selectedCravingQuery) ? `
             <button onclick="resetAllFilters()" class="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-200">
               ✕ Reset All
             </button>
@@ -2073,6 +2152,9 @@
     function resetAllFilters() {
       selectedCategory = 'all';
       selectedVegMode = 'all';
+      selectedRestaurantId = null;
+      selectedRestaurantName = null;
+      selectedStoreCategory = 'all';
       selectedRestaurantId = null;
       selectedRestaurantName = null;
       selectedCravingQuery = null;

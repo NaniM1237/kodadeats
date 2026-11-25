@@ -6749,3 +6749,6 @@ const KODAD_DATA = {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = KODAD_DATA;
 }
+
+if (typeof window !== 'undefined') { window.KODAD_DATA = KODAD_DATA; }
+if (typeof global !== 'undefined') { global.KODAD_DATA = KODAD_DATA; }

@@ -307,6 +307,11 @@
           <button onclick="setKitchenMenuVegFilter('VEG')" id="km-filter-VEG" class="km-filter-btn px-3 py-1.5 rounded-xl font-bold bg-slate-800 text-slate-400 hover:text-white">🟢 Pure Veg</button>
           <button onclick="setKitchenMenuVegFilter('NONVEG')" id="km-filter-NONVEG" class="km-filter-btn px-3 py-1.5 rounded-xl font-bold bg-slate-800 text-slate-400 hover:text-white">🔴 Non-Veg</button>
         </div>
+
+        <!-- In-Kitchen Category Filter Tabs -->
+        <div id="kitchenCategoryPillsContainer" class="flex items-center gap-1.5 overflow-x-auto py-1 text-xs">
+          <!-- Populated dynamically via JS -->
+        </div>
       </div>
 
       <!-- Dishes Grid -->
@@ -328,6 +333,7 @@
     let pendingRestPhone = '';
     let currentKitchenMainView = 'orders'; // 'orders' or 'menu'
     let currentKitchenVegFilter = 'ALL'; // 'ALL', 'VEG', 'NONVEG'
+    let currentKitchenCategoryFilter = 'ALL'; // 'ALL' or specific category
 
     document.addEventListener('DOMContentLoaded', () => {
       initRestaurantApp();
@@ -955,6 +961,11 @@
       renderKitchenMenu();
     }
 
+    function setKitchenCategoryFilter(cat) {
+      currentKitchenCategoryFilter = cat;
+      renderKitchenMenu();
+    }
+
     function renderKitchenMenu() {
       const grid = document.getElementById('kitchenDishesGrid');
       const badge = document.getElementById('kitchenMenuCountBadge');
@@ -967,6 +978,36 @@
       if (badge) badge.textContent = `${restProds.length}`;
       if (liveBadge) liveBadge.textContent = `${restProds.length} items`;
 
+      // Dynamically render category pills for this kitchen
+      const catCountMap = {};
+      restProds.forEach(p => {
+        catCountMap[p.category] = (catCountMap[p.category] || 0) + 1;
+      });
+      const catContainer = document.getElementById('kitchenCategoryPillsContainer');
+      if (catContainer) {
+        const catMeta = {
+          'biryani': '🍚 Biryani & Pulao',
+          'curries': '🍲 Veg Curries',
+          'chinese': '🍜 Chinese',
+          'starters': '🍗 Starters & Kebabs',
+          'fastfood': '🍔 Fast Food',
+          'dhabas': '🫓 Dhaba',
+          'tiffins': '🥞 Tiffins',
+          'meals': '🍱 Meals'
+        };
+        const cats = Object.keys(catCountMap);
+        catContainer.innerHTML = `
+          <button onclick="setKitchenCategoryFilter('ALL')" class="px-2.5 py-1 rounded-lg font-bold shrink-0 transition ${currentKitchenCategoryFilter === 'ALL' ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'}">
+            All (${restProds.length})
+          </button>
+          ${cats.map(c => `
+            <button onclick="setKitchenCategoryFilter('${c}')" class="px-2.5 py-1 rounded-lg font-bold shrink-0 transition ${currentKitchenCategoryFilter === c ? 'bg-orange-600 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'}">
+              ${catMeta[c] || c} (${catCountMap[c]})
+            </button>
+          `).join('')}
+        `;
+      }
+
       let list = [...restProds];
 
       const query = (document.getElementById('kitchenDishSearchInput')?.value || '').toLowerCase().trim();
@@ -978,6 +1019,10 @@
         list = list.filter(p => p.isVeg === true);
       } else if (currentKitchenVegFilter === 'NONVEG') {
         list = list.filter(p => p.isVeg === false);
+      }
+
+      if (currentKitchenCategoryFilter !== 'ALL') {
+        list = list.filter(p => p.category === currentKitchenCategoryFilter);
       }
 
       if (list.length === 0) {

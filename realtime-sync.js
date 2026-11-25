@@ -1717,3 +1717,6 @@ _Please prepare and dispatch KodadEats Captain!_`;
     getServerUrl: () => serverUrl
   };
 })();
+
+if (typeof window !== 'undefined') { window.RealtimeBus = RealtimeBus; }
+if (typeof global !== 'undefined') { global.RealtimeBus = RealtimeBus; }

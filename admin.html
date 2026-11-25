@@ -372,7 +372,7 @@
         </div>
 
         <!-- Dish Filters & Instant Search -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200">
           <div>
             <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">🔍 Search Dish Name / Tag</label>
             <input id="adminDishSearchInput" type="text" oninput="renderAdminDishes()" placeholder="Type dish name (e.g. Biryani, Talakaya...)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs">
@@ -381,6 +381,20 @@
             <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">🏪 Filter by Restaurant Dropdown</label>
             <select id="adminDishRestFilter" onchange="selectDishRestFilter(this.value)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 shadow-xs">
               <option value="ALL">All Restaurants & Dhabas</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">📂 Filter by Category</label>
+            <select id="adminDishCategoryFilter" onchange="renderAdminDishes()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 shadow-xs">
+              <option value="ALL">All Categories</option>
+              <option value="biryani">🍚 Biryani & Pulao</option>
+              <option value="curries">🍲 Veg Curries</option>
+              <option value="chinese">🍜 Chinese (Noodles & Rice)</option>
+              <option value="starters">🍗 Starters & Kebabs</option>
+              <option value="fastfood">🍔 Fast Food</option>
+              <option value="dhabas">🫓 Dhaba Specials</option>
+              <option value="tiffins">🥞 Tiffins</option>
+              <option value="meals">🍱 Meals & Thali</option>
             </select>
           </div>
           <div>
@@ -1946,11 +1960,13 @@ Butter Naan - 40" class="w-full bg-slate-50 border border-slate-200 rounded-2xl 
       const searchVal = (document.getElementById('adminDishSearchInput')?.value || '').toLowerCase().trim();
       const restFilter = document.getElementById('adminDishRestFilter')?.value || 'ALL';
       const vegFilter = document.getElementById('adminDishVegFilter')?.value || 'ALL';
+      const catFilter = document.getElementById('adminDishCategoryFilter')?.value || 'ALL';
 
       let filtered = products.filter(p => {
         if (restFilter !== 'ALL' && p.restId !== restFilter) return false;
         if (vegFilter === 'VEG' && !p.isVeg) return false;
         if (vegFilter === 'NONVEG' && p.isVeg) return false;
+        if (catFilter !== 'ALL' && p.category !== catFilter) return false;
         if (searchVal) {
           const rName = restMap.get(p.restId) || p.restName || '';
           const matchName = (p.name || '').toLowerCase().includes(searchVal);
