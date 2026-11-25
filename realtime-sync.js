@@ -408,6 +408,10 @@ const RealtimeBus = (function() {
         if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = local;
         emit('PRODUCT_DELETED', data);
       });
+    } catch (e) {
+      console.warn('[Socket.io] Fallback to cloud polling:', e);
+    }
+  }
 
   // User Profile & Authentication Management
   function getCurrentUser() {
