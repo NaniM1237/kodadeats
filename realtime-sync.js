@@ -293,6 +293,12 @@ const RealtimeBus = (function() {
         const msg = JSON.parse(e.newValue);
         listeners.forEach(fn => fn(msg));
       } catch (err) {}
+    } else if (e.key === STORAGE_KEY_RESTAURANTS) {
+      emit('RESTAURANT_SAVED', { fromStorage: true });
+    } else if (e.key === STORAGE_KEY_PRODUCTS) {
+      emit('PRODUCT_SAVED', { fromStorage: true });
+    } else if (e.key === STORAGE_KEY_REST_STATUS) {
+      emit('RESTAURANT_STATUS_CHANGED', { fromStorage: true });
     }
   });
 
@@ -362,10 +368,46 @@ const RealtimeBus = (function() {
       socket.on('DELIVERED', (order) => {
         emit('ORDER_DELIVERED', order);
       });
-    } catch (e) {
-      console.warn('[Socket.io] Fallback to cloud polling:', e);
-    }
-  }
+      // Live Instant Catalog & Image Sync across all connected Customer, Kitchen, and Rider screens
+      socket.on('RESTAURANT_SAVED', (rest) => {
+        console.log('[Socket.io] Live Restaurant update received:', rest.name);
+        const local = getRestaurants();
+        const idx = local.findIndex(r => r.id === rest.id);
+        if (idx >= 0) local[idx] = rest; else local.push(rest);
+        try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(local)); } catch (e) {}
+        if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = local;
+        emit('RESTAURANT_SAVED', rest);
+      });
+      socket.on('RESTAURANT_STATUS_CHANGED', (data) => {
+        console.log('[Socket.io] Live Restaurant status update:', data);
+        try {
+          const map = JSON.parse(localStorage.getItem(STORAGE_KEY_REST_STATUS) || '{}');
+          map[data.restId] = !!data.isOpen;
+          localStorage.setItem(STORAGE_KEY_REST_STATUS, JSON.stringify(map));
+        } catch (e) {}
+        emit('RESTAURANT_STATUS_CHANGED', data);
+      });
+      socket.on('RESTAURANT_DELETED', (data) => {
+        let local = getRestaurants().filter(r => r.id !== data.id);
+        try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(local)); } catch (e) {}
+        if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = local;
+        emit('RESTAURANT_DELETED', data);
+      });
+      socket.on('PRODUCT_SAVED', (prod) => {
+        console.log('[Socket.io] Live Product update received:', prod.name);
+        const local = getProducts();
+        const idx = local.findIndex(p => p.id === prod.id);
+        if (idx >= 0) local[idx] = prod; else local.push(prod);
+        try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(local)); } catch (e) {}
+        if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = local;
+        emit('PRODUCT_SAVED', prod);
+      });
+      socket.on('PRODUCT_DELETED', (data) => {
+        let local = getProducts().filter(p => p.id !== data.id);
+        try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(local)); } catch (e) {}
+        if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = local;
+        emit('PRODUCT_DELETED', data);
+      });
 
   // User Profile & Authentication Management
   function getCurrentUser() {
@@ -714,6 +756,11 @@ const RealtimeBus = (function() {
       map[restId] = !!isOpen;
       localStorage.setItem(STORAGE_KEY_REST_STATUS, JSON.stringify(map));
       emit('RESTAURANT_STATUS_CHANGED', { restId, isOpen: !!isOpen });
+      sendApiRequest(`/api/restaurants/${restId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isOpen: !!isOpen })
+      });
       return true;
     } catch (e) {
       return false;
@@ -814,6 +861,11 @@ const RealtimeBus = (function() {
     } catch (e) {}
 
     emit('RESTAURANT_SAVED', newRest);
+    sendApiRequest('/api/restaurants', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newRest)
+    });
     return newRest;
   }
 
@@ -914,6 +966,11 @@ const RealtimeBus = (function() {
     try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
     if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = list;
     emit('PRODUCT_SAVED', newProd);
+    sendApiRequest('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newProd)
+    });
     return newProd;
   }
 
@@ -929,6 +986,7 @@ const RealtimeBus = (function() {
     try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
     if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = list;
     emit('PRODUCT_DELETED', { id });
+    sendApiRequest(`/api/products/${id}`, { method: 'DELETE' });
     return true;
   }
 
@@ -947,6 +1005,7 @@ const RealtimeBus = (function() {
     try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
     if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = list;
     emit('PRODUCTS_DELETED', { ids });
+    ids.forEach(id => sendApiRequest(`/api/products/${id}`, { method: 'DELETE' }));
     return true;
   }
 
@@ -955,6 +1014,7 @@ const RealtimeBus = (function() {
     try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(list)); } catch (e) {}
     if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = list;
     emit('RESTAURANT_DELETED', { id });
+    sendApiRequest(`/api/restaurants/${id}`, { method: 'DELETE' });
     return true;
   }
 
@@ -1392,9 +1452,91 @@ _Please prepare and dispatch KodadEats Captain!_`;
       .catch(() => {});
   }
 
-  // Auto-sync in background every 3.5 seconds
+  // Realtime Cloud Catalog Sync (Guarantees restaurant images and dish menus reflect across ALL devices in seconds)
+  function syncCloudCatalog() {
+    sendApiRequest('/api/catalog-sync')
+      .then(res => res && res.json ? res.json() : null)
+      .then(data => {
+        if (!data || !data.success) return;
+        let restChanged = false;
+        let prodChanged = false;
+
+        // 1. Sync custom and updated restaurants
+        if (Array.isArray(data.restaurants) && data.restaurants.length > 0) {
+          const localRests = getRestaurants();
+          data.restaurants.forEach(cloudRest => {
+            const idx = localRests.findIndex(r => r.id === cloudRest.id);
+            if (idx === -1) {
+              localRests.push(cloudRest);
+              restChanged = true;
+            } else if (localRests[idx].image !== cloudRest.image || localRests[idx].name !== cloudRest.name || localRests[idx].isOpen !== cloudRest.isOpen) {
+              localRests[idx] = { ...localRests[idx], ...cloudRest };
+              restChanged = true;
+            }
+          });
+          if (restChanged) {
+            try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(localRests)); } catch (e) {}
+            if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = localRests;
+            emit('RESTAURANT_SAVED', { multiple: true });
+          }
+        }
+
+        // 2. Sync custom and updated products/dishes
+        if (Array.isArray(data.products) && data.products.length > 0) {
+          const localProds = getProducts();
+          data.products.forEach(cloudProd => {
+            const idx = localProds.findIndex(p => p.id === cloudProd.id);
+            if (idx === -1) {
+              localProds.push(cloudProd);
+              prodChanged = true;
+            } else if (localProds[idx].image !== cloudProd.image || localProds[idx].price !== cloudProd.price || localProds[idx].name !== cloudProd.name) {
+              localProds[idx] = { ...localProds[idx], ...cloudProd };
+              prodChanged = true;
+            }
+          });
+          if (prodChanged) {
+            try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(localProds)); } catch (e) {}
+            if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = localProds;
+            emit('PRODUCT_SAVED', { multiple: true });
+          }
+        }
+
+        // 3. Sync restaurant open/close status map
+        if (data.restaurantStatus && typeof data.restaurantStatus === 'object') {
+          try {
+            const localStatus = JSON.parse(localStorage.getItem(STORAGE_KEY_REST_STATUS) || '{}');
+            let statusChanged = false;
+            Object.keys(data.restaurantStatus).forEach(k => {
+              if (localStatus[k] !== data.restaurantStatus[k]) {
+                localStatus[k] = data.restaurantStatus[k];
+                statusChanged = true;
+              }
+            });
+            if (statusChanged) {
+              localStorage.setItem(STORAGE_KEY_REST_STATUS, JSON.stringify(localStatus));
+              emit('RESTAURANT_STATUS_CHANGED', { multiple: true });
+            }
+          } catch (e) {}
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Auto-sync catalog and orders in background every 3 seconds + instant sync on tab focus
   if (typeof window !== 'undefined') {
-    setInterval(syncCloudOrders, 3500);
+    setTimeout(syncCloudCatalog, 500);
+    setInterval(syncCloudOrders, 3000);
+    setInterval(syncCloudCatalog, 3000);
+    window.addEventListener('focus', () => {
+      syncCloudOrders();
+      syncCloudCatalog();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        syncCloudOrders();
+        syncCloudCatalog();
+      }
+    });
   }
 
   // Customer Order History & Loyalty Operations
@@ -1560,6 +1702,8 @@ _Please prepare and dispatch KodadEats Captain!_`;
     cancelOrder,
     canCancelOrder,
     getWhatsAppUrl,
+    syncCatalog: syncCloudCatalog,
+    syncOrders: syncCloudOrders,
     requestNotificationPermission,
     notifyUser,
     setServerUrl: (url) => {

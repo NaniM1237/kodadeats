@@ -3484,6 +3484,9 @@
         // Live Menu & Dishes synchronization from Admin Portal
         if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED') {
           console.log('[Realtime] Admin updated menu/dishes. Live re-rendering...');
+          if (selectedRestaurantId) {
+            renderStoreHeroBanner(selectedRestaurantId);
+          }
           applyFilters();
           renderCravingsShowcase();
           showProactiveToast("🍽️ Menu Updated!", "Dishes, prices and photos updated live by Admin.", "ℹ️");
@@ -3492,9 +3495,13 @@
         // Live Restaurant Open/Closed status synchronization from Admin Portal
         if (event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANT_STATUS_CHANGED') {
           console.log('[Realtime] Admin updated restaurant status. Live re-rendering...');
+          if (selectedRestaurantId) {
+            renderStoreHeroBanner(selectedRestaurantId);
+          }
           renderRestaurants();
           applyFilters();
-          showProactiveToast("🏪 Store Status Updated!", "Restaurant availability updated live.", "ℹ️");
+          renderCravingsShowcase();
+          showProactiveToast("🏪 Store Status Updated!", "Restaurant and dishes updated live.", "ℹ️");
         }
 
         // Live Town Settings & Announcement Broadcast from Admin Portal

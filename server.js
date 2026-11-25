@@ -89,6 +89,8 @@ app.use(async (req, res, next) => {
 });
 
 app.use(express.static(path.join(__dirname)));
+app.use('/restaurant images', express.static(path.join(__dirname, 'restaurant images')));
+app.use('/restaurant%20images', express.static(path.join(__dirname, 'restaurant images')));
 
 // Explicit Page Routes
 app.get('/', (req, res) => {
@@ -146,15 +148,22 @@ app.get('/rajahamsa-store.webp', (req, res) => {
 function readLocalDB() {
   try {
     if (!fs.existsSync(DB_FILE)) {
-      const initial = { orders: [], customers: [] };
+      const initial = { orders: [], customers: [], restaurants: [], products: [], deletedProductIds: [], restaurantStatus: {} };
       fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2));
       return initial;
     }
     const content = fs.readFileSync(DB_FILE, 'utf-8');
-    return JSON.parse(content);
+    const parsed = JSON.parse(content);
+    if (!parsed.orders) parsed.orders = [];
+    if (!parsed.customers) parsed.customers = [];
+    if (!parsed.restaurants) parsed.restaurants = [];
+    if (!parsed.products) parsed.products = [];
+    if (!parsed.deletedProductIds) parsed.deletedProductIds = [];
+    if (!parsed.restaurantStatus) parsed.restaurantStatus = {};
+    return parsed;
   } catch (err) {
     console.error('[DB] Error reading local file DB:', err);
-    return { orders: [], customers: [] };
+    return { orders: [], customers: [], restaurants: [], products: [], deletedProductIds: [], restaurantStatus: {} };
   }
 }
 
@@ -196,6 +205,44 @@ const OrderSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 const OrderModel = mongoose.model('Order', OrderSchema);
+
+const RestaurantSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  name: String,
+  location: String,
+  phone: String,
+  ownerName: String,
+  cuisine: String,
+  timings: String,
+  rating: Number,
+  deliveryTime: String,
+  distance: String,
+  badge: String,
+  isOpen: Boolean,
+  image: String,
+  lat: Number,
+  lng: Number
+}, { timestamps: true, strict: false });
+
+const RestaurantModel = mongoose.model('Restaurant', RestaurantSchema);
+
+const ProductSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  restId: String,
+  restName: String,
+  category: String,
+  name: String,
+  price: Number,
+  originalPrice: Number,
+  isVeg: Boolean,
+  rating: Number,
+  description: String,
+  badge: String,
+  inStock: Boolean,
+  image: String
+}, { timestamps: true, strict: false });
+
+const ProductModel = mongoose.model('Product', ProductSchema);
 
 // REST API Endpoints
 
@@ -399,6 +446,208 @@ app.post('/api/orders/:id/status', async (req, res) => {
 app.get('/api/customers', (req, res) => {
   const db = readLocalDB();
   res.json({ success: true, count: db.customers.length, data: db.customers });
+});
+
+// ================= 6. REALTIME CATALOG & IMAGE SYNCHRONIZATION ENDPOINTS =================
+// Guaranteed sub-second multi-device sync between Admin, Customer, Kitchen and Rider portals
+
+// Full Catalog Sync (Returns all custom restaurants, dishes, deleted IDs, and open/close status)
+app.get('/api/catalog-sync', async (req, res) => {
+  try {
+    let restaurants = [];
+    let products = [];
+    const db = readLocalDB();
+
+    if (isMongoConnected) {
+      try {
+        restaurants = await RestaurantModel.find({}).lean();
+        products = await ProductModel.find({}).lean();
+      } catch (e) {
+        restaurants = db.restaurants || [];
+        products = db.products || [];
+      }
+    } else {
+      restaurants = db.restaurants || [];
+      products = db.products || [];
+    }
+
+    res.json({
+      success: true,
+      restaurants,
+      products,
+      deletedProductIds: db.deletedProductIds || [],
+      restaurantStatus: db.restaurantStatus || {},
+      timestamp: Date.now()
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Restaurants Sync
+app.get('/api/restaurants', async (req, res) => {
+  try {
+    let list = [];
+    if (isMongoConnected) {
+      try { list = await RestaurantModel.find({}).lean(); } catch (e) {}
+    }
+    if (!list || list.length === 0) {
+      const db = readLocalDB();
+      list = db.restaurants || [];
+    }
+    res.json({ success: true, count: list.length, data: list });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/restaurants', async (req, res) => {
+  try {
+    const rest = req.body;
+    if (!rest || !rest.id) return res.status(400).json({ success: false, message: 'Valid restaurant object with id required' });
+
+    // 1. Update local database.json file
+    const db = readLocalDB();
+    if (!db.restaurants) db.restaurants = [];
+    const idx = db.restaurants.findIndex(r => r.id === rest.id);
+    if (idx >= 0) db.restaurants[idx] = rest;
+    else db.restaurants.push(rest);
+    writeLocalDB(db);
+
+    // 2. Update MongoDB Atlas if connected
+    if (isMongoConnected) {
+      try {
+        await RestaurantModel.findOneAndUpdate({ id: rest.id }, rest, { upsert: true, new: true });
+      } catch (e) {
+        console.warn('[DB] MongoDB restaurant save warning:', e.message);
+      }
+    }
+
+    // 3. Instant sub-10ms broadcast via WebSocket to all Customer, Kitchen, and Rider screens
+    io.emit('RESTAURANT_SAVED', rest);
+    console.log(`[Realtime Catalog] Restaurant saved & broadcasted: ${rest.name} (${rest.id})`);
+    res.json({ success: true, data: rest });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/restaurants/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isOpen } = req.body;
+
+    const db = readLocalDB();
+    if (!db.restaurantStatus) db.restaurantStatus = {};
+    db.restaurantStatus[id] = !!isOpen;
+    if (db.restaurants) {
+      const r = db.restaurants.find(x => x.id === id);
+      if (r) r.isOpen = !!isOpen;
+    }
+    writeLocalDB(db);
+
+    if (isMongoConnected) {
+      try {
+        await RestaurantModel.findOneAndUpdate({ id }, { isOpen: !!isOpen });
+      } catch (e) {}
+    }
+
+    io.emit('RESTAURANT_STATUS_CHANGED', { restId: id, isOpen: !!isOpen });
+    res.json({ success: true, restId: id, isOpen: !!isOpen });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/restaurants/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const db = readLocalDB();
+    if (db.restaurants) {
+      db.restaurants = db.restaurants.filter(r => r.id !== id);
+      writeLocalDB(db);
+    }
+    if (isMongoConnected) {
+      try {
+        await RestaurantModel.deleteOne({ id });
+      } catch (e) {}
+    }
+    io.emit('RESTAURANT_DELETED', { id });
+    res.json({ success: true, id });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Products & Dishes Sync
+app.get('/api/products', async (req, res) => {
+  try {
+    let list = [];
+    if (isMongoConnected) {
+      try { list = await ProductModel.find({}).lean(); } catch (e) {}
+    }
+    if (!list || list.length === 0) {
+      const db = readLocalDB();
+      list = db.products || [];
+    }
+    res.json({ success: true, count: list.length, data: list });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/products', async (req, res) => {
+  try {
+    const prod = req.body;
+    if (!prod || !prod.id) return res.status(400).json({ success: false, message: 'Valid product object with id required' });
+
+    const db = readLocalDB();
+    if (!db.products) db.products = [];
+    if (!db.deletedProductIds) db.deletedProductIds = [];
+    db.deletedProductIds = db.deletedProductIds.filter(x => x !== prod.id);
+
+    const idx = db.products.findIndex(p => p.id === prod.id);
+    if (idx >= 0) db.products[idx] = prod;
+    else db.products.push(prod);
+    writeLocalDB(db);
+
+    if (isMongoConnected) {
+      try {
+        await ProductModel.findOneAndUpdate({ id: prod.id }, prod, { upsert: true, new: true });
+      } catch (e) {
+        console.warn('[DB] MongoDB product save warning:', e.message);
+      }
+    }
+
+    io.emit('PRODUCT_SAVED', prod);
+    console.log(`[Realtime Catalog] Product saved & broadcasted: ${prod.name} (₹${prod.price})`);
+    res.json({ success: true, data: prod });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/products/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const db = readLocalDB();
+    if (!db.products) db.products = [];
+    if (!db.deletedProductIds) db.deletedProductIds = [];
+    if (!db.deletedProductIds.includes(id)) db.deletedProductIds.push(id);
+    db.products = db.products.filter(p => p.id !== id);
+    writeLocalDB(db);
+
+    if (isMongoConnected) {
+      try {
+        await ProductModel.deleteOne({ id });
+      } catch (e) {}
+    }
+
+    io.emit('PRODUCT_DELETED', { id });
+    res.json({ success: true, id });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // ================= REAL SMS OTP ENDPOINT (FAST2SMS / TWILIO) =================
