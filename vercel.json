@@ -3,13 +3,15 @@
   "cleanUrls": true,
   "functions": {
     "api/*.js": {
-      "includeFiles": "{data.js,realtime-sync.js,manifest.json,sw.js,icon.svg,*.png,*.jpg,*.webp,*.html}"
+      "includeFiles": "{data.js,realtime-sync.js,manifest.json,sw.js,icon.svg,*.png,*.jpg,*.webp,*.html,private/**}"
     }
   },
   "rewrites": [
-    { "source": "/admin", "destination": "/admin.html" },
-    { "source": "/owner-hub", "destination": "/admin.html" },
-    { "source": "/admin-ops", "destination": "/admin.html" },
+    { "source": "/hq-kodad-9640-ops", "destination": "/api/index.js" },
+    { "source": "/admin", "destination": "/api/index.js" },
+    { "source": "/admin.html", "destination": "/api/index.js" },
+    { "source": "/owner-hub", "destination": "/api/index.js" },
+    { "source": "/admin-ops", "destination": "/api/index.js" },
     { "source": "/captain", "destination": "/captain.html" },
     { "source": "/restaurant", "destination": "/restaurant.html" }
   ]

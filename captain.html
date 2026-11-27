@@ -11,6 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <!-- Leaflet CSS for Rider GPS Map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <!-- Real-time WebSocket Engine -->
+  <script src="/socket.io/socket.io.js" onerror="window.__noSocket=true;"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <style>
@@ -77,44 +79,60 @@
         <button id="capModalCloseBtn" onclick="closeCaptainAuthModal()" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-bold flex items-center justify-center">✕</button>
       </div>
 
-      <!-- Tab Switcher: Registered Fleet vs New Rider OTP -->
+      <!-- Tab Switcher: Mobile OTP vs Partner PIN (plus Admin Fleet if Admin is logged in) -->
       <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-800 rounded-2xl border border-slate-700 text-xs font-bold">
-        <button id="capTabFleetBtn" onclick="switchCapModalTab('select')" class="py-2 rounded-xl text-center transition bg-blue-600 text-white font-black shadow-xs">
-          <span>🛵 Registered Fleet (<span id="capFleetBadgeCount">0</span>)</span>
-        </button>
-        <button id="capTabRegisterBtn" onclick="switchCapModalTab('register')" class="py-2 rounded-xl text-center text-slate-400 hover:text-white transition">
+        <button id="capTabRegisterBtn" onclick="switchCapModalTab('register')" class="py-2 rounded-xl text-center transition bg-blue-600 text-white font-black shadow-xs">
           <span>📱 OTP Login / Join</span>
+        </button>
+        <button id="capTabFleetBtn" onclick="switchCapModalTab('select')" class="py-2 rounded-xl text-center text-slate-400 hover:text-white transition">
+          <span>🔑 Rider PIN Login</span>
         </button>
       </div>
 
-      <!-- VIEW 1: Registered Fleet List (Choose your account from 10 to 100 riders) -->
-      <div id="capModalViewFleet" class="space-y-3">
-        <div>
-          <input id="capFleetSearchInput" type="text" oninput="filterFleetList(this.value)" placeholder="🔍 Search by Rider Name, ID (CAP-1001), or Phone..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-white placeholder-slate-400 focus:outline-none focus:border-blue-500">
+      <!-- VIEW 1: Rider PIN Login (and Admin-only Fleet Switcher) -->
+      <div id="capModalViewFleet" class="hidden space-y-3">
+        <div class="space-y-2.5 bg-slate-800/70 border border-slate-700 rounded-2xl p-3.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-300 block mb-1">Registered Rider Mobile Number:</label>
+            <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 focus-within:border-blue-500">
+              <span class="text-xs font-black text-slate-400 pr-2 border-r border-slate-700">+91</span>
+              <input id="capPinPhone" type="tel" maxlength="10" placeholder="10-digit rider mobile" class="w-full pl-2 text-xs font-bold text-white bg-transparent focus:outline-none font-mono">
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-300 block mb-1">Rider Security PIN:</label>
+            <input id="capPinInput" type="password" maxlength="20" placeholder="Enter PIN assigned by Admin" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-blue-500">
+          </div>
+          <p id="capPinErrorMsg" class="hidden text-[11px] font-bold text-rose-400"></p>
+          <button onclick="loginCaptainWithPin()" id="capPinLoginBtn" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black py-2.5 rounded-xl text-xs shadow-lg transition">
+            🔑 Verify PIN & Start Duty ➔
+          </button>
         </div>
 
-        <div id="capFleetCardsContainer" class="max-h-72 overflow-y-auto space-y-2 pr-1">
-          <!-- Populated dynamically via renderModalFleetList() -->
-        </div>
-
-        <div class="pt-2 border-t border-slate-800 text-center">
-          <p class="text-[11px] text-slate-400">New rider joining the fleet? <button onclick="switchCapModalTab('register')" class="text-blue-400 hover:underline font-bold">Register with Mobile & OTP ➔</button></p>
+        <div id="capAdminFleetWrap" class="hidden space-y-2 pt-2 border-t border-slate-800">
+          <div class="text-[10px] font-black uppercase tracking-wider text-emerald-400">
+            🛡️ Owner Admin Verified: Quick Switch Fleet (<span id="capFleetBadgeCount">0</span>)
+          </div>
+          <input id="capFleetSearchInput" type="text" oninput="filterFleetList(this.value)" placeholder="🔍 Search Rider Name, ID, or Phone..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-white placeholder-slate-400 focus:outline-none focus:border-blue-500">
+          <div id="capFleetCardsContainer" class="max-h-56 overflow-y-auto space-y-2 pr-1">
+            <!-- Populated ONLY when logged-in Admin token is present -->
+          </div>
         </div>
       </div>
 
       <!-- VIEW 2: OTP Login & New Rider Registration -->
-      <div id="capModalViewRegister" class="hidden space-y-3">
+      <div id="capModalViewRegister" class="space-y-3">
         <!-- Step 1: Mobile & Send OTP -->
         <div id="capLoginStep1" class="space-y-3">
           <div>
             <label class="text-[11px] font-bold text-slate-300 block mb-1">Enter Mobile Number (+91):</label>
             <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 focus-within:border-blue-500 transition">
               <span class="text-xs font-black text-slate-400 pr-2 border-r border-slate-700">+91</span>
-              <input id="capLoginPhone" type="tel" maxlength="10" placeholder="9848012345" class="w-full pl-2 text-xs font-bold text-white bg-transparent focus:outline-none font-mono">
+              <input id="capLoginPhone" type="tel" maxlength="10" placeholder="Enter 10-digit mobile number" class="w-full pl-2 text-xs font-bold text-white bg-transparent focus:outline-none font-mono">
             </div>
           </div>
-
-          <button onclick="sendCaptainOtp()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-1.5">
+          <p id="capOtpErrorMsg" class="hidden text-[11px] font-bold text-rose-400"></p>
+          <button onclick="sendCaptainOtp()" id="capSendOtpBtn" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-1.5">
             <span>📲</span>
             <span>Send Real 6-Digit OTP ➔</span>
           </button>
@@ -126,6 +144,7 @@
             <span class="text-xs text-slate-300 block">OTP sent to: <b id="capTargetPhoneDisplay" class="text-amber-400">+91</b></span>
             <button onclick="backToCapStep1()" class="text-[10px] text-blue-400 hover:underline font-bold mt-0.5">Change Number</button>
           </div>
+          <p id="capSmsGatewayHint" class="hidden text-[10px] text-amber-300 bg-amber-950/50 border border-amber-800/60 px-2.5 py-1.5 rounded-lg leading-relaxed"></p>
 
           <div>
             <label class="text-[11px] font-bold text-slate-300 block mb-1">Enter 6-Digit OTP:</label>
@@ -142,7 +161,7 @@
             <input id="capLoginVehicle" type="text" placeholder="e.g. Hero Splendor (TS-05-AB-1234)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-blue-500">
           </div>
 
-          <button onclick="verifyCaptainOtpAndLogin()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-1.5">
+          <button onclick="verifyCaptainOtpAndLogin()" id="capVerifyOtpBtn" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-1.5">
             <span>✓</span>
             <span>Verify OTP & Launch Rider Hub ➔</span>
           </button>
@@ -190,9 +209,14 @@
             <span class="text-[10px] text-slate-400">Receiving instant customer orders</span>
           </div>
         </div>
-        <button onclick="toggleDuty()" id="dutyBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-3.5 py-1.5 rounded-xl shadow-sm transition">
-          Go Offline
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button onclick="reportCaptainIssueToAdmin()" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black px-2.5 py-1.5 rounded-xl shadow-sm transition">
+            🚨 Alert Admin
+          </button>
+          <button onclick="toggleDuty()" id="dutyBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-3.5 py-1.5 rounded-xl shadow-sm transition">
+            Go Offline
+          </button>
+        </div>
       </div>
 
       <!-- Quick Earnings & Stats Cards -->
@@ -316,8 +340,8 @@
   </div>
 
   <!-- Scripts -->
-  <script src="data.js?v=3.1"></script>
-  <script src="realtime-sync.js?v=3.1"></script>
+  <script src="data.js?v=5.0"></script>
+  <script src="realtime-sync.js?v=5.0"></script>
   <script>
     let captainMap = null;
     let currentCaptain = null;
@@ -332,13 +356,10 @@
 
     function initCaptainApp() {
       currentCaptain = RealtimeBus.getCurrentCaptain();
-      const captains = RealtimeBus.getCaptains();
-      if (!currentCaptain) {
-        if (captains.length > 0) {
-          openCaptainAuthModal('select');
-        } else {
-          openCaptainAuthModal('register');
-        }
+      const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('captain') : '';
+      if (!authToken || !currentCaptain) {
+        if (!authToken) currentCaptain = null;
+        openCaptainAuthModal('register');
       } else {
         document.getElementById('captainAuthModal').classList.add('hidden');
         renderCaptainProfile();
@@ -346,19 +367,22 @@
       }
     }
 
-    function openCaptainAuthModal(tabMode = 'select') {
+    function openCaptainAuthModal(tabMode = 'register') {
       const modal = document.getElementById('captainAuthModal');
       const closeBtn = document.getElementById('capModalCloseBtn');
+      const hasToken = !!(window.RealtimeBus && RealtimeBus.getAuthToken && RealtimeBus.getAuthToken('captain'));
       if (closeBtn) {
-        closeBtn.style.display = currentCaptain ? 'flex' : 'none';
+        closeBtn.style.display = (currentCaptain && hasToken) ? 'flex' : 'none';
       }
       modal.classList.remove('hidden');
+      renderModalFleetList();
       switchCapModalTab(tabMode);
     }
 
     function closeCaptainAuthModal() {
-      if (!currentCaptain) {
-        alert("Please select or login as a Captain rider to proceed!");
+      const hasToken = !!(window.RealtimeBus && RealtimeBus.getAuthToken && RealtimeBus.getAuthToken('captain'));
+      if (!currentCaptain || !hasToken) {
+        alert("Please verify your Rider OTP or Partner PIN to proceed!");
         return;
       }
       document.getElementById('captainAuthModal').classList.add('hidden');
@@ -370,7 +394,7 @@
       const viewFleet = document.getElementById('capModalViewFleet');
       const viewRegister = document.getElementById('capModalViewRegister');
 
-      if (tab === 'select') {
+      if (tab === 'select' || tab === 'pin') {
         btnFleet.className = 'py-2 rounded-xl text-center transition bg-blue-600 text-white font-black shadow-xs';
         btnRegister.className = 'py-2 rounded-xl text-center text-slate-400 hover:text-white transition';
         viewFleet.classList.remove('hidden');
@@ -386,59 +410,57 @@
     }
 
     function renderModalFleetList(filterQuery = '') {
+      const wrap = document.getElementById('capAdminFleetWrap');
+      const isAdmin = !!(window.RealtimeBus && RealtimeBus.getAuthToken && RealtimeBus.getAuthToken('admin'));
+      const container = document.getElementById('capFleetCardsContainer');
+      if (!wrap || !container) return;
+
+      if (!isAdmin) {
+        wrap.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
       const captains = RealtimeBus.getCaptains();
       const badge = document.getElementById('capFleetBadgeCount');
       if (badge) badge.textContent = captains.length;
-      const container = document.getElementById('capFleetCardsContainer');
-      if (!container) return;
 
       const q = (filterQuery || '').toLowerCase().trim();
-      const filtered = captains.filter(c => 
-        !q || 
-        c.name.toLowerCase().includes(q) || 
-        c.id.toLowerCase().includes(q) || 
-        c.phone.includes(q) || 
+      const filtered = captains.filter(c =>
+        !q ||
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.id || '').toLowerCase().includes(q) ||
+        (c.phone || '').includes(q) ||
         (c.vehicle && c.vehicle.toLowerCase().includes(q))
       );
 
       if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="bg-slate-800/60 rounded-2xl p-6 text-center border border-slate-700/60 text-slate-400 space-y-2">
-            <span class="text-3xl block">🛵</span>
-            <p class="text-xs font-bold text-white">${captains.length === 0 ? 'No registered riders yet in Kodad' : 'No riders matching "' + filterQuery + '"'}</p>
-            <p class="text-[11px] text-slate-400">${captains.length === 0 ? 'Tap "📱 OTP Login / Join" to add the first rider.' : 'Check spelling or enter a different name/phone.'}</p>
-          </div>
-        `;
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">No matching riders.</p>`;
         return;
       }
+
+      const townSettings = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : { captainPayout: 30 };
+      const payout = Number(townSettings.captainPayout ?? 30);
 
       container.innerHTML = filtered.map(c => {
         const isCurrent = currentCaptain && currentCaptain.id === c.id;
         return `
           <div class="p-3 rounded-2xl border ${isCurrent ? 'bg-blue-950/60 border-blue-500' : 'bg-slate-800/90 border-slate-700/80 hover:border-slate-600'} transition flex items-center justify-between gap-2.5">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-10 h-10 rounded-xl ${isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-700 text-blue-300'} flex items-center justify-center text-lg shrink-0">
-                🛵
-              </div>
+              <div class="w-9 h-9 rounded-xl ${isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-700 text-blue-300'} flex items-center justify-center text-base shrink-0">🛵</div>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <h4 class="font-black text-xs text-white truncate">${c.name}</h4>
-                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">${c.id}</span>
-                  ${isCurrent ? '<span class="text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-400 px-1.5 py-0.2 rounded">Active</span>' : ''}
+                  <h4 class="font-black text-xs text-white truncate">${esc(c.name)}</h4>
+                  <span class="text-[10px] font-mono font-bold px-1.5 rounded bg-blue-500/20 text-blue-300">${esc(c.id)}</span>
                 </div>
-                <p class="text-[10px] text-slate-400 truncate mt-0.5">+91 ${c.phone} • ${c.vehicle || 'Bike'}</p>
-                <div class="flex items-center gap-2 text-[10px] text-slate-300 mt-1">
-                  <span>Trips: <b class="text-white">${c.ordersCompleted || 0}</b></span>
-                  <span>•</span>
-                  <span>Earned: <b class="text-emerald-400">₹${c.earningsTotal || (c.ordersCompleted || 0) * 30}</b></span>
-                </div>
+                <p class="text-[10px] text-slate-400 truncate">+91 ${esc(c.phone)} • Trips: ${c.ordersCompleted || 0} (₹${c.earningsTotal || (c.ordersCompleted || 0) * payout})</p>
               </div>
             </div>
-            <div>
-              <button onclick="selectCaptainAccount('${c.id}')" class="shrink-0 ${isCurrent ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-blue-600 hover:bg-blue-500 text-white'} text-xs font-black px-3 py-2 rounded-xl shadow-xs transition flex items-center gap-1">
-                <span>${isCurrent ? '✓ Active' : 'Switch ➔'}</span>
-              </button>
-            </div>
+            <button onclick="selectCaptainAccount('${esc(c.id)}')" class="shrink-0 ${isCurrent ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-blue-600 hover:bg-blue-500 text-white'} text-[11px] font-black px-3 py-1.5 rounded-xl transition">
+              ${isCurrent ? '✓ Active' : 'Switch ➔'}
+            </button>
           </div>
         `;
       }).join('');
@@ -449,6 +471,10 @@
     }
 
     function selectCaptainAccount(captainId) {
+      if (!RealtimeBus.getAuthToken || !RealtimeBus.getAuthToken('admin')) {
+        alert("Admin login required to switch rider accounts directly.");
+        return;
+      }
       const cap = RealtimeBus.switchCaptain(captainId);
       if (!cap) {
         alert("Captain not found!");
@@ -459,39 +485,86 @@
       renderCaptainProfile();
       checkAssignedDeliveries();
       renderHistory();
-      confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
+      if (typeof confetti === 'function') confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
+    }
+
+    async function loginCaptainWithPin() {
+      const cleanPhone = (document.getElementById('capPinPhone')?.value || '').replace(/\D/g, '').slice(-10);
+      const pin = (document.getElementById('capPinInput')?.value || '').trim();
+      const errEl = document.getElementById('capPinErrorMsg');
+      const btn = document.getElementById('capPinLoginBtn');
+
+      if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+      if (cleanPhone.length !== 10 || !pin) {
+        if (errEl) { errEl.textContent = "Enter your 10-digit rider mobile number and PIN."; errEl.classList.remove('hidden'); }
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Verifying PIN...'; }
+      try {
+        const res = await RealtimeBus.loginWithPartnerPin({ phone: cleanPhone, pin, role: 'captain' });
+        if (!res || !res.success || !res.captain) {
+          if (errEl) { errEl.textContent = res?.message || "Invalid mobile number or Rider PIN."; errEl.classList.remove('hidden'); }
+          return;
+        }
+        currentCaptain = res.captain;
+        document.getElementById('captainAuthModal').classList.add('hidden');
+        renderCaptainProfile();
+        checkAssignedDeliveries();
+        renderHistory();
+        if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 55, origin: { y: 0.6 } });
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify PIN & Start Duty ➔'; }
+      }
     }
 
     let capPendingPhone = '';
 
-    function sendCaptainOtp() {
+    async function sendCaptainOtp() {
       const phoneInput = document.getElementById('capLoginPhone');
+      const errEl = document.getElementById('capOtpErrorMsg');
+      const hintEl = document.getElementById('capSmsGatewayHint');
+      const btn = document.getElementById('capSendOtpBtn');
       const cleanPhone = (phoneInput.value || '').replace(/\D/g, '').slice(-10);
 
-      if (cleanPhone.length < 10) {
-        alert("Please enter a valid 10-digit mobile number!");
+      if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+      if (cleanPhone.length !== 10) {
+        if (errEl) { errEl.textContent = "Please enter a valid 10-digit mobile number!"; errEl.classList.remove('hidden'); }
         return;
       }
 
-      capPendingPhone = cleanPhone;
-      const otpCode = RealtimeBus.generateOtp(cleanPhone);
-      RealtimeBus.showOtpBanner(cleanPhone, otpCode);
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Sending Real OTP...</span>'; }
+      try {
+        const res = await RealtimeBus.generateOtp(cleanPhone);
+        if (!res || !res.success) {
+          if (errEl) { errEl.textContent = res?.message || "Could not send OTP right now."; errEl.classList.remove('hidden'); }
+          return;
+        }
 
-      // Check if captain is already registered
-      const captains = RealtimeBus.getCaptains();
-      const existing = captains.find(c => c.phone === cleanPhone);
-      if (existing) {
-        document.getElementById('capLoginName').value = existing.name || '';
-        document.getElementById('capLoginVehicle').value = existing.vehicle || '';
-      }
+        capPendingPhone = cleanPhone;
+        const captains = RealtimeBus.getCaptains();
+        const existing = captains.find(c => (c.phone || '').replace(/\D/g, '').slice(-10) === cleanPhone);
+        if (existing) {
+          document.getElementById('capLoginName').value = existing.name || '';
+          document.getElementById('capLoginVehicle').value = existing.vehicle || '';
+        }
 
-      document.getElementById('capTargetPhoneDisplay').textContent = `+91 ${cleanPhone}`;
-      document.getElementById('capLoginStep1').classList.add('hidden');
-      document.getElementById('capLoginStep2').classList.remove('hidden');
-      if (otpCode && otpCode.code) {
-        document.getElementById('capOtpInput').value = otpCode.code;
+        if (hintEl) {
+          if (!res.smsGatewayConfigured && !res.smsDelivered) {
+            hintEl.textContent = '⚠️ Live SMS gateway pending — check Admin Live OTP Desk or use your Rider PIN.';
+            hintEl.classList.remove('hidden');
+          } else {
+            hintEl.classList.add('hidden');
+          }
+        }
+
+        document.getElementById('capTargetPhoneDisplay').textContent = `+91 ${cleanPhone}`;
+        document.getElementById('capLoginStep1').classList.add('hidden');
+        document.getElementById('capLoginStep2').classList.remove('hidden');
+        RealtimeBus.listenForWebOtp('capOtpInput');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<span>📲</span><span>Send Real 6-Digit OTP ➔</span>'; }
       }
-      RealtimeBus.listenForWebOtp('capOtpInput');
     }
 
     function backToCapStep1() {
@@ -499,38 +572,45 @@
       document.getElementById('capLoginStep1').classList.remove('hidden');
     }
 
-    function verifyCaptainOtpAndLogin() {
+    async function verifyCaptainOtpAndLogin() {
       const otp = document.getElementById('capOtpInput').value.trim();
       const name = document.getElementById('capLoginName').value.trim();
       const vehicle = document.getElementById('capLoginVehicle').value.trim();
+      const btn = document.getElementById('capVerifyOtpBtn');
 
-      if (!RealtimeBus.verifyOtp(capPendingPhone, otp)) {
-        alert("Incorrect or expired OTP! Please check the 6-digit code sent.");
+      if (!otp || otp.length < 4) {
+        alert("Please enter the 6-digit OTP!");
         return;
       }
 
-      if (!name) {
-        alert("Please enter your real full name!");
-        return;
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Verifying with Server...</span>'; }
+      try {
+        const res = await RealtimeBus.verifyOtp(capPendingPhone, otp, {
+          role: 'captain',
+          name: name || undefined,
+          vehicle: vehicle || 'Hero Splendor (Kodad)'
+        });
+        if (!res || !res.success || !res.captain) {
+          alert(res?.message || "Incorrect or expired OTP! Please check the 6-digit code sent.");
+          return;
+        }
+
+        currentCaptain = res.captain;
+        document.getElementById('captainAuthModal').classList.add('hidden');
+        renderCaptainProfile();
+        checkAssignedDeliveries();
+        renderHistory();
+        if (typeof confetti === 'function') confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<span>✓</span><span>Verify OTP & Launch Rider Hub ➔</span>'; }
       }
-
-      currentCaptain = RealtimeBus.registerCaptain({
-        phone: capPendingPhone,
-        name: name,
-        vehicle: vehicle || 'Hero Splendor (Kodad)'
-      });
-
-      document.getElementById('captainAuthModal').classList.add('hidden');
-      renderCaptainProfile();
-      checkAssignedDeliveries();
-      confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
     }
 
     function handleCaptainLogout() {
-      if (confirm("Switch / Log out of Captain Portal?")) {
+      if (confirm("Log out of Captain Portal?")) {
         RealtimeBus.logoutCaptain();
         currentCaptain = null;
-        openCaptainAuthModal('select');
+        openCaptainAuthModal('register');
       }
     }
 
@@ -669,7 +749,7 @@
             <div class="flex items-center justify-between">
               <div>
                 <span class="text-[10px] text-slate-400 font-bold uppercase block">Your Payout</span>
-                <span class="text-xl font-black text-emerald-400">₹30.00</span>
+                <span class="text-xl font-black text-emerald-400">₹${((window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings().captainPayout : 30) || 30}.00</span>
               </div>
               <div class="text-right">
                 <span class="text-[10px] text-slate-400 font-bold uppercase block">Est. Time</span>
@@ -707,7 +787,7 @@
             </button>
             <button onclick="handleAcceptOrder('${order.id}')" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black py-3 rounded-2xl text-xs transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30">
               <span>✓</span>
-              <span>Accept Trip (₹30)</span>
+              <span>Accept Trip (₹${((window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings().captainPayout : 30) || 30})</span>
             </button>
           </div>
 
@@ -734,9 +814,11 @@
       const isPickedUp = order.status === 'PICKED_UP';
       const isCOD = order.paymentMethod.includes('Cash');
       const rest = getLiveRestaurant(order);
-      const landmark = KODAD_DATA.landmarks.find(l => l.name === order.customer.landmark) || KODAD_DATA.landmarks[0];
+      const allLandmarks = (window.RealtimeBus && RealtimeBus.getLandmarks) ? RealtimeBus.getLandmarks() : KODAD_DATA.landmarks;
+      const landmark = allLandmarks.find(l => l.name === order.customer.landmark) || allLandmarks[0] || KODAD_DATA.center;
       const custLat = order.customer.lat || landmark.lat;
       const custLng = order.customer.lng || landmark.lng;
+      const payout = ((window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings().captainPayout : 30) || 30;
 
       // Google Maps Turn-by-Turn GPS Links
       const googleMapsPickupUrl = `https://www.google.com/maps/dir/?api=1&origin=${KODAD_DATA.center.lat},${KODAD_DATA.center.lng}&destination=${rest.lat},${rest.lng}&travelmode=two_wheeler`;
@@ -754,7 +836,7 @@
             </div>
             <div class="text-right">
               <span class="text-[10px] text-slate-400 block font-semibold uppercase">Trip Payout</span>
-              <span class="text-emerald-400 font-black text-sm">₹30.00</span>
+              <span class="text-emerald-400 font-black text-sm">₹${payout}.00</span>
             </div>
           </div>
 
@@ -893,7 +975,7 @@
       pendingDeliveryOrderId = null;
     }
 
-    function submitCaptainDeliveryOtp() {
+    async function submitCaptainDeliveryOtp() {
       if (!pendingDeliveryOrderId) return;
       const input = document.getElementById('capDeliveryOtpInput');
       const err = document.getElementById('capDeliveryOtpError');
@@ -907,10 +989,10 @@
         return;
       }
 
-      const res = RealtimeBus.verifyAndDeliverOrder(pendingDeliveryOrderId, enteredOtp);
-      if (!res.success) {
+      const res = await RealtimeBus.verifyAndDeliverOrder(pendingDeliveryOrderId, enteredOtp);
+      if (!res || !res.success) {
         if (err) {
-          err.textContent = res.message || 'Invalid Delivery OTP! Ask customer to check their screen.';
+          err.textContent = res?.message || 'Invalid Delivery OTP! Ask customer to check their screen.';
           err.classList.remove('hidden');
         }
         return;
@@ -929,7 +1011,8 @@
     // Dynamic 2-Stage Route Map
     function initCaptainMap(order, isPickedUp) {
       const rest = getLiveRestaurant(order);
-      const landmark = KODAD_DATA.landmarks.find(l => l.name === order.customer.landmark) || KODAD_DATA.landmarks[0];
+      const allLandmarks = (window.RealtimeBus && RealtimeBus.getLandmarks) ? RealtimeBus.getLandmarks() : KODAD_DATA.landmarks;
+      const landmark = allLandmarks.find(l => l.name === order.customer.landmark) || allLandmarks[0] || KODAD_DATA.center;
       const custLat = order.customer.lat || landmark.lat;
       const custLng = order.customer.lng || landmark.lng;
 
@@ -1064,6 +1147,23 @@
       }).join('');
     }
 
+    async function reportCaptainIssueToAdmin() {
+      const msg = prompt('Describe delivery delay, address issue, or app bug (triggers Admin Siren):');
+      if (!msg || !msg.trim()) return;
+      const capLabel = currentCaptain ? `${currentCaptain.name} (${currentCaptain.id})` : 'Rider';
+      const res = await RealtimeBus.reportSystemIssue({
+        source: `Captain (${capLabel})`,
+        severity: 'URGENT',
+        title: 'Captain Reported Issue',
+        message: msg.trim()
+      });
+      if (res && res.success) {
+        alert('✅ Alert sent directly to Admin Portal!');
+      } else {
+        alert('Alert failed — please ensure you are logged in.');
+      }
+    }
+
     function initCaptainRealtime() {
       renderHistory();
       RealtimeBus.on((event) => {
@@ -1092,9 +1192,10 @@
           renderCaptainProfile();
           renderHistory();
         }
-        if (event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANTS_RESET' || event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED') {
+        if (event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANTS_RESET' || event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'CATALOG_UPDATED' || event.type === 'CONFIG_UPDATED') {
           checkAssignedDeliveries();
           renderHistory();
+          renderCaptainProfile();
         }
       });
     }

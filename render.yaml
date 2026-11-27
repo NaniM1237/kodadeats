@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: eatin-kodad
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: ADMIN_PORTAL_PATH
+        value: /hq-kodad-9640-ops
+      - key: ADMIN_PHONES
+        value: "9640103505,9182348241"
+      - key: ADMIN_PASSCODE
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: FAST2SMS_API_KEY
+        sync: false
+      - key: FAST2SMS_ROUTE
+        value: q
+      - key: FAST2SMS_SENDER_ID
+        sync: false
+      - key: FAST2SMS_TEMPLATE_ID
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: KODAD_HELPLINE_PRIMARY
+        value: "9640103505"
+      - key: KODAD_HELPLINE_SECONDARY
+        value: "9182348241"

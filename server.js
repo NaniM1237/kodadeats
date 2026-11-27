@@ -1,6 +1,6 @@
 /**
  * Eat.in - Cloud Realtime Backend Server (Express + Socket.io + MongoDB Atlas)
- * Automatically syncs with MongoDB Atlas in the cloud OR persists locally in database.json
+ * Enterprise Security, Cloud Media Storage & Full Dynamic Catalog Sync
  */
 
 require('dotenv').config();
@@ -12,10 +12,70 @@ const cors = require('cors');
 const fs = require('fs');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
+const https = require('https');
 
 const serverStartTime = Date.now();
 
-// High-Performance In-Memory Sliding Window Rate Limiter (Protects SMS Gateway & Server from bots)
+// Load base static catalog so server always knows authentic item prices & base stores
+let BASE_CATALOG = {
+  restaurants: [],
+  products: [],
+  addOns: [],
+  banners: [],
+  cravingsShowcase: [],
+  categories: [],
+  landmarks: [],
+  coupons: []
+};
+try {
+  BASE_CATALOG = require('./data.js') || BASE_CATALOG;
+} catch (e) {
+  console.warn('[Catalog] Could not preload data.js:', e.message);
+}
+
+// ================= SECURITY & AUTH CONFIGURATION =================
+const PORT = process.env.PORT || 3000;
+const DB_FILE = process.env.VERCEL ? path.join('/tmp', 'database.json') : path.join(__dirname, 'database.json');
+const DEFAULT_MONGO_URI = 'mongodb+srv://kodadeatsadmin:MongoDB%403505@cluster0.au8wsnf.mongodb.net/kodadeats?retryWrites=true&w=majority';
+const MONGODB_URI = process.env.MONGODB_URI || DEFAULT_MONGO_URI;
+
+const RAW_ADMIN_PATH = (process.env.ADMIN_PORTAL_PATH || '/hq-kodad-9640-ops').trim();
+const ADMIN_PORTAL_PATH = RAW_ADMIN_PATH.startsWith('/') ? RAW_ADMIN_PATH : '/' + RAW_ADMIN_PATH;
+const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || 'Kodad@3505';
+const ADMIN_PHONES = (process.env.ADMIN_PHONES || '9640103505,9182348241')
+  .split(',')
+  .map(p => p.replace(/\D/g, '').slice(-10))
+  .filter(p => p.length === 10);
+
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto
+  .createHash('sha256')
+  .update(`${ADMIN_PASSCODE}|${MONGODB_URI}|eatin-kodad-hmac-v5`)
+  .digest('hex');
+
+const DEFAULT_TOWN_SETTINGS = {
+  deliveryFee: 25,
+  platformFee: 5,
+  captainPayout: 30,
+  minOrderValue: 99,
+  townName: 'Kodad',
+  isServiceActive: true,
+  announcement: {
+    enabled: false,
+    text: '⚡ Fast delivery active across all Kodad landmarks!',
+    type: 'info'
+  },
+  helplinePrimary: process.env.KODAD_HELPLINE_PRIMARY || '9640103505',
+  helplineSecondary: process.env.KODAD_HELPLINE_SECONDARY || '9182348241',
+  upiConfig: BASE_CATALOG.upiConfig || {
+    upiId: 'manda.nani07-2@okaxis',
+    merchantName: 'Nani Manda (Eat.in)',
+    businessLabel: 'Eat.in Kodad Official',
+    gpayQrImage: 'upi-gpay-qr.jpg',
+    phonePeQrImage: 'upi-phonepe-qr.jpg'
+  }
+};
+
+// ================= RATE LIMITER =================
 const rateLimitMap = new Map();
 function checkRateLimit(key, maxRequests = 4, windowMs = 15 * 60 * 1000) {
   const now = Date.now();
@@ -34,20 +94,114 @@ function checkRateLimit(key, maxRequests = 4, windowMs = 15 * 60 * 1000) {
   return { allowed: true, remaining: maxRequests - record.count };
 }
 
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (fwd) return fwd.split(',')[0].trim();
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function timingSafeCompare(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+// ================= HMAC TOKEN AUTHENTICATION =================
+function signToken(payload, ttlMs = 24 * 60 * 60 * 1000) {
+  const fullPayload = {
+    ...payload,
+    iat: Date.now(),
+    exp: Date.now() + ttlMs
+  };
+  const encoded = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  if (!timingSafeCompare(sig, expectedSig)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!parsed || !parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+function extractToken(req) {
+  const auth = req.headers.authorization || '';
+  if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
+  if (req.headers['x-auth-token']) return String(req.headers['x-auth-token']).trim();
+  return null;
+}
+
+function getAuthUser(req) {
+  return verifyToken(extractToken(req));
+}
+
+function requireAuth(allowedRoles) {
+  return (req, res, next) => {
+    const user = getAuthUser(req);
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'Authentication required. Please log in again.' });
+    }
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+      return res.status(403).json({ success: false, message: 'Access forbidden for this role.' });
+    }
+    req.authUser = user;
+    next();
+  };
+}
+
+const requireAdmin = requireAuth(['admin']);
+
+function cleanPhoneNumber(p) {
+  return String(p || '').replace(/\D/g, '').slice(-10);
+}
+
+function sanitizeText(str, maxLen = 500) {
+  return String(str || '').replace(/[<>]/g, '').trim().slice(0, maxLen);
+}
+
+function sanitizeRestaurantForPublic(r) {
+  if (!r) return r;
+  const copy = { ...r };
+  delete copy.partnerPin;
+  delete copy.phone;
+  delete copy.ownerName;
+  return copy;
+}
+
+function sanitizeOrderForRole(order, user) {
+  if (!order) return order;
+  const obj = typeof order.toObject === 'function' ? order.toObject() : { ...order };
+  if (!user || user.role === 'captain' || user.role === 'restaurant') {
+    obj.requiresDeliveryOtp = !!obj.deliveryOtp;
+    delete obj.deliveryOtp;
+  }
+  return obj;
+}
+
+// ================= EXPRESS & SOCKET.IO SETUP =================
 const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
     origin: '*',
-    methods: ['GET', 'POST']
+    methods: ['GET', 'POST', 'PATCH', 'DELETE']
   }
 });
 
-const PORT = process.env.PORT || 3000;
-const DB_FILE = process.env.VERCEL ? path.join('/tmp', 'database.json') : path.join(__dirname, 'database.json');
-const DEFAULT_MONGO_URI = 'mongodb+srv://kodadeatsadmin:MongoDB%403505@cluster0.au8wsnf.mongodb.net/kodadeats?retryWrites=true&w=majority';
-const MONGODB_URI = process.env.MONGODB_URI || DEFAULT_MONGO_URI;
-
+// ================= MONGODB ATLAS CONNECTION =================
 let isMongoConnected = false;
 let cachedMongoPromise = null;
 
@@ -70,20 +224,80 @@ async function connectToMongo() {
   return cachedMongoPromise;
 }
 
-// Initial connect
 if (MONGODB_URI) {
   connectToMongo();
 }
 
-app.use(cors());
-app.use(express.json());
+// Security Headers Middleware
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self)');
+  next();
+});
 
-// Serverless MongoDB Auto-Connect Middleware (Guarantees connection on Vercel)
+app.use(cors());
+app.use(express.json({ limit: '25mb' }));
+app.use(express.urlencoded({ limit: '25mb', extended: true }));
+
+// Serverless MongoDB Auto-Connect Middleware
 app.use(async (req, res, next) => {
   if (MONGODB_URI && !isMongoConnected) {
     try {
       await connectToMongo();
     } catch (e) {}
+  }
+  next();
+});
+
+// Secret Admin Portal Route (Serve private/admin-portal.html ONLY at ADMIN_PORTAL_PATH)
+app.get(ADMIN_PORTAL_PATH, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  const privateFile = path.join(__dirname, 'private', 'admin-portal.html');
+  if (fs.existsSync(privateFile)) {
+    return res.sendFile(privateFile);
+  }
+  const legacyFile = path.join(__dirname, 'admin.html');
+  if (fs.existsSync(legacyFile)) {
+    return res.sendFile(legacyFile);
+  }
+  res.status(404).send('Admin portal file missing.');
+});
+
+// CRITICAL SECURITY FILTER: Block direct access to private files, .env, DB JSON, backups, and legacy admin routes
+const BLOCKED_EXACT_PATHS = new Set([
+  '/admin',
+  '/admin/',
+  '/admin.html',
+  '/owner-hub',
+  '/admin-ops',
+  '/server.js',
+  '/database.json',
+  '/package.json',
+  '/package-lock.json',
+  '/ecosystem.config.cjs',
+  '/vercel.json',
+  '/PRODUCTION_DEPLOYMENT_GUIDE.md',
+  '/BUSINESS_AND_SOFTWARE_GUIDE.md',
+  '/APK_BUILD_AND_DISTRIBUTION_GUIDE.md'
+]);
+
+app.use((req, res, next) => {
+  const lowerPath = decodeURIComponent(req.path || '').toLowerCase();
+  if (req.path === ADMIN_PORTAL_PATH) return next();
+  if (
+    BLOCKED_EXACT_PATHS.has(lowerPath) ||
+    lowerPath.startsWith('/private') ||
+    lowerPath.startsWith('/api-keys') ||
+    lowerPath.includes('/.env') ||
+    lowerPath.includes('/.git') ||
+    lowerPath.endsWith('.bak') ||
+    lowerPath.endsWith('.bak_rh') ||
+    lowerPath.endsWith('.env')
+  ) {
+    return res.status(404).send('Not Found');
   }
   next();
 });
@@ -94,35 +308,32 @@ app.use('/restaurant%20images', express.static(path.join(__dirname, 'restaurant 
 
 // Explicit Page Routes
 app.get('/', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'index.html'));
 });
-app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, 'admin.html'));
-});
-app.get('/owner-hub', (req, res) => {
-  res.sendFile(path.join(__dirname, 'admin.html'));
-});
-app.get('/admin-ops', (req, res) => {
-  res.sendFile(path.join(__dirname, 'admin.html'));
-});
 app.get('/captain', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'captain.html'));
 });
 app.get('/restaurant', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'restaurant.html'));
 });
 
-// Explicit Static Asset Routes (Guarantees Vercel Serverless bundler includes & serves them without 404)
+// Explicit Static Asset Routes
 app.get('/data.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.type('application/javascript').sendFile(path.join(__dirname, 'data.js'));
 });
 app.get('/realtime-sync.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.type('application/javascript').sendFile(path.join(__dirname, 'realtime-sync.js'));
 });
 app.get('/manifest.json', (req, res) => {
   res.type('application/json').sendFile(path.join(__dirname, 'manifest.json'));
 });
 app.get('/sw.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
   res.type('application/javascript').sendFile(path.join(__dirname, 'sw.js'));
 });
 app.get('/icon.svg', (req, res) => {
@@ -144,26 +355,49 @@ app.get('/rajahamsa-store.webp', (req, res) => {
   res.type('image/webp').sendFile(path.join(__dirname, 'rajahamsa-store.webp'));
 });
 
-// Local File Database Helper (Guarantees zero data loss even without MongoDB)
+// ================= LOCAL PERSISTENT DB HELPER =================
+function createEmptyDB() {
+  return {
+    orders: [],
+    customers: [],
+    captains: [],
+    restaurants: [],
+    products: [],
+    images: {},
+    deletedProductIds: [],
+    deletedRestaurantIds: [],
+    restaurantStatus: {},
+    config: {}
+  };
+}
+
 function readLocalDB() {
   try {
     if (!fs.existsSync(DB_FILE)) {
-      const initial = { orders: [], customers: [], restaurants: [], products: [], deletedProductIds: [], restaurantStatus: {} };
+      const initial = createEmptyDB();
       fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2));
       return initial;
     }
     const content = fs.readFileSync(DB_FILE, 'utf-8');
     const parsed = JSON.parse(content);
-    if (!parsed.orders) parsed.orders = [];
-    if (!parsed.customers) parsed.customers = [];
-    if (!parsed.restaurants) parsed.restaurants = [];
-    if (!parsed.products) parsed.products = [];
-    if (!parsed.deletedProductIds) parsed.deletedProductIds = [];
-    if (!parsed.restaurantStatus) parsed.restaurantStatus = {};
-    return parsed;
+    const empty = createEmptyDB();
+    return {
+      ...empty,
+      ...parsed,
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      customers: Array.isArray(parsed.customers) ? parsed.customers : [],
+      captains: Array.isArray(parsed.captains) ? parsed.captains : [],
+      restaurants: Array.isArray(parsed.restaurants) ? parsed.restaurants : [],
+      products: Array.isArray(parsed.products) ? parsed.products : [],
+      images: parsed.images && typeof parsed.images === 'object' ? parsed.images : {},
+      deletedProductIds: Array.isArray(parsed.deletedProductIds) ? parsed.deletedProductIds : [],
+      deletedRestaurantIds: Array.isArray(parsed.deletedRestaurantIds) ? parsed.deletedRestaurantIds : [],
+      restaurantStatus: parsed.restaurantStatus && typeof parsed.restaurantStatus === 'object' ? parsed.restaurantStatus : {},
+      config: parsed.config && typeof parsed.config === 'object' ? parsed.config : {}
+    };
   } catch (err) {
     console.error('[DB] Error reading local file DB:', err);
-    return { orders: [], customers: [], restaurants: [], products: [], deletedProductIds: [], restaurantStatus: {} };
+    return createEmptyDB();
   }
 }
 
@@ -175,10 +409,10 @@ function writeLocalDB(data) {
   }
 }
 
-// MongoDB Mongoose Schemas (When connected to MongoDB Atlas)
+// ================= MONGODB MONGOOSE SCHEMAS =================
 const OrderSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
-  deliveryOtp: { type: String }, // Doorstep Delivery Confirmation OTP (The Zomato Way)
+  deliveryOtp: { type: String },
   createdAt: { type: String, default: () => new Date().toISOString() },
   timeFormatted: { type: String },
   status: { type: String, default: 'PLACED' },
@@ -186,7 +420,9 @@ const OrderSchema = new mongoose.Schema({
     name: String,
     phone: String,
     address: String,
-    landmark: String
+    landmark: String,
+    lat: Number,
+    lng: Number
   },
   restaurant: {
     id: String,
@@ -197,31 +433,39 @@ const OrderSchema = new mongoose.Schema({
   deliveryFee: Number,
   packagingFee: Number,
   discount: Number,
+  couponCode: String,
   total: Number,
   paymentMethod: String,
   paymentStatus: String,
+  paymentId: String,
+  notes: String,
   captain: Object,
+  declinedCaptains: Array,
   history: Array
-}, { timestamps: true });
+}, { timestamps: true, strict: false });
 
 const OrderModel = mongoose.model('Order', OrderSchema);
 
 const RestaurantSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
   name: String,
+  category: String,
   location: String,
   phone: String,
   ownerName: String,
+  partnerPin: String,
   cuisine: String,
   timings: String,
   rating: Number,
   deliveryTime: String,
   distance: String,
   badge: String,
+  isVeg: Boolean,
   isOpen: Boolean,
   image: String,
   lat: Number,
-  lng: Number
+  lng: Number,
+  updatedAt: Number
 }, { timestamps: true, strict: false });
 
 const RestaurantModel = mongoose.model('Restaurant', RestaurantSchema);
@@ -236,26 +480,176 @@ const ProductSchema = new mongoose.Schema({
   originalPrice: Number,
   isVeg: Boolean,
   rating: Number,
+  isFrequentlyOrdered: Boolean,
   description: String,
   badge: String,
   inStock: Boolean,
-  image: String
+  image: String,
+  updatedAt: Number
 }, { timestamps: true, strict: false });
 
 const ProductModel = mongoose.model('Product', ProductSchema);
 
-// REST API Endpoints
+const ImageSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  mimeType: { type: String, required: true },
+  data: { type: String, required: true },
+  size: Number,
+  updatedAt: { type: Number, default: () => Date.now() }
+}, { timestamps: true });
 
-// Root API status
+const ImageModel = mongoose.model('Image', ImageSchema);
+
+const AppConfigSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true },
+  value: { type: mongoose.Schema.Types.Mixed },
+  updatedAt: { type: Number, default: () => Date.now() }
+}, { timestamps: true });
+
+const AppConfigModel = mongoose.model('AppConfig', AppConfigSchema);
+
+const CaptainSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  name: String,
+  phone: String,
+  vehicle: String,
+  partnerPin: String,
+  rating: Number,
+  ordersCompleted: Number,
+  earningsTotal: Number,
+  isOnDuty: Boolean,
+  lat: Number,
+  lng: Number,
+  registeredAt: String,
+  updatedAt: Number
+}, { timestamps: true, strict: false });
+
+const CaptainModel = mongoose.model('Captain', CaptainSchema);
+
+const CustomerSchema = new mongoose.Schema({
+  phone: { type: String, required: true, unique: true },
+  name: String,
+  email: String,
+  address: String,
+  landmark: String,
+  orderCount: Number,
+  totalSpent: Number,
+  lastActive: String
+}, { timestamps: true, strict: false });
+
+const CustomerModel = mongoose.model('Customer', CustomerSchema);
+
+// Helper to get/set AppConfig in MongoDB + localDB seamlessly
+async function getConfigValue(key, fallbackVal) {
+  const db = readLocalDB();
+  let val = db.config && db.config[key] !== undefined ? db.config[key] : undefined;
+  if (isMongoConnected) {
+    try {
+      const doc = await AppConfigModel.findOne({ key }).lean();
+      if (doc && doc.value !== undefined) {
+        val = doc.value;
+      }
+    } catch (e) {}
+  }
+  return val !== undefined ? val : fallbackVal;
+}
+
+async function setConfigValue(key, value) {
+  const updatedAt = Date.now();
+  const db = readLocalDB();
+  if (!db.config) db.config = {};
+  db.config[key] = value;
+  writeLocalDB(db);
+
+  if (isMongoConnected) {
+    try {
+      await AppConfigModel.findOneAndUpdate(
+        { key },
+        { key, value, updatedAt },
+        { upsert: true, new: true }
+      );
+    } catch (e) {
+      console.warn(`[AppConfig] Mongo save warning (${key}):`, e.message);
+    }
+  }
+  return value;
+}
+
+async function getAllRestaurantsMerged() {
+  const db = readLocalDB();
+  let overrides = db.restaurants || [];
+  let deletedRestIds = await getConfigValue('deletedRestaurantIds', db.deletedRestaurantIds || []);
+  let statusMap = await getConfigValue('restaurantStatus', db.restaurantStatus || {});
+
+  if (isMongoConnected) {
+    try {
+      const docs = await RestaurantModel.find({}).lean();
+      if (docs && docs.length > 0) overrides = docs;
+    } catch (e) {}
+  }
+
+  const delSet = new Set(Array.isArray(deletedRestIds) ? deletedRestIds : []);
+  const map = new Map();
+  (BASE_CATALOG.restaurants || []).forEach(r => {
+    if (!delSet.has(r.id)) map.set(r.id, { ...r });
+  });
+  overrides.forEach(r => {
+    if (r && r.id && !delSet.has(r.id)) {
+      map.set(r.id, { ...(map.get(r.id) || {}), ...r });
+    }
+  });
+  return Array.from(map.values()).map(r => ({
+    ...r,
+    isOpen: statusMap[r.id] !== undefined ? !!statusMap[r.id] : (r.isOpen !== false)
+  }));
+}
+
+async function getAllProductsMerged() {
+  const db = readLocalDB();
+  let overrides = db.products || [];
+  let deletedProdIds = await getConfigValue('deletedProductIds', db.deletedProductIds || []);
+
+  if (isMongoConnected) {
+    try {
+      const docs = await ProductModel.find({}).lean();
+      if (docs && docs.length > 0) overrides = docs;
+    } catch (e) {}
+  }
+
+  const delSet = new Set(Array.isArray(deletedProdIds) ? deletedProdIds : []);
+  const map = new Map();
+  (BASE_CATALOG.products || []).forEach(p => {
+    if (!delSet.has(p.id)) map.set(p.id, { ...p });
+  });
+  overrides.forEach(p => {
+    if (p && p.id && !delSet.has(p.id)) {
+      map.set(p.id, { ...(map.get(p.id) || {}), ...p });
+    }
+  });
+  return Array.from(map.values());
+}
+
+async function getAllCaptainsMerged() {
+  const db = readLocalDB();
+  let list = db.captains || [];
+  if (isMongoConnected) {
+    try {
+      const docs = await CaptainModel.find({}).lean();
+      if (docs && docs.length > 0) list = docs;
+    } catch (e) {}
+  }
+  return list;
+}
+
+// ================= CORE STATUS & HEALTH ROUTES =================
 app.get('/api', (req, res) => {
   res.json({
     status: 'ONLINE',
-    service: 'Eat.in Realtime Cloud API',
+    service: 'Eat.in Realtime Cloud API v5',
     database: isMongoConnected ? 'MongoDB Atlas' : 'Local Persistent Storage (database.json)'
   });
 });
 
-// Vercel serverless rewrite fallback handler
 app.all('/api/index.js', (req, res, next) => {
   const matched = req.headers['x-matched-path'] || req.headers['x-vercel-matched-path'];
   if (matched && matched !== '/api/index.js') {
@@ -269,7 +663,6 @@ app.all('/api/index.js', (req, res, next) => {
   });
 });
 
-// 1. Health check & 24/7 Uptime Monitor Status
 app.get('/api/health', (req, res) => {
   const uptimeSec = Math.floor((Date.now() - serverStartTime) / 1000);
   const mem = process.memoryUsage();
@@ -286,177 +679,248 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// 2. Get all orders
-app.get('/api/orders', async (req, res) => {
+// ================= ADMIN AUTH & SECURITY ENDPOINTS =================
+const otpStore = {};
+
+app.post('/api/admin/login', (req, res) => {
+  const ip = getClientIp(req);
+  const rate = checkRateLimit(`admin_fail_${ip}`, 10, 15 * 60 * 1000);
+  if (!rate.allowed) {
+    return res.status(429).json({
+      success: false,
+      message: `Too many login attempts. Locked for ${rate.retryAfter} seconds.`
+    });
+  }
+
+  const cleanPhone = cleanPhoneNumber(req.body?.phone);
+  const passcode = String(req.body?.passcode || '');
+
+  const isPhoneValid = ADMIN_PHONES.includes(cleanPhone);
+  const isPassValid = timingSafeCompare(passcode, ADMIN_PASSCODE);
+
+  if (!isPhoneValid || !isPassValid) {
+    console.warn(`[Security Alert] Failed Admin login attempt from IP ${ip} (phone: ${cleanPhone || 'empty'})`);
+    return res.status(401).json({
+      success: false,
+      message: 'Access Denied! Invalid Owner Mobile Number or Security Passcode.'
+    });
+  }
+
+  // Clear fail counter on clean login
+  rateLimitMap.delete(`admin_fail_${ip}`);
+
+  const adminUser = {
+    role: 'admin',
+    phone: cleanPhone,
+    name: `Admin (${cleanPhone.slice(-4)})`
+  };
+  const token = signToken(adminUser, 24 * 60 * 60 * 1000);
+  console.log(`[Admin Auth] ✅ Owner ${cleanPhone} authenticated securely from ${ip}`);
+  res.json({ success: true, token, admin: adminUser });
+});
+
+app.get('/api/admin/verify-session', requireAdmin, (req, res) => {
+  res.json({ success: true, admin: req.authUser });
+});
+
+app.get('/api/admin/security-status', requireAdmin, (req, res) => {
+  const now = Date.now();
+  const activeOtps = Object.entries(otpStore)
+    .filter(([, v]) => v && v.expiresAt > now)
+    .map(([phone, v]) => ({
+      phone,
+      code: v.code,
+      expiresInSec: Math.max(0, Math.round((v.expiresAt - now) / 1000))
+    }));
+
+  res.json({
+    success: true,
+    fast2smsConfigured: !!process.env.FAST2SMS_API_KEY,
+    twilioConfigured: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_PHONE_NUMBER),
+    razorpayConfigured: !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && !process.env.RAZORPAY_KEY_ID.includes('test_eatin')),
+    mongoConnected: isMongoConnected,
+    adminPortalPath: ADMIN_PORTAL_PATH,
+    activeOtps
+  });
+});
+
+app.get('/api/admin/export-backup', requireAdmin, async (req, res) => {
   try {
+    const db = readLocalDB();
+    const restaurants = await getAllRestaurantsMerged();
+    const products = await getAllProductsMerged();
+    const captains = await getAllCaptainsMerged();
+    const townSettings = await getConfigValue('townSettings', DEFAULT_TOWN_SETTINGS);
+    const banners = await getConfigValue('banners', BASE_CATALOG.banners || []);
+    const cravingsShowcase = await getConfigValue('cravingsShowcase', BASE_CATALOG.cravingsShowcase || []);
+    const categories = await getConfigValue('categories', BASE_CATALOG.categories || []);
+    const landmarks = await getConfigValue('landmarks', BASE_CATALOG.landmarks || []);
+    const coupons = await getConfigValue('coupons', BASE_CATALOG.coupons || []);
+    const deletedProductIds = await getConfigValue('deletedProductIds', db.deletedProductIds || []);
+    const deletedRestaurantIds = await getConfigValue('deletedRestaurantIds', db.deletedRestaurantIds || []);
+    const restaurantStatus = await getConfigValue('restaurantStatus', db.restaurantStatus || {});
+
+    let orders = db.orders || [];
+    let customers = db.customers || [];
     if (isMongoConnected) {
-      const orders = await OrderModel.find().sort({ createdAt: -1 });
-      return res.json({ success: true, count: orders.length, data: orders });
+      try {
+        orders = await OrderModel.find({}).lean();
+        customers = await CustomerModel.find({}).lean();
+      } catch (e) {}
+    }
+
+    res.json({
+      success: true,
+      exportedAt: new Date().toISOString(),
+      restaurants,
+      products,
+      deletedProductIds,
+      deletedRestaurantIds,
+      restaurantStatus,
+      townSettings,
+      banners,
+      cravingsShowcase,
+      categories,
+      landmarks,
+      coupons,
+      captains,
+      customers,
+      orders
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/admin/import-backup', requireAdmin, async (req, res) => {
+  try {
+    const backup = req.body;
+    if (!backup || (!Array.isArray(backup.restaurants) && !Array.isArray(backup.products))) {
+      return res.status(400).json({ success: false, message: 'Invalid backup JSON structure.' });
+    }
+
+    const db = readLocalDB();
+    if (Array.isArray(backup.restaurants)) {
+      db.restaurants = backup.restaurants;
+      if (isMongoConnected) {
+        for (const r of backup.restaurants) {
+          if (r && r.id) await RestaurantModel.findOneAndUpdate({ id: r.id }, r, { upsert: true });
+        }
+      }
+    }
+    if (Array.isArray(backup.products)) {
+      db.products = backup.products;
+      if (isMongoConnected) {
+        for (const p of backup.products) {
+          if (p && p.id) await ProductModel.findOneAndUpdate({ id: p.id }, p, { upsert: true });
+        }
+      }
+    }
+    if (Array.isArray(backup.captains)) {
+      db.captains = backup.captains;
+      if (isMongoConnected) {
+        for (const c of backup.captains) {
+          if (c && c.id) await CaptainModel.findOneAndUpdate({ id: c.id }, c, { upsert: true });
+        }
+      }
+    }
+    writeLocalDB(db);
+
+    if (backup.townSettings) await setConfigValue('townSettings', backup.townSettings);
+    if (Array.isArray(backup.banners)) await setConfigValue('banners', backup.banners);
+    if (Array.isArray(backup.cravingsShowcase)) await setConfigValue('cravingsShowcase', backup.cravingsShowcase);
+    if (Array.isArray(backup.categories)) await setConfigValue('categories', backup.categories);
+    if (Array.isArray(backup.landmarks)) await setConfigValue('landmarks', backup.landmarks);
+    if (Array.isArray(backup.coupons)) await setConfigValue('coupons', backup.coupons);
+    if (Array.isArray(backup.deletedProductIds)) await setConfigValue('deletedProductIds', backup.deletedProductIds);
+    if (Array.isArray(backup.deletedRestaurantIds)) await setConfigValue('deletedRestaurantIds', backup.deletedRestaurantIds);
+    if (backup.restaurantStatus) await setConfigValue('restaurantStatus', backup.restaurantStatus);
+
+    io.emit('CONFIG_UPDATED', { type: 'full_restore', timestamp: Date.now() });
+    res.json({ success: true, message: 'Backup restored & broadcasted across all devices.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ================= CLOUD IMAGE UPLOAD & MEDIA SERVING =================
+app.post('/api/upload-image', requireAuth(['admin', 'restaurant']), async (req, res) => {
+  try {
+    const { dataUrl, customId } = req.body || {};
+    if (!dataUrl || typeof dataUrl !== 'string') {
+      return res.status(400).json({ success: false, message: 'Image dataUrl is required.' });
+    }
+    const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
+    if (!match) {
+      return res.status(400).json({ success: false, message: 'Invalid image format. Only JPEG, PNG, WebP, or GIF supported.' });
+    }
+    const mimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+    const base64Data = match[2];
+    const approxBytes = Math.floor((base64Data.length * 3) / 4);
+    if (approxBytes > 3 * 1024 * 1024) {
+      return res.status(413).json({ success: false, message: 'Image exceeds 3 MB limit after compression.' });
+    }
+
+    const id = customId ? String(customId).replace(/[^a-zA-Z0-9_-]/g, '') : `img_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
+    const updatedAt = Date.now();
+
+    if (isMongoConnected) {
+      await ImageModel.findOneAndUpdate(
+        { id },
+        { id, mimeType, data: base64Data, size: approxBytes, updatedAt },
+        { upsert: true, new: true }
+      );
     }
     const db = readLocalDB();
-    res.json({ success: true, count: db.orders.length, data: db.orders });
+    if (!db.images) db.images = {};
+    db.images[id] = { mimeType, data: base64Data, size: approxBytes, updatedAt };
+    writeLocalDB(db);
+
+    const url = `/api/images/${id}`;
+    console.log(`[Cloud Media] Saved image ${id} (${Math.round(approxBytes / 1024)} KB)`);
+    res.json({ success: true, id, url, size: approxBytes });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-// 3. Place a new order with Server-Side Price Verification (Prevents Price Tampering)
-app.post('/api/orders', async (req, res) => {
+app.get('/api/images/:id', async (req, res) => {
   try {
-    const { id, deliveryOtp, customer, restaurant, items, subtotal, deliveryFee, discount, total, paymentMethod } = req.body;
+    const id = String(req.params.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!id) return res.status(400).send('Invalid image id');
 
-    if (!customer || !items || items.length === 0) {
-      return res.status(400).json({ success: false, message: 'Invalid order data' });
-    }
-
-    // SERVER-SIDE PRICE INTEGRITY CHECK: Never trust client-submitted total alone!
-    let calculatedSubtotal = 0;
-    if (Array.isArray(items)) {
-      for (const it of items) {
-        const unitPrice = Number(it.price) || 0;
-        const qty = Number(it.quantity || it.qty || 1);
-        calculatedSubtotal += (unitPrice * qty);
-      }
-    }
-    if (calculatedSubtotal === 0 && subtotal) {
-      calculatedSubtotal = Number(subtotal) || 0;
-    }
-
-    const verifiedDeliveryFee = deliveryFee !== undefined ? Number(deliveryFee) : 30;
-    const verifiedDiscount = Math.max(0, Number(discount) || 0);
-    const verifiedTotal = Math.max(0, calculatedSubtotal + verifiedDeliveryFee - verifiedDiscount);
-
-    if (total !== undefined && Math.abs(Number(total) - verifiedTotal) > 5) {
-      console.warn(`[Security Alert] ⚠️ Price discrepancy for ${customer.name}: Client Total=${total}, Server Calculated=${verifiedTotal}. Enforcing verified total.`);
-    }
-
-    const orderId = id || ('KD-' + Math.floor(1000 + Math.random() * 9000));
-    const otp = deliveryOtp || Math.floor(1000 + Math.random() * 9000).toString();
-    const isOnlinePay = (paymentMethod || '').toLowerCase().includes('online') || (paymentMethod || '').toLowerCase().includes('razorpay') || (paymentMethod || '').toLowerCase().includes('upi');
-
-    const newOrder = {
-      id: orderId,
-      deliveryOtp: otp,
-      createdAt: req.body.createdAt || new Date().toISOString(),
-      timeFormatted: req.body.timeFormatted || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      status: 'PLACED',
-      customer,
-      restaurant,
-      items,
-      subtotal: calculatedSubtotal,
-      deliveryFee: verifiedDeliveryFee,
-      packagingFee: 0,
-      discount: verifiedDiscount,
-      total: verifiedTotal,
-      paymentMethod: paymentMethod || 'Cash on Delivery (COD)',
-      paymentStatus: isOnlinePay ? 'Paid Online (Verified)' : 'Pending',
-      captain: null,
-      history: [
-        { status: 'PLACED', title: 'Order Received', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
-      ]
-    };
-
+    let imgRecord = null;
     if (isMongoConnected) {
-      await OrderModel.create(newOrder);
-    } else {
+      try {
+        imgRecord = await ImageModel.findOne({ id }).lean();
+      } catch (e) {}
+    }
+    if (!imgRecord) {
       const db = readLocalDB();
-      db.orders.unshift(newOrder);
-
-      // Save customer details for CRM
-      const existingCust = db.customers.find(c => c.phone === customer.phone);
-      if (existingCust) {
-        existingCust.orderCount = (existingCust.orderCount || 1) + 1;
-        existingCust.totalSpent = (existingCust.totalSpent || 0) + newOrder.total;
-        existingCust.address = customer.address;
-        existingCust.landmark = customer.landmark;
-      } else {
-        db.customers.push({
-          name: customer.name,
-          phone: customer.phone,
-          address: customer.address,
-          landmark: customer.landmark,
-          orderCount: 1,
-          totalSpent: newOrder.total
-        });
-      }
-      writeLocalDB(db);
+      imgRecord = db.images && db.images[id] ? db.images[id] : null;
+    }
+    if (!imgRecord || !imgRecord.data) {
+      return res.status(404).send('Image not found');
     }
 
-    // Broadcast instant realtime alert to Admin and Captains
-    io.emit('ORDER_PLACED', newOrder);
-
-    console.log(`[Eat.in] 🔔 New Order: #${newOrder.id} - ₹${newOrder.total} by ${customer.name} (${customer.landmark})`);
-    res.status(201).json({ success: true, order: newOrder });
+    const buf = Buffer.from(imgRecord.data, 'base64');
+    res.setHeader('Content-Type', imgRecord.mimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(buf);
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(500).send('Image load error');
   }
 });
 
-// 4. Update order status (Accept, Assign Captain, Pick Up, Deliver)
-app.post('/api/orders/:id/status', async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { status, captain, prepTime, cancelReason } = req.body;
-
-    let order = null;
-    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    if (isMongoConnected) {
-      order = await OrderModel.findOne({ id });
-      if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
-
-      order.status = status;
-      if (captain) order.captain = captain;
-      if (status === 'DELIVERED') order.paymentStatus = 'Paid';
-      order.history.push({
-        status,
-        title: `Order updated to ${status}${prepTime ? ` (Prep: ${prepTime}m)` : ''}${cancelReason ? `: ${cancelReason}` : ''}`,
-        time: timeStr
-      });
-      await order.save();
-    } else {
-      const db = readLocalDB();
-      const idx = db.orders.findIndex(o => o.id === id);
-      if (idx === -1) return res.status(404).json({ success: false, message: 'Order not found' });
-
-      order = db.orders[idx];
-      order.status = status;
-      if (captain) order.captain = captain;
-      if (status === 'DELIVERED') order.paymentStatus = 'Paid';
-      order.history.push({
-        status,
-        title: `Order updated to ${status}${prepTime ? ` (Prep: ${prepTime}m)` : ''}${cancelReason ? `: ${cancelReason}` : ''}`,
-        time: timeStr
-      });
-      writeLocalDB(db);
-    }
-
-    // Broadcast update across all open portals
-    io.emit(status, order);
-    io.emit('ORDER_UPDATED', order);
-
-    console.log(`[Eat.in] Order #${order.id} updated -> ${status}`);
-    res.json({ success: true, order });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-// 5. Get customers CRM list
-app.get('/api/customers', (req, res) => {
-  const db = readLocalDB();
-  res.json({ success: true, count: db.customers.length, data: db.customers });
-});
-
-// ================= 6. REALTIME CATALOG & IMAGE SYNCHRONIZATION ENDPOINTS =================
-// Guaranteed sub-second multi-device sync between Admin, Customer, Kitchen and Rider portals
-
-// Full Catalog Sync (Returns all custom restaurants, dishes, deleted IDs, and open/close status)
+// ================= REALTIME CATALOG, IMAGES & CONFIG SYNC =================
 app.get('/api/catalog-sync', async (req, res) => {
   try {
+    const authUser = getAuthUser(req);
+    const canViewPrivateFields = authUser && ['admin', 'restaurant', 'captain'].includes(authUser.role);
+
+    const db = readLocalDB();
     let restaurants = [];
     let products = [];
-    const db = readLocalDB();
 
     if (isMongoConnected) {
       try {
@@ -471,12 +935,31 @@ app.get('/api/catalog-sync', async (req, res) => {
       products = db.products || [];
     }
 
+    const deletedProductIds = await getConfigValue('deletedProductIds', db.deletedProductIds || []);
+    const deletedRestaurantIds = await getConfigValue('deletedRestaurantIds', db.deletedRestaurantIds || []);
+    const restaurantStatus = await getConfigValue('restaurantStatus', db.restaurantStatus || {});
+    const townSettings = await getConfigValue('townSettings', DEFAULT_TOWN_SETTINGS);
+    const banners = await getConfigValue('banners', null);
+    const cravingsShowcase = await getConfigValue('cravingsShowcase', null);
+    const categories = await getConfigValue('categories', null);
+    const landmarks = await getConfigValue('landmarks', null);
+    const coupons = await getConfigValue('coupons', null);
+
+    const outRestaurants = (restaurants || []).map(r => canViewPrivateFields ? { ...r, partnerPin: r.partnerPin ? '••••' : undefined } : sanitizeRestaurantForPublic(r));
+
     res.json({
       success: true,
-      restaurants,
-      products,
-      deletedProductIds: db.deletedProductIds || [],
-      restaurantStatus: db.restaurantStatus || {},
+      restaurants: outRestaurants,
+      products: products || [],
+      deletedProductIds: Array.isArray(deletedProductIds) ? deletedProductIds : [],
+      deletedRestaurantIds: Array.isArray(deletedRestaurantIds) ? deletedRestaurantIds : [],
+      restaurantStatus: restaurantStatus || {},
+      townSettings,
+      banners,
+      cravingsShowcase,
+      categories,
+      landmarks,
+      coupons,
       timestamp: Date.now()
     });
   } catch (err) {
@@ -484,37 +967,83 @@ app.get('/api/catalog-sync', async (req, res) => {
   }
 });
 
-// Restaurants Sync
+app.post('/api/catalog-config', requireAdmin, async (req, res) => {
+  try {
+    const { key, value } = req.body || {};
+    const allowedKeys = new Set(['townSettings', 'banners', 'cravingsShowcase', 'categories', 'landmarks', 'coupons']);
+    if (!allowedKeys.has(key)) {
+      return res.status(400).json({ success: false, message: 'Invalid catalog configuration key.' });
+    }
+    const savedVal = await setConfigValue(key, value);
+    io.emit('CONFIG_UPDATED', { key, value: savedVal, timestamp: Date.now() });
+    console.log(`[Realtime Config] Updated & broadcasted ${key}`);
+    res.json({ success: true, key, value: savedVal });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ================= RESTAURANTS API =================
 app.get('/api/restaurants', async (req, res) => {
   try {
-    let list = [];
-    if (isMongoConnected) {
-      try { list = await RestaurantModel.find({}).lean(); } catch (e) {}
-    }
-    if (!list || list.length === 0) {
-      const db = readLocalDB();
-      list = db.restaurants || [];
-    }
-    res.json({ success: true, count: list.length, data: list });
+    const authUser = getAuthUser(req);
+    const canViewPrivateFields = authUser && ['admin', 'restaurant', 'captain'].includes(authUser.role);
+    const list = await getAllRestaurantsMerged();
+    const out = list.map(r => canViewPrivateFields ? r : sanitizeRestaurantForPublic(r));
+    res.json({ success: true, count: out.length, data: out });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-app.post('/api/restaurants', async (req, res) => {
+app.post('/api/restaurants', requireAuth(['admin', 'restaurant']), async (req, res) => {
   try {
-    const rest = req.body;
-    if (!rest || !rest.id) return res.status(400).json({ success: false, message: 'Valid restaurant object with id required' });
+    const incoming = req.body;
+    if (!incoming || !incoming.id) {
+      return res.status(400).json({ success: false, message: 'Valid restaurant object with id required' });
+    }
 
-    // 1. Update local database.json file
+    if (req.authUser.role === 'restaurant' && req.authUser.restId !== incoming.id) {
+      return res.status(403).json({ success: false, message: 'You can only update your own restaurant.' });
+    }
+
+    const updatedAt = Date.now();
+    const rest = { ...incoming, updatedAt };
+    if (rest.phone) rest.phone = cleanPhoneNumber(rest.phone);
+
+    // If Kitchen token (not admin), only allow safe status/timings fields
+    if (req.authUser.role === 'restaurant') {
+      const merged = await getAllRestaurantsMerged();
+      const existing = merged.find(r => r.id === incoming.id) || {};
+      rest.name = existing.name || rest.name;
+      rest.phone = existing.phone || rest.phone;
+      rest.partnerPin = existing.partnerPin;
+    }
+
+    // Clear from deletedRestaurantIds if re-saved
     const db = readLocalDB();
     if (!db.restaurants) db.restaurants = [];
     const idx = db.restaurants.findIndex(r => r.id === rest.id);
-    if (idx >= 0) db.restaurants[idx] = rest;
+    if (idx >= 0) db.restaurants[idx] = { ...db.restaurants[idx], ...rest };
     else db.restaurants.push(rest);
+
+    let delRest = await getConfigValue('deletedRestaurantIds', db.deletedRestaurantIds || []);
+    delRest = (Array.isArray(delRest) ? delRest : []).filter(x => x !== rest.id);
+    db.deletedRestaurantIds = delRest;
+
+    if (rest.isOpen !== undefined) {
+      if (!db.restaurantStatus) db.restaurantStatus = {};
+      db.restaurantStatus[rest.id] = !!rest.isOpen;
+    }
     writeLocalDB(db);
 
-    // 2. Update MongoDB Atlas if connected
+    if (rest.isOpen !== undefined) {
+      const currentStatusMap = await getConfigValue('restaurantStatus', db.restaurantStatus || {});
+      currentStatusMap[rest.id] = !!rest.isOpen;
+      await setConfigValue('restaurantStatus', currentStatusMap);
+    }
+    await setConfigValue('deletedRestaurantIds', delRest);
+
     if (isMongoConnected) {
       try {
         await RestaurantModel.findOneAndUpdate({ id: rest.id }, rest, { upsert: true, new: true });
@@ -523,8 +1052,10 @@ app.post('/api/restaurants', async (req, res) => {
       }
     }
 
-    // 3. Instant sub-10ms broadcast via WebSocket to all Customer, Kitchen, and Rider screens
-    io.emit('RESTAURANT_SAVED', rest);
+    const sanitized = sanitizeRestaurantForPublic(rest);
+    io.emit('RESTAURANT_SAVED', sanitized);
+    io.to('role:admin').to('role:captain').to(`rest:${rest.id}`).emit('RESTAURANT_SAVED', rest);
+
     console.log(`[Realtime Catalog] Restaurant saved & broadcasted: ${rest.name} (${rest.id})`);
     res.json({ success: true, data: rest });
   } catch (err) {
@@ -532,41 +1063,57 @@ app.post('/api/restaurants', async (req, res) => {
   }
 });
 
-app.post('/api/restaurants/:id/status', async (req, res) => {
+app.post('/api/restaurants/:id/status', requireAuth(['admin', 'restaurant']), async (req, res) => {
   try {
     const { id } = req.params;
-    const { isOpen } = req.body;
+    if (req.authUser.role === 'restaurant' && req.authUser.restId !== id) {
+      return res.status(403).json({ success: false, message: 'Cannot change status for another restaurant.' });
+    }
+    const isOpen = !!req.body?.isOpen;
+    const updatedAt = Date.now();
 
     const db = readLocalDB();
     if (!db.restaurantStatus) db.restaurantStatus = {};
-    db.restaurantStatus[id] = !!isOpen;
+    db.restaurantStatus[id] = isOpen;
     if (db.restaurants) {
       const r = db.restaurants.find(x => x.id === id);
-      if (r) r.isOpen = !!isOpen;
+      if (r) {
+        r.isOpen = isOpen;
+        r.updatedAt = updatedAt;
+      }
     }
     writeLocalDB(db);
 
+    const statusMap = await getConfigValue('restaurantStatus', db.restaurantStatus || {});
+    statusMap[id] = isOpen;
+    await setConfigValue('restaurantStatus', statusMap);
+
     if (isMongoConnected) {
       try {
-        await RestaurantModel.findOneAndUpdate({ id }, { isOpen: !!isOpen });
+        await RestaurantModel.findOneAndUpdate({ id }, { isOpen, updatedAt });
       } catch (e) {}
     }
 
-    io.emit('RESTAURANT_STATUS_CHANGED', { restId: id, isOpen: !!isOpen });
-    res.json({ success: true, restId: id, isOpen: !!isOpen });
+    io.emit('RESTAURANT_STATUS_CHANGED', { restId: id, isOpen, updatedAt });
+    res.json({ success: true, restId: id, isOpen });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-app.delete('/api/restaurants/:id', async (req, res) => {
+app.delete('/api/restaurants/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const db = readLocalDB();
-    if (db.restaurants) {
-      db.restaurants = db.restaurants.filter(r => r.id !== id);
-      writeLocalDB(db);
-    }
+    db.restaurants = (db.restaurants || []).filter(r => r.id !== id);
+    let delRest = await getConfigValue('deletedRestaurantIds', db.deletedRestaurantIds || []);
+    delRest = Array.isArray(delRest) ? delRest : [];
+    if (!delRest.includes(id)) delRest.push(id);
+    db.deletedRestaurantIds = delRest;
+    writeLocalDB(db);
+
+    await setConfigValue('deletedRestaurantIds', delRest);
+
     if (isMongoConnected) {
       try {
         await RestaurantModel.deleteOne({ id });
@@ -579,37 +1126,52 @@ app.delete('/api/restaurants/:id', async (req, res) => {
   }
 });
 
-// Products & Dishes Sync
+// ================= PRODUCTS & DISHES API =================
 app.get('/api/products', async (req, res) => {
   try {
-    let list = [];
-    if (isMongoConnected) {
-      try { list = await ProductModel.find({}).lean(); } catch (e) {}
-    }
-    if (!list || list.length === 0) {
-      const db = readLocalDB();
-      list = db.products || [];
-    }
+    const list = await getAllProductsMerged();
     res.json({ success: true, count: list.length, data: list });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-app.post('/api/products', async (req, res) => {
+app.post('/api/products', requireAuth(['admin', 'restaurant']), async (req, res) => {
   try {
-    const prod = req.body;
-    if (!prod || !prod.id) return res.status(400).json({ success: false, message: 'Valid product object with id required' });
+    const incoming = req.body;
+    if (!incoming || !incoming.id) {
+      return res.status(400).json({ success: false, message: 'Valid product object with id required' });
+    }
+
+    if (req.authUser.role === 'restaurant' && req.authUser.restId !== incoming.restId) {
+      return res.status(403).json({ success: false, message: 'Cannot edit dishes belonging to another restaurant.' });
+    }
+
+    const updatedAt = Date.now();
+    let prod = { ...incoming, updatedAt };
+
+    // Kitchen partner can only toggle inStock on existing dish unless Admin
+    if (req.authUser.role === 'restaurant') {
+      const existingAll = await getAllProductsMerged();
+      const existing = existingAll.find(p => p.id === incoming.id);
+      if (!existing || existing.restId !== req.authUser.restId) {
+        return res.status(403).json({ success: false, message: 'Kitchen partners can only toggle stock on their own items.' });
+      }
+      prod = { ...existing, inStock: incoming.inStock !== false, updatedAt };
+    }
 
     const db = readLocalDB();
     if (!db.products) db.products = [];
-    if (!db.deletedProductIds) db.deletedProductIds = [];
-    db.deletedProductIds = db.deletedProductIds.filter(x => x !== prod.id);
+    let delProd = await getConfigValue('deletedProductIds', db.deletedProductIds || []);
+    delProd = (Array.isArray(delProd) ? delProd : []).filter(x => x !== prod.id);
+    db.deletedProductIds = delProd;
 
     const idx = db.products.findIndex(p => p.id === prod.id);
-    if (idx >= 0) db.products[idx] = prod;
+    if (idx >= 0) db.products[idx] = { ...db.products[idx], ...prod };
     else db.products.push(prod);
     writeLocalDB(db);
+
+    await setConfigValue('deletedProductIds', delProd);
 
     if (isMongoConnected) {
       try {
@@ -627,15 +1189,18 @@ app.post('/api/products', async (req, res) => {
   }
 });
 
-app.delete('/api/products/:id', async (req, res) => {
+app.delete('/api/products/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const db = readLocalDB();
-    if (!db.products) db.products = [];
-    if (!db.deletedProductIds) db.deletedProductIds = [];
-    if (!db.deletedProductIds.includes(id)) db.deletedProductIds.push(id);
-    db.products = db.products.filter(p => p.id !== id);
+    db.products = (db.products || []).filter(p => p.id !== id);
+    let delProd = await getConfigValue('deletedProductIds', db.deletedProductIds || []);
+    delProd = Array.isArray(delProd) ? delProd : [];
+    if (!delProd.includes(id)) delProd.push(id);
+    db.deletedProductIds = delProd;
     writeLocalDB(db);
+
+    await setConfigValue('deletedProductIds', delProd);
 
     if (isMongoConnected) {
       try {
@@ -650,20 +1215,626 @@ app.delete('/api/products/:id', async (req, res) => {
   }
 });
 
-// ================= REAL SMS OTP ENDPOINT (FAST2SMS / TWILIO) =================
-const https = require('https');
-const otpStore = {};
+app.post('/api/products/bulk-delete', requireAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ success: false, message: 'No dish IDs supplied' });
 
-function sendFast2Sms(phone, code) {
+    const idSet = new Set(ids);
+    const db = readLocalDB();
+    db.products = (db.products || []).filter(p => !idSet.has(p.id));
+    let delProd = await getConfigValue('deletedProductIds', db.deletedProductIds || []);
+    const delSet = new Set(Array.isArray(delProd) ? delProd : []);
+    ids.forEach(id => delSet.add(id));
+    const nextDeleted = Array.from(delSet);
+    db.deletedProductIds = nextDeleted;
+    writeLocalDB(db);
+
+    await setConfigValue('deletedProductIds', nextDeleted);
+
+    if (isMongoConnected) {
+      try {
+        await ProductModel.deleteMany({ id: { $in: ids } });
+      } catch (e) {}
+    }
+
+    io.emit('PRODUCTS_DELETED', { ids });
+    res.json({ success: true, count: ids.length, ids });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ================= CAPTAINS FLEET API (SECURED) =================
+app.get('/api/captains', requireAuth(['admin', 'captain']), async (req, res) => {
+  try {
+    const list = await getAllCaptainsMerged();
+    const out = req.authUser.role === 'admin'
+      ? list
+      : list.map(c => ({ id: c.id, name: c.name, vehicle: c.vehicle, isOnDuty: c.isOnDuty, ordersCompleted: c.ordersCompleted, earningsTotal: c.earningsTotal, phone: c.id === req.authUser.captainId ? c.phone : undefined }));
+    res.json({ success: true, count: out.length, data: out });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/captains', requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const cleanPhone = cleanPhoneNumber(body.phone);
+    if (cleanPhone.length < 10) {
+      return res.status(400).json({ success: false, message: 'Valid 10-digit rider mobile required.' });
+    }
+    const list = await getAllCaptainsMerged();
+    let cap = list.find(c => (body.id && c.id === body.id) || c.phone === cleanPhone);
+    const updatedAt = Date.now();
+
+    if (!cap) {
+      let nextNum = 1001;
+      const existingNums = list.map(c => parseInt((c.id || '').replace(/\D/g, ''), 10)).filter(n => !isNaN(n) && n >= 1000);
+      if (existingNums.length > 0) nextNum = Math.max(...existingNums) + 1;
+      cap = {
+        id: body.id || ('CAP-' + nextNum),
+        name: sanitizeText(body.name, 80) || `Captain ${nextNum}`,
+        phone: cleanPhone,
+        vehicle: sanitizeText(body.vehicle, 80) || 'Hero Splendor (Kodad)',
+        partnerPin: body.partnerPin ? String(body.partnerPin).trim() : '',
+        rating: 5.0,
+        ordersCompleted: Number(body.ordersCompleted) || 0,
+        earningsTotal: Number(body.earningsTotal) || 0,
+        isOnDuty: body.isOnDuty !== false,
+        registeredAt: new Date().toISOString(),
+        updatedAt
+      };
+      list.push(cap);
+    } else {
+      cap = {
+        ...cap,
+        name: body.name ? sanitizeText(body.name, 80) : cap.name,
+        phone: cleanPhone,
+        vehicle: body.vehicle ? sanitizeText(body.vehicle, 80) : cap.vehicle,
+        partnerPin: body.partnerPin !== undefined ? String(body.partnerPin).trim() : cap.partnerPin,
+        isOnDuty: body.isOnDuty !== undefined ? !!body.isOnDuty : cap.isOnDuty,
+        updatedAt
+      };
+      const idx = list.findIndex(c => c.id === cap.id);
+      list[idx] = cap;
+    }
+
+    const db = readLocalDB();
+    db.captains = list;
+    writeLocalDB(db);
+    if (isMongoConnected) {
+      try {
+        await CaptainModel.findOneAndUpdate({ id: cap.id }, cap, { upsert: true, new: true });
+      } catch (e) {}
+    }
+
+    io.to('role:admin').to('role:captain').emit('CAPTAINS_UPDATED', list);
+    res.json({ success: true, data: cap });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.patch('/api/captains/:id', requireAuth(['admin', 'captain']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (req.authUser.role === 'captain' && req.authUser.captainId !== id) {
+      return res.status(403).json({ success: false, message: 'Cannot modify another captain profile.' });
+    }
+    const list = await getAllCaptainsMerged();
+    const idx = list.findIndex(c => c.id === id);
+    if (idx === -1) return res.status(404).json({ success: false, message: 'Captain not found' });
+
+    const cap = { ...list[idx], updatedAt: Date.now() };
+    if (req.body.isOnDuty !== undefined) cap.isOnDuty = !!req.body.isOnDuty;
+    if (req.body.lat !== undefined) cap.lat = Number(req.body.lat);
+    if (req.body.lng !== undefined) cap.lng = Number(req.body.lng);
+    if (req.authUser.role === 'admin') {
+      if (req.body.name) cap.name = sanitizeText(req.body.name, 80);
+      if (req.body.vehicle) cap.vehicle = sanitizeText(req.body.vehicle, 80);
+      if (req.body.phone) cap.phone = cleanPhoneNumber(req.body.phone);
+      if (req.body.partnerPin !== undefined) cap.partnerPin = String(req.body.partnerPin).trim();
+    }
+
+    list[idx] = cap;
+    const db = readLocalDB();
+    db.captains = list;
+    writeLocalDB(db);
+    if (isMongoConnected) {
+      try {
+        await CaptainModel.findOneAndUpdate({ id }, cap, { upsert: true });
+      } catch (e) {}
+    }
+    io.to('role:admin').to('role:captain').emit('CAPTAINS_UPDATED', list);
+    res.json({ success: true, data: cap });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.delete('/api/captains/:id', requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    let list = await getAllCaptainsMerged();
+    list = list.filter(c => c.id !== id);
+    const db = readLocalDB();
+    db.captains = list;
+    writeLocalDB(db);
+    if (isMongoConnected) {
+      try {
+        await CaptainModel.deleteOne({ id });
+      } catch (e) {}
+    }
+    io.to('role:admin').to('role:captain').emit('CAPTAINS_UPDATED', list);
+    res.json({ success: true, id });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ================= CUSTOMERS CRM API (ADMIN ONLY) =================
+app.get('/api/customers', requireAdmin, async (req, res) => {
+  try {
+    if (isMongoConnected) {
+      const custs = await CustomerModel.find({}).sort({ updatedAt: -1 }).lean();
+      if (custs.length > 0) return res.json({ success: true, count: custs.length, data: custs });
+    }
+    const db = readLocalDB();
+    res.json({ success: true, count: db.customers.length, data: db.customers });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ================= SECURED ORDERS API (PRICE VERIFIED + ROLE SCOPED) =================
+app.get('/api/orders', requireAuth(['admin', 'restaurant', 'captain', 'customer']), async (req, res) => {
+  try {
+    let orders = [];
+    if (isMongoConnected) {
+      try {
+        orders = await OrderModel.find().sort({ createdAt: -1 }).lean();
+      } catch (e) {
+        orders = readLocalDB().orders;
+      }
+    } else {
+      orders = readLocalDB().orders;
+    }
+
+    const user = req.authUser;
+    let scoped = orders;
+
+    if (user.role === 'customer') {
+      const userPhone = cleanPhoneNumber(user.phone);
+      scoped = orders.filter(o => cleanPhoneNumber(o.customer?.phone) === userPhone);
+    } else if (user.role === 'restaurant') {
+      scoped = orders.filter(o => (o.restaurant && o.restaurant.id) === user.restId);
+    } else if (user.role === 'captain') {
+      scoped = orders.filter(o =>
+        (o.captain && o.captain.id === user.captainId) ||
+        (!o.captain && ['PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP'].includes(o.status))
+      );
+    }
+
+    const safeOrders = scoped.map(o => sanitizeOrderForRole(o, user));
+    res.json({ success: true, count: safeOrders.length, data: safeOrders });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/orders', requireAuth(['admin', 'customer']), async (req, res) => {
+  try {
+    const { id, customer, restaurant, items, couponCode, paymentMethod, paymentId, paymentVerificationToken, notes } = req.body || {};
+
+    if (!customer || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, message: 'Invalid order items or customer details.' });
+    }
+
+    // Security: ensure customer order uses authenticated customer phone unless Admin
+    const customerPhone = req.authUser.role === 'customer'
+      ? cleanPhoneNumber(req.authUser.phone)
+      : cleanPhoneNumber(customer.phone);
+
+    if (customerPhone.length < 10) {
+      return res.status(400).json({ success: false, message: 'Valid 10-digit customer phone required.' });
+    }
+
+    // SERVER-SIDE AUTHORITATIVE CATALOG PRICE VERIFICATION (Prevents Price Tampering)
+    const serverProducts = await getAllProductsMerged();
+    const productMap = new Map();
+    serverProducts.forEach(p => productMap.set(p.id, p));
+    (BASE_CATALOG.addOns || []).forEach(a => {
+      if (!productMap.has(a.id)) productMap.set(a.id, a);
+    });
+
+    let calculatedSubtotal = 0;
+    const verifiedItems = [];
+    for (const it of items) {
+      const qty = Math.max(1, Math.min(50, Math.round(Number(it.quantity || it.qty || 1))));
+      const catalogItem = it.id ? productMap.get(it.id) : null;
+      if (!catalogItem) {
+        return res.status(400).json({ success: false, message: `Invalid or discontinued menu item: ${sanitizeText(it.name, 60)}` });
+      }
+      if (catalogItem.inStock === false) {
+        return res.status(400).json({ success: false, message: `${catalogItem.name} is currently out of stock.` });
+      }
+      const unitPrice = Math.max(0, Number(catalogItem.price) || 0);
+      calculatedSubtotal += unitPrice * qty;
+      verifiedItems.push({
+        id: catalogItem.id,
+        name: catalogItem.name,
+        price: unitPrice,
+        quantity: qty,
+        isVeg: catalogItem.isVeg,
+        image: catalogItem.image,
+        restId: catalogItem.restId,
+        restName: catalogItem.restName
+      });
+    }
+
+    // Verified town fees from Server AppConfig
+    const townSettings = await getConfigValue('townSettings', DEFAULT_TOWN_SETTINGS);
+    if (townSettings.isServiceActive === false) {
+      return res.status(503).json({
+        success: false,
+        message: 'Eat.in Kodad ordering is temporarily paused for maintenance. Please check back shortly!'
+      });
+    }
+    const verifiedDeliveryFee = Math.max(0, Number(townSettings.deliveryFee !== undefined ? townSettings.deliveryFee : 25));
+
+    // Verified coupon discount on server
+    let verifiedDiscount = 0;
+    let appliedCouponCode = '';
+    if (couponCode) {
+      const cleanCode = String(couponCode).toUpperCase().trim();
+      const couponsList = await getConfigValue('coupons', BASE_CATALOG.coupons || []);
+      const matchedCoupon = (couponsList || []).find(c => (c.code || '').toUpperCase() === cleanCode);
+      if (matchedCoupon) {
+        let pastDelivered = 0;
+        if (isMongoConnected) {
+          try {
+            pastDelivered = await OrderModel.countDocuments({ 'customer.phone': customerPhone, status: 'DELIVERED' });
+          } catch (e) {}
+        } else {
+          pastDelivered = readLocalDB().orders.filter(o => cleanPhoneNumber(o.customer?.phone) === customerPhone && o.status === 'DELIVERED').length;
+        }
+        const reqOrders = matchedCoupon.requiredOrders !== undefined ? Number(matchedCoupon.requiredOrders) : 0;
+        if (pastDelivered >= reqOrders && calculatedSubtotal >= (matchedCoupon.minOrder || 0)) {
+          verifiedDiscount = Math.max(0, Number(matchedCoupon.discount) || 0);
+          appliedCouponCode = cleanCode;
+        }
+      }
+    }
+
+    const verifiedTotal = Math.max(0, calculatedSubtotal + verifiedDeliveryFee - verifiedDiscount);
+
+    // Verify online payment token if claiming Paid Online
+    let verifiedPaymentStatus = 'Pending';
+    let finalPaymentMethod = sanitizeText(paymentMethod || 'Cash on Delivery (COD)', 60);
+    const claimsOnlinePay = finalPaymentMethod.toLowerCase().includes('online') || finalPaymentMethod.toLowerCase().includes('razorpay');
+    if (claimsOnlinePay) {
+      const payToken = verifyToken(paymentVerificationToken);
+      if (payToken && payToken.role === 'payment_verified') {
+        verifiedPaymentStatus = 'Paid Online (Verified)';
+      } else {
+        // Never allow client to spoof Paid Online status without cryptographic payment verification
+        finalPaymentMethod = 'Cash on Delivery (COD)';
+        verifiedPaymentStatus = 'Pending (Pay on Delivery)';
+      }
+    }
+
+    const orderId = id || ('KD-' + crypto.randomInt(1000, 9999));
+    const otp = crypto.randomInt(1000, 9999).toString();
+
+    const safeCustomer = {
+      name: sanitizeText(customer.name, 80) || 'Customer',
+      phone: customerPhone,
+      address: sanitizeText(customer.address, 250) || 'Kodad',
+      landmark: sanitizeText(customer.landmark, 120) || 'Kodad',
+      lat: Number(customer.lat) || undefined,
+      lng: Number(customer.lng) || undefined
+    };
+
+    const newOrder = {
+      id: orderId,
+      deliveryOtp: otp,
+      createdAt: new Date().toISOString(),
+      timeFormatted: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'PLACED',
+      customer: safeCustomer,
+      restaurant: {
+        id: sanitizeText(restaurant?.id || verifiedItems[0]?.restId || 'rest-1', 60),
+        name: sanitizeText(restaurant?.name || verifiedItems[0]?.restName || 'Partner Kitchen', 120)
+      },
+      items: verifiedItems,
+      subtotal: calculatedSubtotal,
+      deliveryFee: verifiedDeliveryFee,
+      packagingFee: 0,
+      discount: verifiedDiscount,
+      couponCode: appliedCouponCode,
+      total: verifiedTotal,
+      paymentMethod: finalPaymentMethod,
+      paymentStatus: verifiedPaymentStatus,
+      paymentId: paymentId ? sanitizeText(paymentId, 80) : undefined,
+      notes: sanitizeText(notes, 300),
+      captain: null,
+      history: [
+        { status: 'PLACED', title: 'Order Received in Kodad', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
+      ]
+    };
+
+    if (isMongoConnected) {
+      await OrderModel.create(newOrder);
+      try {
+        await CustomerModel.findOneAndUpdate(
+          { phone: customerPhone },
+          {
+            $set: {
+              name: safeCustomer.name,
+              phone: customerPhone,
+              address: safeCustomer.address,
+              landmark: safeCustomer.landmark,
+              lastActive: new Date().toISOString()
+            },
+            $inc: { orderCount: 1, totalSpent: verifiedTotal }
+          },
+          { upsert: true }
+        );
+      } catch (e) {}
+    }
+
+    const db = readLocalDB();
+    db.orders.unshift(newOrder);
+    const existingCust = db.customers.find(c => cleanPhoneNumber(c.phone) === customerPhone);
+    if (existingCust) {
+      existingCust.orderCount = (existingCust.orderCount || 1) + 1;
+      existingCust.totalSpent = (existingCust.totalSpent || 0) + newOrder.total;
+      existingCust.address = safeCustomer.address;
+      existingCust.landmark = safeCustomer.landmark;
+      existingCust.name = safeCustomer.name;
+    } else {
+      db.customers.push({
+        name: safeCustomer.name,
+        phone: customerPhone,
+        address: safeCustomer.address,
+        landmark: safeCustomer.landmark,
+        orderCount: 1,
+        totalSpent: newOrder.total
+      });
+    }
+    writeLocalDB(db);
+
+    // Emit scoped realtime events cleanly without leaking deliveryOtp to drivers/strangers
+    const staffSafeOrder = sanitizeOrderForRole(newOrder, { role: 'captain' });
+    io.to('role:admin').emit('ORDER_PLACED', newOrder);
+    io.to(`phone:${customerPhone}`).emit('ORDER_PLACED', newOrder);
+    io.to(`rest:${newOrder.restaurant.id}`).emit('ORDER_PLACED', staffSafeOrder);
+    io.to('role:captain').emit('ORDER_PLACED', staffSafeOrder);
+
+    console.log(`[Eat.in] 🔔 Verified Order #${newOrder.id} - ₹${newOrder.total} by ${safeCustomer.name}`);
+    res.status(201).json({ success: true, order: newOrder });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+async function handleOrderStatusChange(req, res) {
+  try {
+    const { id } = req.params;
+    const { status, captain, prepTime, cancelReason, paymentMethod, paymentStatus } = req.body || {};
+    const user = req.authUser;
+
+    let order = null;
+    if (isMongoConnected) {
+      order = await OrderModel.findOne({ id });
+    }
+    const db = readLocalDB();
+    const dbIdx = db.orders.findIndex(o => o.id === id);
+    if (!order && dbIdx !== -1) order = db.orders[dbIdx];
+
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+    // Role-based authorization checks
+    if (user.role === 'customer') {
+      if (cleanPhoneNumber(order.customer?.phone) !== cleanPhoneNumber(user.phone) || status !== 'CANCELLED') {
+        return res.status(403).json({ success: false, message: 'Customers can only cancel their own order.' });
+      }
+      const createdTime = order.createdAt ? new Date(order.createdAt).getTime() : Date.now();
+      if ((Date.now() - createdTime) > 5 * 60 * 1000) {
+        return res.status(400).json({ success: false, message: 'Cancellation window expired.' });
+      }
+    } else if (user.role === 'restaurant') {
+      if ((order.restaurant && order.restaurant.id) !== user.restId) {
+        return res.status(403).json({ success: false, message: 'Not authorized for this kitchen order.' });
+      }
+      if (!['ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'PICKED_UP', 'CANCELLED'].includes(status)) {
+        return res.status(403).json({ success: false, message: 'Invalid kitchen status transition.' });
+      }
+    } else if (user.role === 'captain') {
+      if (status === 'DELIVERED') {
+        return res.status(403).json({ success: false, message: 'Use /verify-delivery with Customer OTP to complete delivery.' });
+      }
+      if (!['CAPTAIN_ASSIGNED', 'PICKED_UP', 'ARRIVED'].includes(status)) {
+        return res.status(403).json({ success: false, message: 'Invalid captain status transition.' });
+      }
+    }
+
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    order.status = status;
+    if (captain && (user.role === 'admin' || user.role === 'captain')) {
+      order.captain = captain;
+    }
+    if (status === 'DELIVERED') order.paymentStatus = 'Paid';
+    if (paymentMethod) order.paymentMethod = sanitizeText(paymentMethod, 60);
+    if (paymentStatus) order.paymentStatus = sanitizeText(paymentStatus, 60);
+
+    if (!Array.isArray(order.history)) order.history = [];
+    order.history.push({
+      status,
+      title: `Order updated to ${status}${prepTime ? ` (Prep: ${prepTime}m)` : ''}${cancelReason ? `: ${sanitizeText(cancelReason, 100)}` : ''}`,
+      time: timeStr
+    });
+
+    if (isMongoConnected && typeof order.save === 'function') {
+      await order.save();
+    }
+    if (dbIdx !== -1) {
+      db.orders[dbIdx] = typeof order.toObject === 'function' ? order.toObject() : order;
+      writeLocalDB(db);
+    }
+
+    const plainOrder = typeof order.toObject === 'function' ? order.toObject() : order;
+    const staffSafe = sanitizeOrderForRole(plainOrder, { role: 'captain' });
+    const custPhone = cleanPhoneNumber(plainOrder.customer?.phone);
+
+    io.to('role:admin').emit(status, plainOrder);
+    io.to('role:admin').emit('ORDER_UPDATED', plainOrder);
+    if (custPhone) {
+      io.to(`phone:${custPhone}`).emit(status, plainOrder);
+      io.to(`phone:${custPhone}`).emit('ORDER_UPDATED', plainOrder);
+    }
+    if (plainOrder.restaurant?.id) {
+      io.to(`rest:${plainOrder.restaurant.id}`).emit(status, staffSafe);
+      io.to(`rest:${plainOrder.restaurant.id}`).emit('ORDER_UPDATED', staffSafe);
+    }
+    io.to('role:captain').emit(status, staffSafe);
+    io.to('role:captain').emit('ORDER_UPDATED', staffSafe);
+
+    res.json({ success: true, order: sanitizeOrderForRole(plainOrder, user) });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+app.post('/api/orders/:id/status', requireAuth(['admin', 'restaurant', 'captain', 'customer']), handleOrderStatusChange);
+app.patch('/api/orders/:id/status', requireAuth(['admin', 'restaurant', 'captain', 'customer']), handleOrderStatusChange);
+
+app.post('/api/orders/:id/verify-delivery', requireAuth(['admin', 'captain']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const enteredOtp = String(req.body?.otp || '').trim();
+    const rate = checkRateLimit(`delivery_otp_${id}`, 8, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return res.status(429).json({ success: false, message: 'Too many invalid OTP attempts. Contact Admin.' });
+    }
+
+    let order = null;
+    if (isMongoConnected) order = await OrderModel.findOne({ id });
+    const db = readLocalDB();
+    const dbIdx = db.orders.findIndex(o => o.id === id);
+    if (!order && dbIdx !== -1) order = db.orders[dbIdx];
+
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    if (req.authUser.role === 'captain' && order.captain && order.captain.id !== req.authUser.captainId) {
+      return res.status(403).json({ success: false, message: 'This delivery belongs to another captain.' });
+    }
+    if (order.status === 'DELIVERED') {
+      return res.json({ success: true, message: 'Order already delivered', order: sanitizeOrderForRole(order, req.authUser) });
+    }
+
+    if (req.authUser.role !== 'admin' && order.deliveryOtp) {
+      if (!timingSafeCompare(enteredOtp, String(order.deliveryOtp).trim())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Incorrect Delivery OTP! Ask the customer for the 4-digit code shown on their screen.'
+        });
+      }
+    }
+
+    const townSettings = await getConfigValue('townSettings', DEFAULT_TOWN_SETTINGS);
+    const payout = Number(townSettings.captainPayout) || 30;
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    order.status = 'DELIVERED';
+    order.paymentStatus = 'Paid';
+    order.deliveredAt = new Date().toISOString();
+    if (!Array.isArray(order.history)) order.history = [];
+    order.history.push({
+      status: 'DELIVERED',
+      title: 'Order Delivered Successfully to Customer (OTP Verified)!',
+      time: timeStr
+    });
+
+    if (isMongoConnected && typeof order.save === 'function') await order.save();
+    if (dbIdx !== -1) {
+      db.orders[dbIdx] = typeof order.toObject === 'function' ? order.toObject() : order;
+    }
+
+    // Credit payout to Captain
+    if (order.captain && order.captain.id) {
+      const capId = order.captain.id;
+      const captains = await getAllCaptainsMerged();
+      const cap = captains.find(c => c.id === capId);
+      if (cap) {
+        cap.ordersCompleted = (cap.ordersCompleted || 0) + 1;
+        cap.earningsTotal = (cap.earningsTotal || 0) + payout;
+        db.captains = captains;
+        if (isMongoConnected) {
+          try { await CaptainModel.findOneAndUpdate({ id: capId }, cap, { upsert: true }); } catch (e) {}
+        }
+        io.to('role:admin').to('role:captain').emit('CAPTAINS_UPDATED', captains);
+      }
+    }
+    writeLocalDB(db);
+
+    const plainOrder = typeof order.toObject === 'function' ? order.toObject() : order;
+    const staffSafe = sanitizeOrderForRole(plainOrder, { role: 'captain' });
+    const custPhone = cleanPhoneNumber(plainOrder.customer?.phone);
+
+    io.to('role:admin').emit('DELIVERED', plainOrder);
+    io.to('role:admin').emit('ORDER_UPDATED', plainOrder);
+    if (custPhone) {
+      io.to(`phone:${custPhone}`).emit('DELIVERED', plainOrder);
+      io.to(`phone:${custPhone}`).emit('ORDER_UPDATED', plainOrder);
+    }
+    if (plainOrder.restaurant?.id) {
+      io.to(`rest:${plainOrder.restaurant.id}`).emit('DELIVERED', staffSafe);
+      io.to(`rest:${plainOrder.restaurant.id}`).emit('ORDER_UPDATED', staffSafe);
+    }
+    io.to('role:captain').emit('DELIVERED', staffSafe);
+    io.to('role:captain').emit('ORDER_UPDATED', staffSafe);
+
+    res.json({ success: true, order: sanitizeOrderForRole(plainOrder, req.authUser) });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ================= REAL SMS OTP & PARTNER PIN AUTH ENDPOINTS =================
+function sendFast2Sms(phone, code, customMessage = '') {
   return new Promise((resolve) => {
     const apiKey = process.env.FAST2SMS_API_KEY;
     if (!apiKey) return resolve({ sent: false, reason: 'NO_API_KEY' });
-    
-    const postData = JSON.stringify({
-      route: 'otp',
-      variables_values: code,
-      numbers: phone
-    });
+
+    const route = (process.env.FAST2SMS_ROUTE || 'otp').toLowerCase().trim();
+    let payloadObj;
+    if (route === 'q') {
+      payloadObj = {
+        route: 'q',
+        message: customMessage || `Your Eat.in Kodad OTP is ${code}. Valid for 5 minutes.`,
+        language: 'english',
+        flash: 0,
+        numbers: phone
+      };
+    } else if (route === 'dlt' && process.env.FAST2SMS_TEMPLATE_ID) {
+      payloadObj = {
+        route: 'dlt',
+        sender_id: (process.env.FAST2SMS_SENDER_ID || 'EATINK').trim(),
+        message: process.env.FAST2SMS_TEMPLATE_ID.trim(),
+        variables_values: code,
+        flash: 0,
+        numbers: phone
+      };
+    } else {
+      payloadObj = {
+        route: 'otp',
+        variables_values: code,
+        numbers: phone
+      };
+    }
+    const postData = JSON.stringify(payloadObj);
 
     const options = {
       hostname: 'www.fast2sms.com',
@@ -683,30 +1854,333 @@ function sendFast2Sms(phone, code) {
       res.on('end', () => {
         try {
           const parsed = JSON.parse(body);
-          resolve({ sent: parsed.return === true, data: parsed });
+          resolve({ sent: parsed.return === true, route, data: parsed });
         } catch (e) {
-          resolve({ sent: false, raw: body });
+          resolve({ sent: false, route, raw: body });
         }
       });
     });
 
+    req.on('error', err => resolve({ sent: false, route, error: err.message }));
+    req.write(postData);
+    req.end();
+  });
+}
+
+function sendTwilioSms(phone, code) {
+  return new Promise((resolve) => {
+    const sid = process.env.TWILIO_ACCOUNT_SID;
+    const token = process.env.TWILIO_AUTH_TOKEN;
+    const from = process.env.TWILIO_PHONE_NUMBER;
+    if (!sid || !token || !from) return resolve({ sent: false, reason: 'NO_TWILIO' });
+
+    const params = new URLSearchParams();
+    params.append('To', `+91${phone}`);
+    params.append('From', from);
+    params.append('Body', `Your Eat.in Kodad verification OTP is ${code}. Valid for 5 minutes.`);
+    const postData = params.toString();
+    const auth = Buffer.from(`${sid}:${token}`).toString('base64');
+
+    const options = {
+      hostname: 'api.twilio.com',
+      port: 443,
+      path: `/2010-04-01/Accounts/${sid}/Messages.json`,
+      method: 'POST',
+      headers: {
+        'Authorization': `Basic ${auth}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(postData)
+      }
+    };
+
+    const req = https.request(options, (res) => {
+      let body = '';
+      res.on('data', chunk => body += chunk);
+      res.on('end', () => {
+        resolve({ sent: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode });
+      });
+    });
     req.on('error', err => resolve({ sent: false, error: err.message }));
     req.write(postData);
     req.end();
   });
 }
 
-// ================= SECURE ONLINE PAYMENT GATEWAYS (RAZORPAY & PHONEPE) =================
-
-// 1. Create Server-Side Razorpay Order
-app.post('/api/payments/razorpay/create-order', async (req, res) => {
+app.post('/api/auth/send-otp-sms', async (req, res) => {
   try {
-    const { amount, receipt, notes } = req.body;
+    const cleanPhone = cleanPhoneNumber(req.body?.phone);
+    if (cleanPhone.length !== 10) {
+      return res.status(400).json({ success: false, message: 'Valid 10-digit mobile number is required.' });
+    }
+
+    const ip = getClientIp(req);
+    const phoneRate = checkRateLimit(`otp_phone_${cleanPhone}`, 5, 15 * 60 * 1000);
+    const ipRate = checkRateLimit(`otp_ip_${ip}`, 20, 15 * 60 * 1000);
+    if (!phoneRate.allowed || !ipRate.allowed) {
+      const waitSec = Math.max(phoneRate.retryAfter || 0, ipRate.retryAfter || 0);
+      return res.status(429).json({
+        success: false,
+        message: `Too many OTP requests. Please wait ${waitSec} seconds before trying again.`
+      });
+    }
+
+    const code = crypto.randomInt(100000, 999999).toString();
+    otpStore[cleanPhone] = {
+      code,
+      attempts: 0,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 5 * 60 * 1000
+    };
+
+    let smsResult = { sent: false };
+    const smsGatewayConfigured = !!(process.env.FAST2SMS_API_KEY || (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN));
+
+    if (process.env.FAST2SMS_API_KEY) {
+      smsResult = await sendFast2Sms(cleanPhone, code);
+      console.log(`[Fast2SMS] Sent to +91 ${cleanPhone}:`, smsResult.sent, smsResult.sent ? '' : (smsResult.data || smsResult.error || ''));
+    } else if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
+      smsResult = await sendTwilioSms(cleanPhone, code);
+      console.log(`[Twilio] Sent to +91 ${cleanPhone}:`, smsResult.sent);
+    } else {
+      console.log(`[SMS OTP] Gateway not configured. OTP generated securely on server for +91 ${cleanPhone}`);
+    }
+
+    const exposeDevOtp = process.env.ALLOW_DEV_OTP_POPUP === 'true';
+
+    res.json({
+      success: true,
+      message: smsResult.sent ? `Real SMS OTP sent to +91 ${cleanPhone}` : `OTP generated for +91 ${cleanPhone}`,
+      cleanPhone,
+      smsGatewayConfigured,
+      smsDelivered: smsResult.sent,
+      code: exposeDevOtp ? code : undefined
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/admin/test-sms', requireAdmin, async (req, res) => {
+  try {
+    const cleanPhone = cleanPhoneNumber(req.body?.phone);
+    if (cleanPhone.length !== 10) {
+      return res.status(400).json({ success: false, message: 'Enter valid 10-digit mobile number for SMS test.' });
+    }
+    const testCode = crypto.randomInt(100000, 999999).toString();
+    let result = { sent: false, reason: 'No SMS gateway configured in Render/Server Environment Variables.' };
+    if (process.env.FAST2SMS_API_KEY) {
+      result = await sendFast2Sms(cleanPhone, testCode, `Eat.in Kodad live SMS test OK! Code: ${testCode}`);
+    } else if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
+      result = await sendTwilioSms(cleanPhone, testCode);
+    }
+    res.json({ success: !!result.sent, testCode, result });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/system-alert', requireAuth(['admin', 'customer', 'restaurant', 'captain']), (req, res) => {
+  const { source, severity, title, message, orderId } = req.body || {};
+  const alertObj = {
+    id: 'ALT-' + Date.now().toString(36).toUpperCase(),
+    source: sanitizeText(source || req.authUser?.role || 'portal', 40),
+    severity: sanitizeText(severity || 'INCIDENT', 30),
+    title: sanitizeText(title || 'Operational Alert', 80),
+    message: sanitizeText(message || 'Attention required in Eat.in Kodad.', 300),
+    orderId: sanitizeText(orderId || '', 50),
+    reporterPhone: req.authUser?.phone || '',
+    timestamp: new Date().toISOString()
+  };
+  io.to('role:admin').emit('ADMIN_INCIDENT_ALERT', alertObj);
+  console.warn(`[System Alert] 🚨 ${alertObj.severity} from ${alertObj.source}: ${alertObj.message}`);
+  res.json({ success: true, alert: alertObj });
+});
+
+app.post('/api/auth/verify-otp', async (req, res) => {
+  try {
+    const cleanPhone = cleanPhoneNumber(req.body?.phone);
+    const inputCode = String(req.body?.code || '').trim();
+    const role = String(req.body?.role || 'customer').toLowerCase();
+
+    if (cleanPhone.length !== 10 || !inputCode) {
+      return res.status(400).json({ success: false, message: 'Phone and 6-digit OTP code required.' });
+    }
+    if (!['customer', 'captain', 'restaurant'].includes(role)) {
+      return res.status(403).json({ success: false, message: 'Invalid role requested.' });
+    }
+
+    const stored = otpStore[cleanPhone];
+    if (!stored || Date.now() > stored.expiresAt) {
+      delete otpStore[cleanPhone];
+      return res.status(400).json({ success: false, message: 'OTP expired or not requested. Please request a new OTP.' });
+    }
+
+    stored.attempts = (stored.attempts || 0) + 1;
+    if (stored.attempts > 5) {
+      delete otpStore[cleanPhone];
+      return res.status(429).json({ success: false, message: 'Too many wrong OTP attempts. Request a new OTP.' });
+    }
+
+    if (!timingSafeCompare(stored.code, inputCode)) {
+      return res.status(400).json({ success: false, message: 'Incorrect OTP code. Please check and try again.' });
+    }
+
+    delete otpStore[cleanPhone];
+
+    // Provision role session and token
+    if (role === 'customer') {
+      const custName = sanitizeText(req.body?.name, 80);
+      const address = sanitizeText(req.body?.address, 250) || 'Kodad';
+      const landmark = sanitizeText(req.body?.landmark, 120) || 'Balaji Nagar, Kodad';
+      const db = readLocalDB();
+      let cust = db.customers.find(c => cleanPhoneNumber(c.phone) === cleanPhone);
+      if (isMongoConnected && !cust) {
+        try { cust = await CustomerModel.findOne({ phone: cleanPhone }).lean(); } catch (e) {}
+      }
+      if (!cust) {
+        cust = {
+          phone: cleanPhone,
+          name: custName || `Customer (${cleanPhone.slice(-4)})`,
+          address,
+          landmark,
+          role: 'customer',
+          isLoggedIn: true,
+          lastActive: new Date().toISOString()
+        };
+        db.customers.push(cust);
+        writeLocalDB(db);
+        if (isMongoConnected) {
+          try { await CustomerModel.findOneAndUpdate({ phone: cleanPhone }, cust, { upsert: true }); } catch (e) {}
+        }
+      } else {
+        cust = { ...cust, role: 'customer', isLoggedIn: true, lastActive: new Date().toISOString() };
+        if (custName) cust.name = custName;
+      }
+
+      const token = signToken({ role: 'customer', phone: cleanPhone }, 7 * 24 * 60 * 60 * 1000);
+      return res.json({ success: true, token, user: cust });
+    }
+
+    if (role === 'captain') {
+      const list = await getAllCaptainsMerged();
+      let cap = list.find(c => cleanPhoneNumber(c.phone) === cleanPhone);
+      if (!cap && !ADMIN_PHONES.includes(cleanPhone)) {
+        const capName = sanitizeText(req.body?.name, 80);
+        const capVehicle = sanitizeText(req.body?.vehicle, 80);
+        if (!capName) {
+          return res.status(404).json({ success: false, message: 'Not registered as a Captain yet. Provide your name or contact Admin.' });
+        }
+        let nextNum = 1001;
+        const existingNums = list.map(c => parseInt((c.id || '').replace(/\D/g, ''), 10)).filter(n => !isNaN(n) && n >= 1000);
+        if (existingNums.length > 0) nextNum = Math.max(...existingNums) + 1;
+        cap = {
+          id: 'CAP-' + nextNum,
+          name: capName,
+          phone: cleanPhone,
+          vehicle: capVehicle || 'Hero Splendor (Kodad)',
+          rating: 5.0,
+          ordersCompleted: 0,
+          earningsTotal: 0,
+          isOnDuty: true,
+          registeredAt: new Date().toISOString(),
+          updatedAt: Date.now()
+        };
+        list.push(cap);
+        const db = readLocalDB();
+        db.captains = list;
+        writeLocalDB(db);
+        if (isMongoConnected) {
+          try { await CaptainModel.findOneAndUpdate({ id: cap.id }, cap, { upsert: true }); } catch (e) {}
+        }
+        io.to('role:admin').to('role:captain').emit('CAPTAINS_UPDATED', list);
+      } else if (!cap && ADMIN_PHONES.includes(cleanPhone)) {
+        cap = list[0] || { id: 'CAP-1001', name: 'Owner Rider', phone: cleanPhone, vehicle: 'Kodad Fleet', isOnDuty: true, ordersCompleted: 0, earningsTotal: 0 };
+      }
+
+      const token = signToken({ role: 'captain', captainId: cap.id, phone: cleanPhone }, 7 * 24 * 60 * 60 * 1000);
+      return res.json({ success: true, token, captain: cap });
+    }
+
+    if (role === 'restaurant') {
+      const allRests = await getAllRestaurantsMerged();
+      const targetRestId = req.body?.restId;
+      let rest = null;
+      if (ADMIN_PHONES.includes(cleanPhone) && targetRestId) {
+        rest = allRests.find(r => r.id === targetRestId);
+      }
+      if (!rest) {
+        rest = allRests.find(r => cleanPhoneNumber(r.phone) === cleanPhone);
+      }
+      if (!rest) {
+        return res.status(403).json({
+          success: false,
+          message: 'This phone number is not registered to any restaurant kitchen. Ask Admin to link it.'
+        });
+      }
+      const token = signToken({ role: 'restaurant', restId: rest.id, phone: cleanPhone }, 7 * 24 * 60 * 60 * 1000);
+      return res.json({ success: true, token, restaurant: sanitizeRestaurantForPublic(rest), restId: rest.id });
+    }
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/auth/partner-pin-login', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`pin_fail_${ip}`, 10, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return res.status(429).json({ success: false, message: `Locked for ${rate.retryAfter} seconds.` });
+    }
+
+    const cleanPhone = cleanPhoneNumber(req.body?.phone);
+    const pin = String(req.body?.pin || '').trim();
+    const role = String(req.body?.role || 'restaurant');
+    const targetRestId = req.body?.restId;
+
+    if (role === 'restaurant') {
+      const allRests = await getAllRestaurantsMerged();
+      let rest = targetRestId ? allRests.find(r => r.id === targetRestId) : allRests.find(r => cleanPhoneNumber(r.phone) === cleanPhone);
+      const isAdminPin = ADMIN_PHONES.includes(cleanPhone) && timingSafeCompare(pin, ADMIN_PASSCODE);
+      const isPartnerPin = rest && rest.partnerPin && timingSafeCompare(pin, rest.partnerPin);
+      if (!rest && isAdminPin) rest = allRests[0];
+
+      if (!rest || (!isAdminPin && !isPartnerPin)) {
+        return res.status(401).json({ success: false, message: 'Invalid phone number or Partner PIN.' });
+      }
+      rateLimitMap.delete(`pin_fail_${ip}`);
+      const token = signToken({ role: 'restaurant', restId: rest.id, phone: cleanPhone || rest.phone }, 7 * 24 * 60 * 60 * 1000);
+      return res.json({ success: true, token, restaurant: sanitizeRestaurantForPublic(rest), restId: rest.id });
+    }
+
+    if (role === 'captain') {
+      const allCaps = await getAllCaptainsMerged();
+      let cap = req.body?.captainId ? allCaps.find(c => c.id === req.body.captainId) : allCaps.find(c => cleanPhoneNumber(c.phone) === cleanPhone);
+      const isAdminPin = ADMIN_PHONES.includes(cleanPhone) && timingSafeCompare(pin, ADMIN_PASSCODE);
+      const isCapPin = cap && cap.partnerPin && timingSafeCompare(pin, cap.partnerPin);
+
+      if (!cap || (!isAdminPin && !isCapPin)) {
+        return res.status(401).json({ success: false, message: 'Invalid rider phone or PIN.' });
+      }
+      rateLimitMap.delete(`pin_fail_${ip}`);
+      const token = signToken({ role: 'captain', captainId: cap.id, phone: cleanPhone || cap.phone }, 7 * 24 * 60 * 60 * 1000);
+      return res.json({ success: true, token, captain: cap });
+    }
+
+    res.status(400).json({ success: false, message: 'Unsupported role.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ================= SECURE ONLINE PAYMENT GATEWAYS (RAZORPAY) =================
+app.post('/api/payments/razorpay/create-order', requireAuth(['admin', 'customer']), async (req, res) => {
+  try {
+    const { amount, receipt, notes } = req.body || {};
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    const orderAmount = Math.round((Number(amount) || 100) * 100); // Amount in paise
+    const orderAmount = Math.round((Number(amount) || 100) * 100);
 
-    // If real Razorpay keys are provided, create live order on Razorpay servers
     if (keyId && keySecret && !keyId.includes('test_eatin')) {
       const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
       const postData = JSON.stringify({
@@ -747,8 +2221,7 @@ app.post('/api/payments/razorpay/create-order', async (req, res) => {
       rzpReq.write(postData);
       rzpReq.end();
     } else {
-      // Secure local simulation mode (works even without Razorpay keys during testing)
-      const simulatedOrderId = `order_sim_${Date.now()}_${Math.floor(Math.random() * 9000)}`;
+      const simulatedOrderId = `order_sim_${Date.now()}_${crypto.randomInt(1000, 9999)}`;
       res.json({
         success: true,
         mode: 'SIMULATION',
@@ -763,34 +2236,37 @@ app.post('/api/payments/razorpay/create-order', async (req, res) => {
   }
 });
 
-// 2. Cryptographic HMAC SHA256 Signature Verification (Zero-Tampering Security)
-app.post('/api/payments/razorpay/verify', (req, res) => {
+app.post('/api/payments/razorpay/verify', requireAuth(['admin', 'customer']), (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
     if (!razorpay_order_id || !razorpay_payment_id) {
       return res.status(400).json({ success: false, message: 'Missing order_id or payment_id' });
     }
 
-    if (keySecret && !keySecret.includes('dummy') && razorpay_signature) {
+    if (keySecret && !keySecret.includes('dummy')) {
+      if (!razorpay_signature) {
+        return res.status(400).json({ success: false, verified: false, message: 'Missing Razorpay signature.' });
+      }
       const body = razorpay_order_id + '|' + razorpay_payment_id;
-      const expectedSignature = crypto
-        .createHmac('sha256', keySecret)
-        .update(body.toString())
-        .digest('hex');
-
-      if (expectedSignature !== razorpay_signature) {
+      const expectedSignature = crypto.createHmac('sha256', keySecret).update(body).digest('hex');
+      if (!timingSafeCompare(expectedSignature, razorpay_signature)) {
         console.warn(`[Security Alert] ⚠️ Payment Signature Tampering Attempt! Order: ${razorpay_order_id}`);
         return res.status(400).json({ success: false, verified: false, message: 'Cryptographic Signature Mismatch! Payment Rejected.' });
       }
     }
 
-    console.log(`[Payment] ✅ Verified payment ${razorpay_payment_id} for order ${razorpay_order_id}`);
+    const paymentVerificationToken = signToken(
+      { role: 'payment_verified', orderId: razorpay_order_id, paymentId: razorpay_payment_id },
+      15 * 60 * 1000
+    );
+
     res.json({
       success: true,
       verified: true,
-      message: 'Payment verified securely with Bank/Razorpay HMAC SHA256',
+      paymentVerificationToken,
+      message: 'Payment verified securely',
       paymentId: razorpay_payment_id
     });
   } catch (err) {
@@ -798,67 +2274,25 @@ app.post('/api/payments/razorpay/verify', (req, res) => {
   }
 });
 
-app.post('/api/auth/send-otp-sms', async (req, res) => {
-  try {
-    const { phone } = req.body;
-    if (!phone) return res.status(400).json({ success: false, message: 'Phone number is required' });
-    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-
-    // Rate Limiting Protection (Max 4 OTPs per 15 minutes per phone number)
-    const rate = checkRateLimit(cleanPhone, 4, 15 * 60 * 1000);
-    if (!rate.allowed) {
-      return res.status(429).json({
-        success: false,
-        message: `Too many OTP requests. Please wait ${rate.retryAfter} seconds before trying again.`
-      });
-    }
-
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-
-    otpStore[cleanPhone] = {
-      code,
-      expiresAt: Date.now() + 5 * 60 * 1000
-    };
-
-    let smsResult = { sent: false };
-    if (process.env.FAST2SMS_API_KEY) {
-      smsResult = await sendFast2Sms(cleanPhone, code);
-      console.log(`[Fast2SMS] Sent to +91 ${cleanPhone}:`, smsResult);
-    } else {
-      console.log(`[SMS OTP] FAST2SMS_API_KEY not configured. OTP generated for +91 ${cleanPhone}`);
-    }
-
-    const isProduction = process.env.NODE_ENV === 'production' || process.env.HIDE_OTP === 'true';
-
-    res.json({
-      success: true,
-      message: smsResult.sent ? `Real SMS OTP sent to +91 ${cleanPhone}` : `OTP sent to +91 ${cleanPhone}`,
-      cleanPhone,
-      // In production, NEVER expose OTP code in response; in local dev, provide it for easy debugging
-      code: isProduction ? undefined : code,
-      smsDelivered: smsResult.sent
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-app.post('/api/auth/verify-otp', (req, res) => {
-  const { phone, code } = req.body;
-  if (!phone || !code) return res.status(400).json({ success: false, message: 'Phone and code required' });
-  const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-  const stored = otpStore[cleanPhone];
-  if (!stored) return res.status(400).json({ success: false, message: 'OTP not requested or expired' });
-  if (Date.now() > stored.expiresAt) return res.status(400).json({ success: false, message: 'OTP expired' });
-  if (stored.code !== code.toString().trim()) return res.status(400).json({ success: false, message: 'Incorrect OTP code' });
-  
-  delete otpStore[cleanPhone];
-  res.json({ success: true, message: 'OTP verified successfully' });
-});
-
-// WebSocket Connection Management
+// ================= SCOPED WEBSOCKET MANAGEMENT =================
 io.on('connection', (socket) => {
   console.log('[WebSocket] Device connected:', socket.id);
+
+  socket.on('AUTH_JOIN', (payload) => {
+    const user = verifyToken(payload && payload.token);
+    if (!user) return;
+    socket.data.authUser = user;
+    if (user.role === 'admin') {
+      socket.join('role:admin');
+    } else if (user.role === 'restaurant' && user.restId) {
+      socket.join(`rest:${user.restId}`);
+    } else if (user.role === 'captain' && user.captainId) {
+      socket.join('role:captain');
+      socket.join(`captain:${user.captainId}`);
+    } else if (user.role === 'customer' && user.phone) {
+      socket.join(`phone:${cleanPhoneNumber(user.phone)}`);
+    }
+  });
 
   socket.on('disconnect', () => {
     console.log('[WebSocket] Device disconnected:', socket.id);
@@ -872,6 +2306,7 @@ if (require.main === module) {
 =====================================================
 🛵 Eat.in Cloud Backend Running!
 📍 Port: ${PORT}
+🔐 Secret Admin Hub: ${ADMIN_PORTAL_PATH}
 💾 Mode: ${isMongoConnected ? 'MongoDB Atlas' : 'Local Persistent Storage (database.json)'}
 =====================================================
     `);

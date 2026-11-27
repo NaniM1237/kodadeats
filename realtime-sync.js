@@ -1,7 +1,6 @@
 /**
- * KodadEats - Realtime Event Bus, Auth & State Sync v4.0
- * Connects Customer, Restaurant Partner, Captain Rider & Admin
- * Zero 'kzip' references. 100% KodadEats.
+ * Eat.in (KodadEats) - Realtime Event Bus, Security Auth & Cloud Delta Sync v5.0
+ * Connects Customer, Restaurant Partner, Captain Rider & Secret Admin Ops Hub
  */
 
 const RealtimeBus = (function() {
@@ -15,12 +14,21 @@ const RealtimeBus = (function() {
   const STORAGE_KEY_CURRENT_CAPTAIN = 'kodadeats_current_captain';
   const STORAGE_KEY_ADMIN_AUTH = 'kodadeats_admin_auth';
   const STORAGE_KEY_INSTALLS = 'kodadeats_installs_count';
-  const STORAGE_KEY_RESTAURANTS = 'kodadeats_dynamic_restaurants';
-  const STORAGE_KEY_PRODUCTS = 'kodadeats_dynamic_products';
+
+  // Delta Override Storage Keys (Prevents 5MB localStorage quota overflow)
+  const STORAGE_KEY_REST_OVERRIDES = 'kodadeats_rest_overrides_v5';
+  const STORAGE_KEY_PROD_OVERRIDES = 'kodadeats_prod_overrides_v5';
   const STORAGE_KEY_REST_STATUS = 'eatin_restaurant_status';
   const STORAGE_KEY_TOWN_SETTINGS = 'kodadeats_town_settings';
-  const STORAGE_KEY_PRODUCTS_VERSION = 'kodadeats_products_ver_rh_v4';
+  const STORAGE_KEY_CMS_CONFIG = 'kodadeats_cms_config_v5';
   const STORAGE_KEY_DELETED_PRODUCT_IDS = 'kodadeats_deleted_product_ids';
+  const STORAGE_KEY_DELETED_REST_IDS = 'kodadeats_deleted_rest_ids';
+
+  // Role-Scoped HMAC Auth Tokens
+  const STORAGE_KEY_ADMIN_TOKEN = 'kodadeats_admin_token';
+  const STORAGE_KEY_REST_TOKEN = 'kodadeats_restaurant_token';
+  const STORAGE_KEY_CAPTAIN_TOKEN = 'kodadeats_captain_token';
+  const STORAGE_KEY_CUSTOMER_TOKEN = 'kodadeats_customer_token';
 
   const DEFAULT_TOWN_SETTINGS = {
     deliveryFee: 25,
@@ -33,31 +41,450 @@ const RealtimeBus = (function() {
       enabled: false,
       text: '⚡ Fast delivery active across all Kodad landmarks!',
       type: 'info'
+    },
+    helplinePrimary: '9640103505',
+    helplineSecondary: '9182348241',
+    upiConfig: {
+      upiId: 'manda.nani07-2@okaxis',
+      merchantName: 'Nani Manda (Eat.in)',
+      businessLabel: 'Eat.in Kodad Official',
+      gpayQrImage: 'upi-gpay-qr.jpg',
+      phonePeQrImage: 'upi-phonepe-qr.jpg'
     }
   };
 
-  function getTownSettings() {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_TOWN_SETTINGS);
-      if (stored) return { ...DEFAULT_TOWN_SETTINGS, ...JSON.parse(stored) };
-    } catch (e) {}
-    return { ...DEFAULT_TOWN_SETTINGS };
+  // Pending write guard to prevent in-flight cloud polling from overwriting fresh local edits
+  const pendingWrites = new Map();
+  function markPendingWrite(key) {
+    pendingWrites.set(key, Date.now() + 8000);
+  }
+  function isPendingWrite(key) {
+    const exp = pendingWrites.get(key);
+    if (!exp) return false;
+    if (Date.now() > exp) {
+      pendingWrites.delete(key);
+      return false;
+    }
+    return true;
   }
 
-  function saveTownSettings(newSettings) {
-    const current = getTownSettings();
-    const merged = { ...current, ...newSettings };
-    try {
-      localStorage.setItem(STORAGE_KEY_TOWN_SETTINGS, JSON.stringify(merged));
-    } catch (e) {}
-    emit('TOWN_SETTINGS_UPDATED', merged);
-    return merged;
+  // Safe HTML Escaping Helper (XSS Prevention)
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
-  // Authorized Admin Mobile Numbers (Restricted to Owner only)
-  const ADMIN_AUTHORIZED_PHONES = ['9640103505', '9182348241'];
+  // Safe JSON LocalStorage helpers
+  function readJsonStorage(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
 
-  // Record App Install / Launch
+  function writeJsonStorage(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      console.warn('[Storage] Write failed for', key, e.message);
+      return false;
+    }
+  }
+
+  // Cleanup legacy bloated full-catalog keys once so localStorage stays ultra-light
+  try {
+    if (localStorage.getItem('kodadeats_dynamic_products')) {
+      localStorage.removeItem('kodadeats_dynamic_products');
+    }
+    if (localStorage.getItem('kodadeats_dynamic_restaurants')) {
+      localStorage.removeItem('kodadeats_dynamic_restaurants');
+    }
+  } catch (e) {}
+
+  // ================= AUTH TOKEN CONTEXT & API DISPATCHER =================
+  let serverUrl = '';
+  try {
+    serverUrl = localStorage.getItem(STORAGE_KEY_SERVER_URL) || '';
+  } catch (e) {}
+
+  function getAuthToken(preferredRole) {
+    try {
+      if (preferredRole === 'admin') return localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '';
+      if (preferredRole === 'restaurant') return localStorage.getItem(STORAGE_KEY_REST_TOKEN) || localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '';
+      if (preferredRole === 'captain') return localStorage.getItem(STORAGE_KEY_CAPTAIN_TOKEN) || localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '';
+      if (preferredRole === 'customer') return localStorage.getItem(STORAGE_KEY_CUSTOMER_TOKEN) || localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '';
+
+      const p = (typeof window !== 'undefined' && window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
+      if (p.includes('restaurant')) return localStorage.getItem(STORAGE_KEY_REST_TOKEN) || localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '';
+      if (p.includes('captain')) return localStorage.getItem(STORAGE_KEY_CAPTAIN_TOKEN) || localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '';
+      if (p.includes('hq-kodad') || p.includes('admin')) return localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '';
+      return localStorage.getItem(STORAGE_KEY_CUSTOMER_TOKEN) || localStorage.getItem(STORAGE_KEY_ADMIN_TOKEN) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function setAuthToken(role, token) {
+    try {
+      const keyMap = {
+        admin: STORAGE_KEY_ADMIN_TOKEN,
+        restaurant: STORAGE_KEY_REST_TOKEN,
+        captain: STORAGE_KEY_CAPTAIN_TOKEN,
+        customer: STORAGE_KEY_CUSTOMER_TOKEN
+      };
+      const k = keyMap[role];
+      if (!k) return;
+      if (token) localStorage.setItem(k, token);
+      else localStorage.removeItem(k);
+      joinSocketAuthRoom();
+    } catch (e) {}
+  }
+
+  function getApiUrl(endpoint) {
+    const isHttp = typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http');
+    return isHttp ? endpoint : (serverUrl ? `${serverUrl}${endpoint}` : endpoint);
+  }
+
+  function sendApiRequest(endpoint, options = {}, preferredRole) {
+    try {
+      const token = getAuthToken(preferredRole);
+      const headers = { ...(options.headers || {}) };
+      if (token && !headers.Authorization) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      return fetch(getApiUrl(endpoint), { ...options, headers }).catch(err => {
+        console.warn('[Cloud API] Offline / fallback active:', err.message);
+        return null;
+      });
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
+
+  async function apiJson(endpoint, options = {}, preferredRole) {
+    const res = await sendApiRequest(endpoint, options, preferredRole);
+    if (!res) return { success: false, offline: true, message: 'Server unreachable / offline' };
+    try {
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, status: res.status, ...data };
+      }
+      return data;
+    } catch (e) {
+      return { success: false, status: res.status, message: `HTTP ${res.status}` };
+    }
+  }
+
+  // ================= AUDIO SYNTHESIZER =================
+  let audioCtx = null;
+  function getAudioContext() {
+    if (!audioCtx && typeof window !== 'undefined') {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) audioCtx = new AudioContextClass();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  const Sounds = {
+    playIncomingOrderSiren: function() {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [0, 0.3, 0.6, 0.9].forEach((startTime, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(idx % 2 === 0 ? 880 : 660, now + startTime);
+          gain.gain.setValueAtTime(0.4, now + startTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + startTime + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startTime);
+          osc.stop(now + startTime + 0.3);
+        });
+      } catch (e) {}
+    },
+    playIncidentAlertSiren: function() {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [0, 0.16, 0.32, 0.48, 0.64, 0.80].forEach((startTime, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(idx % 2 === 0 ? 1350 : 850, now + startTime);
+          osc.frequency.linearRampToValueAtTime(idx % 2 === 0 ? 1500 : 750, now + startTime + 0.14);
+          gain.gain.setValueAtTime(0.65, now + startTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + startTime + 0.15);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startTime);
+          osc.stop(now + startTime + 0.16);
+        });
+      } catch (e) {}
+    },
+    playSuccessChime: function() {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + (idx * 0.12));
+          gain.gain.setValueAtTime(0.3, now + (idx * 0.12));
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (idx * 0.12) + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + (idx * 0.12));
+          osc.stop(now + (idx * 0.12) + 0.38);
+        });
+      } catch (e) {}
+    },
+    playRiderAlert: function() {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [0, 0.15, 0.3].forEach((startTime) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(1050, now + startTime);
+          gain.gain.setValueAtTime(0.25, now + startTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + startTime + 0.1);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startTime);
+          osc.stop(now + startTime + 0.12);
+        });
+      } catch (e) {}
+    },
+    playBell: function() {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [880, 1174.66].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + (idx * 0.12));
+          gain.gain.setValueAtTime(0.2, now + (idx * 0.12));
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (idx * 0.12) + 0.3);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + (idx * 0.12));
+          osc.stop(now + (idx * 0.12) + 0.35);
+        });
+      } catch (e) {}
+    }
+  };
+
+  // ================= BROADCAST CHANNEL & STORAGE SYNC =================
+  let broadcastChannel = null;
+  if (typeof BroadcastChannel !== 'undefined') {
+    broadcastChannel = new BroadcastChannel(CHANNEL_NAME);
+  }
+  const listeners = [];
+
+  function emit(eventType, payload) {
+    const message = { type: eventType, payload, timestamp: Date.now() };
+    if (broadcastChannel) {
+      try { broadcastChannel.postMessage(message); } catch (e) {}
+    }
+    writeJsonStorage('kodadeats_last_event', message);
+    listeners.forEach(fn => {
+      try { fn(message); } catch (e) {}
+    });
+  }
+
+  if (broadcastChannel) {
+    broadcastChannel.onmessage = (event) => {
+      listeners.forEach(fn => {
+        try { fn(event.data); } catch (e) {}
+      });
+    };
+  }
+
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'kodadeats_last_event' && e.newValue) {
+        try {
+          const msg = JSON.parse(e.newValue);
+          listeners.forEach(fn => fn(msg));
+        } catch (err) {}
+      } else if (e.key === STORAGE_KEY_REST_OVERRIDES) {
+        emit('RESTAURANT_SAVED', { fromStorage: true });
+      } else if (e.key === STORAGE_KEY_PROD_OVERRIDES) {
+        emit('PRODUCT_SAVED', { fromStorage: true });
+      } else if (e.key === STORAGE_KEY_REST_STATUS) {
+        emit('RESTAURANT_STATUS_CHANGED', { fromStorage: true });
+      } else if (e.key === STORAGE_KEY_CMS_CONFIG || e.key === STORAGE_KEY_TOWN_SETTINGS) {
+        emit('CONFIG_UPDATED', { fromStorage: true });
+      }
+    });
+  }
+
+  // ================= NOTIFICATIONS =================
+  function requestNotificationPermission() {
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+
+  function notifyUser(title, body, icon = 'icon-192.png') {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+      }
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, { body, icon, badge: icon, tag: 'kodadeats_live_alert' });
+      }
+    } catch (e) {}
+  }
+
+  // ================= REALTIME WEBSOCKET CONNECTION =================
+  let activeSocket = null;
+
+  function joinSocketAuthRoom() {
+    if (!activeSocket || !activeSocket.connected) return;
+    const token = getAuthToken();
+    if (token) {
+      activeSocket.emit('AUTH_JOIN', { token });
+    }
+  }
+
+  function bindSocketListeners() {
+    if (typeof io === 'undefined' || activeSocket) return;
+    try {
+      const socket = io();
+      activeSocket = socket;
+
+      socket.on('connect', () => {
+        console.log('[Socket.io] Connected to 24/7 Kodad Engine');
+        joinSocketAuthRoom();
+        emit('CONNECTION_STATUS', { online: true });
+      });
+
+      socket.on('disconnect', () => {
+        emit('CONNECTION_STATUS', { online: false });
+      });
+
+      socket.on('ORDER_PLACED', (order) => {
+        const local = getAllOrders();
+        if (!local.find(o => o.id === order.id)) {
+          local.unshift(order);
+          saveAllOrders(local);
+          emit('ORDER_PLACED', order);
+        }
+      });
+
+      socket.on('ORDER_UPDATED', (order) => {
+        const local = getAllOrders();
+        const idx = local.findIndex(o => o.id === order.id);
+        if (idx !== -1) local[idx] = order;
+        else local.unshift(order);
+        saveAllOrders(local);
+        emit('ORDER_UPDATED', order);
+        emit(order.status, order);
+      });
+
+      socket.on('DELIVERED', (order) => {
+        emit('ORDER_DELIVERED', order);
+      });
+
+      socket.on('RESTAURANT_SAVED', (rest) => {
+        if (!rest || !rest.id || isPendingWrite(`rest:${rest.id}`)) return;
+        applyRestaurantOverrideLocally(rest);
+        emit('RESTAURANT_SAVED', rest);
+      });
+
+      socket.on('RESTAURANT_STATUS_CHANGED', (data) => {
+        if (!data || !data.restId || isPendingWrite(`status:${data.restId}`)) return;
+        const map = readJsonStorage(STORAGE_KEY_REST_STATUS, {});
+        map[data.restId] = !!data.isOpen;
+        writeJsonStorage(STORAGE_KEY_REST_STATUS, map);
+        emit('RESTAURANT_STATUS_CHANGED', data);
+      });
+
+      socket.on('RESTAURANT_DELETED', (data) => {
+        if (!data || !data.id) return;
+        applyRestaurantDeleteLocally(data.id);
+        emit('RESTAURANT_DELETED', data);
+      });
+
+      socket.on('PRODUCT_SAVED', (prod) => {
+        if (!prod || !prod.id || isPendingWrite(`prod:${prod.id}`)) return;
+        applyProductOverrideLocally(prod);
+        emit('PRODUCT_SAVED', prod);
+      });
+
+      socket.on('PRODUCT_DELETED', (data) => {
+        if (!data || !data.id) return;
+        applyProductDeleteLocally([data.id]);
+        emit('PRODUCT_DELETED', data);
+      });
+
+      socket.on('PRODUCTS_DELETED', (data) => {
+        if (data && Array.isArray(data.ids)) {
+          applyProductDeleteLocally(data.ids);
+          emit('PRODUCTS_DELETED', data);
+        }
+      });
+
+      socket.on('CONFIG_UPDATED', () => {
+        syncCloudCatalog();
+      });
+
+      socket.on('CAPTAINS_UPDATED', (caps) => {
+        if (Array.isArray(caps)) {
+          writeJsonStorage(STORAGE_KEY_CAPTAINS, caps);
+          emit('CAPTAINS_UPDATED', caps);
+        }
+      });
+
+      socket.on('ADMIN_INCIDENT_ALERT', (alertPayload) => {
+        if (alertPayload) {
+          emit('ADMIN_INCIDENT_ALERT', alertPayload);
+        }
+      });
+    } catch (e) {
+      console.warn('[Socket.io] Fallback to cloud polling:', e);
+    }
+  }
+
+  // Dynamically load Socket.io client when running on HTTP/Node server if not already loaded
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    if (typeof io !== 'undefined') {
+      bindSocketListeners();
+    } else if (window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
+      try {
+        const s = document.createElement('script');
+        s.src = '/socket.io/socket.io.js';
+        s.async = true;
+        s.onload = () => bindSocketListeners();
+        s.onerror = () => {};
+        document.head.appendChild(s);
+      } catch (e) {}
+    }
+  }
+
+  // ================= METRICS =================
   function recordAppInstall() {
     try {
       const hasRecorded = localStorage.getItem('kodadeats_install_recorded');
@@ -72,13 +499,9 @@ const RealtimeBus = (function() {
   recordAppInstall();
 
   function getTotalInstalls() {
-    try {
-      const stored = parseInt(localStorage.getItem(STORAGE_KEY_INSTALLS) || '0', 10);
-      const registered = getRegisteredCustomers().length;
-      return Math.max(stored, registered, 1);
-    } catch (e) {
-      return 1;
-    }
+    const stored = parseInt(localStorage.getItem(STORAGE_KEY_INSTALLS) || '0', 10) || 0;
+    const registered = getRegisteredCustomers().length;
+    return Math.max(stored, registered, 1);
   }
 
   function getTodayMetrics() {
@@ -99,379 +522,167 @@ const RealtimeBus = (function() {
     };
   }
 
-  // Configurable Server URL (Supports Render, VPS, or Vercel)
-  let serverUrl = '';
-  try {
-    serverUrl = localStorage.getItem(STORAGE_KEY_SERVER_URL) || '';
-  } catch (e) {
-    serverUrl = '';
+  // ================= TOWN SETTINGS & DYNAMIC CMS CONFIG =================
+  function getCmsConfig() {
+    return readJsonStorage(STORAGE_KEY_CMS_CONFIG, {});
   }
 
-  // Unified API Dispatcher: Uses relative /api/... on Vercel for 100% native uptime
-  function sendApiRequest(endpoint, options = {}) {
-    try {
-      const isHttp = typeof window !== 'undefined' && window.location.protocol && window.location.protocol.startsWith('http');
-      const url = isHttp ? endpoint : (serverUrl ? `${serverUrl}${endpoint}` : endpoint);
-      return fetch(url, options).catch(err => {
-        console.warn('[Vercel Cloud API] Offline / local fallback active:', err.message);
-      });
-    } catch (e) {
-      return Promise.resolve();
-    }
+  function updateCmsConfigLocal(key, value) {
+    const cfg = getCmsConfig();
+    cfg[key] = value;
+    writeJsonStorage(STORAGE_KEY_CMS_CONFIG, cfg);
   }
 
-  // Audio Synthesizer Context
-  let audioCtx = null;
-
-  function getAudioContext() {
-    if (!audioCtx) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) {
-        audioCtx = new AudioContextClass();
-      }
+  function getTownSettings() {
+    const baseUpi = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.upiConfig) ? KODAD_DATA.upiConfig : DEFAULT_TOWN_SETTINGS.upiConfig;
+    const stored = readJsonStorage(STORAGE_KEY_TOWN_SETTINGS, null);
+    if (stored) {
+      return {
+        ...DEFAULT_TOWN_SETTINGS,
+        ...stored,
+        announcement: { ...DEFAULT_TOWN_SETTINGS.announcement, ...(stored.announcement || {}) },
+        upiConfig: { ...baseUpi, ...(stored.upiConfig || {}) }
+      };
     }
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
-    return audioCtx;
+    return { ...DEFAULT_TOWN_SETTINGS, upiConfig: { ...baseUpi } };
   }
 
-  // Pure Web Audio Synthesizer (No external sound files required)
-  const Sounds = {
-    // Loud repeating kitchen buzzer & admin siren
-    playIncomingOrderSiren: function() {
-      try {
-        const ctx = getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        [0, 0.3, 0.6, 0.9].forEach((startTime, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(idx % 2 === 0 ? 880 : 660, now + startTime);
-          gain.gain.setValueAtTime(0.4, now + startTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + startTime + 0.28);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + startTime);
-          osc.stop(now + startTime + 0.3);
-        });
-      } catch (e) {
-        console.warn('Audio play error:', e);
-      }
-    },
-
-    // Loud, urgent emergency delay & incident alert siren (distinct pulsating emergency alarm)
-    playIncidentAlertSiren: function() {
-      try {
-        const ctx = getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        // High-pitched rapid alternating sweep between 850Hz and 1500Hz with sawtooth waveform
-        [0, 0.16, 0.32, 0.48, 0.64, 0.80].forEach((startTime, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sawtooth';
-          const startFreq = idx % 2 === 0 ? 1350 : 850;
-          const endFreq = idx % 2 === 0 ? 1500 : 750;
-          osc.frequency.setValueAtTime(startFreq, now + startTime);
-          osc.frequency.linearRampToValueAtTime(endFreq, now + startTime + 0.14);
-          gain.gain.setValueAtTime(0.65, now + startTime);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + startTime + 0.15);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + startTime);
-          osc.stop(now + startTime + 0.16);
-        });
-      } catch (e) {
-        console.warn('Incident Audio play error:', e);
-      }
-    },
-
-    // Pleasant ascending chime for customer order placed / delivered
-    playSuccessChime: function() {
-      try {
-        const ctx = getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const notes = [523.25, 659.25, 783.99, 1046.50];
-        notes.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + (idx * 0.12));
-          gain.gain.setValueAtTime(0.3, now + (idx * 0.12));
-          gain.gain.exponentialRampToValueAtTime(0.001, now + (idx * 0.12) + 0.35);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + (idx * 0.12));
-          osc.stop(now + (idx * 0.12) + 0.38);
-        });
-      } catch (e) {
-        console.warn('Audio play error:', e);
-      }
-    },
-
-    // Rider alert beep
-    playRiderAlert: function() {
-      try {
-        const ctx = getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        [0, 0.15, 0.3].forEach((startTime) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(1050, now + startTime);
-          gain.gain.setValueAtTime(0.25, now + startTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + startTime + 0.1);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + startTime);
-          osc.stop(now + startTime + 0.12);
-        });
-      } catch (e) {
-        console.warn('Audio play error:', e);
-      }
-    },
-
-    // Soft two-tone chime for craving alerts and gentle notifications
-    playBell: function() {
-      try {
-        const ctx = getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        [880, 1174.66].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + (idx * 0.12));
-          gain.gain.setValueAtTime(0.2, now + (idx * 0.12));
-          gain.gain.exponentialRampToValueAtTime(0.001, now + (idx * 0.12) + 0.3);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + (idx * 0.12));
-          osc.stop(now + (idx * 0.12) + 0.35);
-        });
-      } catch (e) {
-        console.warn('Audio play error:', e);
-      }
-    }
-  };
-
-  // Broadcast Channel setup for tabs
-  let broadcastChannel = null;
-  if (typeof BroadcastChannel !== 'undefined') {
-    broadcastChannel = new BroadcastChannel(CHANNEL_NAME);
-  }
-
-  const listeners = [];
-
-  function emit(eventType, payload) {
-    const message = { type: eventType, payload, timestamp: Date.now() };
-
-    if (broadcastChannel) {
-      broadcastChannel.postMessage(message);
-    }
-
-    try {
-      localStorage.setItem('kodadeats_last_event', JSON.stringify(message));
-    } catch (e) {}
-
-    listeners.forEach(fn => fn(message));
-  }
-
-  if (broadcastChannel) {
-    broadcastChannel.onmessage = (event) => {
-      listeners.forEach(fn => fn(event.data));
+  async function saveTownSettings(newSettings) {
+    const current = getTownSettings();
+    const merged = {
+      ...current,
+      ...newSettings,
+      announcement: { ...current.announcement, ...(newSettings.announcement || {}) },
+      upiConfig: { ...current.upiConfig, ...(newSettings.upiConfig || {}) },
+      updatedAt: Date.now()
     };
+    markPendingWrite('config:townSettings');
+    writeJsonStorage(STORAGE_KEY_TOWN_SETTINGS, merged);
+    if (typeof KODAD_DATA !== 'undefined') {
+      KODAD_DATA.upiConfig = merged.upiConfig;
+    }
+    emit('TOWN_SETTINGS_UPDATED', merged);
+    emit('CONFIG_UPDATED', { key: 'townSettings', value: merged });
+
+    const res = await apiJson('/api/catalog-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: 'townSettings', value: merged })
+    }, 'admin');
+    return { ...res, settings: merged };
   }
 
-  window.addEventListener('storage', (e) => {
-    if (e.key === 'kodadeats_last_event' && e.newValue) {
-      try {
-        const msg = JSON.parse(e.newValue);
-        listeners.forEach(fn => fn(msg));
-      } catch (err) {}
-    } else if (e.key === STORAGE_KEY_RESTAURANTS) {
-      emit('RESTAURANT_SAVED', { fromStorage: true });
-    } else if (e.key === STORAGE_KEY_PRODUCTS) {
-      emit('PRODUCT_SAVED', { fromStorage: true });
-    } else if (e.key === STORAGE_KEY_REST_STATUS) {
-      emit('RESTAURANT_STATUS_CHANGED', { fromStorage: true });
+  async function saveCatalogConfig(key, value) {
+    markPendingWrite(`config:${key}`);
+    if (key === 'townSettings') return saveTownSettings(value);
+    updateCmsConfigLocal(key, value);
+    if (typeof KODAD_DATA !== 'undefined') {
+      KODAD_DATA[key] = value;
     }
-  });
-
-  // Web Notification & Haptic Vibration (Zomato-grade proactive alerts)
-  function requestNotificationPermission() {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'default') {
-        Notification.requestPermission().then(perm => {
-          console.log('[Notification] Permission status:', perm);
-        }).catch(() => {});
-      }
-    }
+    emit('CONFIG_UPDATED', { key, value });
+    return await apiJson('/api/catalog-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, value })
+    }, 'admin');
   }
 
-  function notifyUser(title, body, icon = 'icon-192.png') {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate([200, 100, 200]);
-      }
-      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-        new Notification(title, {
-          body,
-          icon,
-          badge: icon,
-          vibrate: [200, 100, 200],
-          tag: 'kodadeats_live_alert'
-        });
-      }
-    } catch (e) {
-      console.warn('Notification error:', e);
+  function getBanners() {
+    const cfg = getCmsConfig();
+    if (Array.isArray(cfg.banners)) return cfg.banners;
+    return (typeof KODAD_DATA !== 'undefined' && Array.isArray(KODAD_DATA.banners)) ? KODAD_DATA.banners : [];
+  }
+  function saveBanners(list) { return saveCatalogConfig('banners', list); }
+
+  function getCravings() {
+    const cfg = getCmsConfig();
+    if (Array.isArray(cfg.cravingsShowcase)) return cfg.cravingsShowcase;
+    return (typeof KODAD_DATA !== 'undefined' && Array.isArray(KODAD_DATA.cravingsShowcase)) ? KODAD_DATA.cravingsShowcase : [];
+  }
+  function saveCravings(list) { return saveCatalogConfig('cravingsShowcase', list); }
+
+  function getCategories() {
+    const cfg = getCmsConfig();
+    if (Array.isArray(cfg.categories)) return cfg.categories;
+    return (typeof KODAD_DATA !== 'undefined' && Array.isArray(KODAD_DATA.categories)) ? KODAD_DATA.categories : [];
+  }
+  function saveCategories(list) { return saveCatalogConfig('categories', list); }
+
+  function getLandmarks() {
+    const cfg = getCmsConfig();
+    if (Array.isArray(cfg.landmarks)) return cfg.landmarks;
+    return (typeof KODAD_DATA !== 'undefined' && Array.isArray(KODAD_DATA.landmarks)) ? KODAD_DATA.landmarks : [];
+  }
+  function saveLandmarks(list) { return saveCatalogConfig('landmarks', list); }
+
+  function getCoupons() {
+    const cfg = getCmsConfig();
+    if (Array.isArray(cfg.coupons)) return cfg.coupons;
+    return (typeof KODAD_DATA !== 'undefined' && Array.isArray(KODAD_DATA.coupons)) ? KODAD_DATA.coupons : [];
+  }
+  function saveCoupons(list) { return saveCatalogConfig('coupons', list); }
+
+  // ================= CLOUD IMAGE UPLOAD =================
+  async function uploadImageToCloud(dataUrl) {
+    if (!dataUrl || typeof dataUrl !== 'string') return { success: false, message: 'No image data' };
+    if (!dataUrl.startsWith('data:image/')) {
+      return { success: true, url: dataUrl };
     }
+    const res = await apiJson('/api/upload-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl })
+    });
+    if (res && res.success && res.url) {
+      return { success: true, url: res.url, id: res.id };
+    }
+    // Offline fallback only
+    return { success: false, offlineFallback: true, url: dataUrl, message: res?.message || 'Upload fallback' };
   }
 
-  // Native WebSocket Realtime Listener via Socket.io (instant sub-10ms delivery)
-  if (typeof io !== 'undefined') {
-    try {
-      const socket = io();
-      socket.on('connect', () => {
-        console.log('[Socket.io] Connected to 24/7 Kodad Engine');
-        emit('CONNECTION_STATUS', { online: true });
-      });
-      socket.on('disconnect', () => {
-        console.warn('[Socket.io] Disconnected from server. Reconnecting...');
-        emit('CONNECTION_STATUS', { online: false });
-      });
-      socket.on('connect_error', () => {
-        emit('CONNECTION_STATUS', { online: false });
-      });
-      socket.on('ORDER_PLACED', (order) => {
-        const local = getAllOrders();
-        if (!local.find(o => o.id === order.id)) {
-          local.unshift(order);
-          saveAllOrders(local);
-          emit('ORDER_PLACED', order);
-        }
-      });
-      socket.on('ORDER_UPDATED', (order) => {
-        const local = getAllOrders();
-        const idx = local.findIndex(o => o.id === order.id);
-        if (idx !== -1) {
-          local[idx] = order;
-          saveAllOrders(local);
-          emit('ORDER_UPDATED', order);
-          emit(order.status, order);
-        }
-      });
-      socket.on('DELIVERED', (order) => {
-        emit('ORDER_DELIVERED', order);
-      });
-      // Live Instant Catalog & Image Sync across all connected Customer, Kitchen, and Rider screens
-      socket.on('RESTAURANT_SAVED', (rest) => {
-        console.log('[Socket.io] Live Restaurant update received:', rest.name);
-        const local = getRestaurants();
-        const idx = local.findIndex(r => r.id === rest.id);
-        if (idx >= 0) local[idx] = rest; else local.push(rest);
-        try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(local)); } catch (e) {}
-        if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = local;
-        emit('RESTAURANT_SAVED', rest);
-      });
-      socket.on('RESTAURANT_STATUS_CHANGED', (data) => {
-        console.log('[Socket.io] Live Restaurant status update:', data);
-        try {
-          const map = JSON.parse(localStorage.getItem(STORAGE_KEY_REST_STATUS) || '{}');
-          map[data.restId] = !!data.isOpen;
-          localStorage.setItem(STORAGE_KEY_REST_STATUS, JSON.stringify(map));
-        } catch (e) {}
-        emit('RESTAURANT_STATUS_CHANGED', data);
-      });
-      socket.on('RESTAURANT_DELETED', (data) => {
-        let local = getRestaurants().filter(r => r.id !== data.id);
-        try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(local)); } catch (e) {}
-        if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = local;
-        emit('RESTAURANT_DELETED', data);
-      });
-      socket.on('PRODUCT_SAVED', (prod) => {
-        console.log('[Socket.io] Live Product update received:', prod.name);
-        const local = getProducts();
-        const idx = local.findIndex(p => p.id === prod.id);
-        if (idx >= 0) local[idx] = prod; else local.push(prod);
-        try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(local)); } catch (e) {}
-        if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = local;
-        emit('PRODUCT_SAVED', prod);
-      });
-      socket.on('PRODUCT_DELETED', (data) => {
-        let local = getProducts().filter(p => p.id !== data.id);
-        try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(local)); } catch (e) {}
-        if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = local;
-        emit('PRODUCT_DELETED', data);
-      });
-    } catch (e) {
-      console.warn('[Socket.io] Fallback to cloud polling:', e);
-    }
-  }
-
-  // User Profile & Authentication Management
+  // ================= USER AUTH, SERVER OTP & ADMIN GATE =================
   function getCurrentUser() {
-    try {
-      const data = localStorage.getItem(STORAGE_KEY_CURRENT_USER);
-      return data ? JSON.parse(data) : null;
-    } catch (e) {
-      return null;
-    }
+    return readJsonStorage(STORAGE_KEY_CURRENT_USER, null);
   }
 
   function setCurrentUser(user) {
-    try {
-      localStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(user));
-      emit('USER_LOGGED_IN', user);
-    } catch (e) {}
+    writeJsonStorage(STORAGE_KEY_CURRENT_USER, user);
+    emit('USER_LOGGED_IN', user);
   }
 
   function logoutUser() {
     try {
       localStorage.removeItem(STORAGE_KEY_CURRENT_USER);
+      setAuthToken('customer', '');
       emit('USER_LOGGED_OUT', null);
     } catch (e) {}
   }
 
-  // Real 6-Digit OTP Generator, SMS Dispatch & WebOTP Engine
-  function generateOtp(phone) {
-    if (!phone) return null;
+  async function generateOtp(phone) {
+    if (!phone) return { success: false, message: 'Phone number required' };
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpData = {
-      phone: cleanPhone,
-      code: code,
-      createdAt: Date.now(),
-      expiresAt: Date.now() + (5 * 60 * 1000) // 5 minutes validity
-    };
-    try {
-      localStorage.setItem('kodadeats_otp_' + cleanPhone, JSON.stringify(otpData));
-    } catch (e) {}
+    if (cleanPhone.length !== 10) return { success: false, message: 'Enter valid 10-digit mobile number' };
 
-    // Dispatch to real SMS Gateway backend if online
-    if (typeof fetch !== 'undefined') {
-      fetch('/api/auth/send-otp-sms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: cleanPhone })
-      }).then(r => r.json()).then(data => {
-        if (data && data.smsDelivered) {
-          console.log('✅ Real SMS sent via Gateway to +91', cleanPhone);
-        }
-      }).catch(e => {});
+    const res = await apiJson('/api/auth/send-otp-sms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: cleanPhone })
+    });
+
+    if (res && res.code) {
+      showOtpBanner(cleanPhone, res.code);
     }
-
-    showOtpBanner(cleanPhone, code);
-    return otpData;
+    return {
+      success: !!(res && res.success),
+      phone: cleanPhone,
+      smsDelivered: !!(res && res.smsDelivered),
+      smsGatewayConfigured: !!(res && res.smsGatewayConfigured),
+      message: res?.message || 'Could not reach verification server.'
+    };
   }
 
-  // WebOTP API: Native Android Auto-Fill from SMS (Same as Zomato & Swiggy)
   function listenForWebOtp(inputElementId, onOtpReceived) {
-    if ('OTPCredential' in window && navigator.credentials) {
+    if (typeof window !== 'undefined' && 'OTPCredential' in window && navigator.credentials) {
       const ac = new AbortController();
       navigator.credentials.get({
         otp: { transport: ['sms'] },
@@ -479,145 +690,146 @@ const RealtimeBus = (function() {
       }).then(otp => {
         if (otp && otp.code) {
           const input = document.getElementById(inputElementId);
-          if (input) {
-            input.value = otp.code;
-          }
-          if (typeof onOtpReceived === 'function') {
-            onOtpReceived(otp.code);
-          }
+          if (input) input.value = otp.code;
+          if (typeof onOtpReceived === 'function') onOtpReceived(otp.code);
         }
-      }).catch(err => {
-        console.log('[WebOTP] Listening ended or unsupported:', err.message);
-      });
+      }).catch(() => {});
     }
   }
 
-  function verifyOtp(phone, inputOtp) {
-    if (!phone || !inputOtp) return { success: false, message: 'Please enter mobile number and 6-digit OTP' };
+  async function verifyOtp(phone, inputOtp, extra = {}) {
+    if (!phone || !inputOtp) {
+      return { success: false, message: 'Please enter mobile number and 6-digit OTP' };
+    }
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-    const storedStr = localStorage.getItem('kodadeats_otp_' + cleanPhone);
-    if (!storedStr) {
-      return { success: false, message: 'OTP expired or not requested. Please tap Resend OTP.' };
-    }
-    try {
-      const stored = JSON.parse(storedStr);
-      if (Date.now() > stored.expiresAt) {
-        localStorage.removeItem('kodadeats_otp_' + cleanPhone);
-        return { success: false, message: 'OTP expired! Please generate a new OTP.' };
+    const res = await apiJson('/api/auth/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: cleanPhone,
+        code: String(inputOtp).trim(),
+        role: extra.role || 'customer',
+        name: extra.name,
+        vehicle: extra.vehicle,
+        landmark: extra.landmark,
+        address: extra.address,
+        restId: extra.restId
+      })
+    });
+
+    if (res && res.success && res.token) {
+      const role = extra.role || 'customer';
+      setAuthToken(role, res.token);
+      if (role === 'customer' && res.user) {
+        saveCustomerProfile(res.user);
+      } else if (role === 'captain' && res.captain) {
+        setCurrentCaptain(res.captain);
       }
-      if (stored.code !== inputOtp.toString().trim()) {
-        return { success: false, message: 'Incorrect OTP! Please check the 6-digit code.' };
-      }
-      localStorage.removeItem('kodadeats_otp_' + cleanPhone);
-      return { success: true };
-    } catch (e) {
-      return { success: false, message: 'OTP verification error. Please try again.' };
+      return res;
     }
+    return { success: false, message: res?.message || 'Incorrect or expired OTP!' };
+  }
+
+  async function loginWithPartnerPin(payload) {
+    const res = await apiJson('/api/auth/partner-pin-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res && res.success && res.token) {
+      setAuthToken(payload.role || 'restaurant', res.token);
+      if (payload.role === 'captain' && res.captain) {
+        setCurrentCaptain(res.captain);
+      }
+    }
+    return res;
   }
 
   function showOtpBanner(phone, code) {
+    if (typeof document === 'undefined' || !code) return;
     const existing = document.getElementById('kodadOtpToast');
     if (existing) existing.remove();
 
     const banner = document.createElement('div');
     banner.id = 'kodadOtpToast';
-    banner.className = 'fixed top-4 inset-x-4 sm:inset-x-auto sm:right-4 z-[200] max-w-sm bg-slate-950 text-white p-4 rounded-3xl shadow-2xl border-2 border-emerald-500 animate-in fade-in slide-in-from-top-4 space-y-2.5 font-sans';
+    banner.className = 'fixed top-4 inset-x-4 sm:inset-x-auto sm:right-4 z-[200] max-w-sm bg-slate-950 text-white p-4 rounded-3xl shadow-2xl border-2 border-emerald-500 space-y-2.5 font-sans';
     banner.innerHTML = `
       <div class="flex items-start justify-between gap-2">
         <div class="flex items-center gap-2">
           <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-base">💬</div>
           <div>
-            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 block">SMS Verification • KodadEats</span>
-            <h5 class="text-xs font-bold text-slate-200">OTP for +91 ${phone}</h5>
+            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 block">Dev SMS Verification</span>
+            <h5 class="text-xs font-bold text-slate-200">OTP for +91 ${escapeHtml(phone)}</h5>
           </div>
         </div>
         <button onclick="this.parentElement.parentElement.remove()" class="text-slate-400 hover:text-white text-xs w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center">✕</button>
       </div>
       <div class="bg-slate-900/90 p-3 rounded-2xl border border-slate-800 text-center">
-        <span class="text-slate-400 text-[11px] block font-medium">Your One-Time Password is:</span>
-        <span class="text-3xl font-black text-amber-300 tracking-widest block select-all font-mono py-0.5">${code}</span>
-        <span class="text-[10px] text-emerald-400 block font-semibold">Valid for 5 minutes</span>
-      </div>
-      <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800/80">
-        <button onclick="navigator.clipboard && navigator.clipboard.writeText('${code}'); this.textContent='✓ Copied!';" class="text-blue-400 hover:text-blue-300 font-extrabold flex items-center gap-1">
-          <span>📋</span>
-          <span>Copy OTP</span>
-        </button>
-        <a href="https://wa.me/91${phone}?text=${encodeURIComponent('Your KodadEats verification OTP code is: ' + code)}" target="_blank" class="text-emerald-400 hover:text-emerald-300 font-extrabold flex items-center gap-1">
-          <span>📲</span>
-          <span>WhatsApp OTP</span>
-        </a>
+        <span class="text-3xl font-black text-amber-300 tracking-widest block select-all font-mono py-0.5">${escapeHtml(code)}</span>
       </div>
     `;
     document.body.appendChild(banner);
     Sounds.playBell();
-
-    setTimeout(() => {
-      if (banner && banner.parentElement) {
-        banner.remove();
-      }
-    }, 15000);
+    setTimeout(() => { if (banner && banner.parentElement) banner.remove(); }, 15000);
   }
 
-  // Admin Authorization Gate (Restricted to Owner only)
-  function isAdminAuthorized(phone) {
-    if (!phone) return false;
-    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-    return ADMIN_AUTHORIZED_PHONES.includes(cleanPhone);
+  // Server-Verified Admin Session
+  async function adminLogin(phone, passcode) {
+    const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+    const res = await apiJson('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: cleanPhone, passcode: String(passcode || '') })
+    });
+    if (res && res.success && res.token) {
+      setAuthToken('admin', res.token);
+      writeJsonStorage(STORAGE_KEY_ADMIN_AUTH, {
+        ...res.admin,
+        loginTime: new Date().toISOString()
+      });
+      emit('ADMIN_LOGGED_IN', res.admin);
+      syncCloudOrders();
+      syncCloudCatalog();
+    }
+    return res;
+  }
+
+  async function verifyAdminSession() {
+    const token = getAuthToken('admin');
+    if (!token) return { success: false };
+    const res = await apiJson('/api/admin/verify-session', {}, 'admin');
+    if (!res || !res.success) {
+      if (res && (res.status === 401 || res.status === 403)) {
+        logoutAdmin();
+      }
+      return { success: false };
+    }
+    return res;
   }
 
   function getAdminSession() {
-    try {
-      const data = localStorage.getItem(STORAGE_KEY_ADMIN_AUTH);
-      if (!data) return null;
-      const parsed = JSON.parse(data);
-      if (parsed && isAdminAuthorized(parsed.phone)) {
-        return parsed;
-      }
-      return null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function setAdminSession(phone) {
-    if (!isAdminAuthorized(phone)) return false;
-    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-    const session = {
-      phone: cleanPhone,
-      name: cleanPhone === '9640103505' ? 'Admin (9640103505)' : 'Admin (9182348241)',
-      role: 'admin',
-      loginTime: new Date().toISOString()
-    };
-    try {
-      localStorage.setItem(STORAGE_KEY_ADMIN_AUTH, JSON.stringify(session));
-      emit('ADMIN_LOGGED_IN', session);
-    } catch (e) {}
-    return session;
+    const token = getAuthToken('admin');
+    if (!token) return null;
+    return readJsonStorage(STORAGE_KEY_ADMIN_AUTH, null);
   }
 
   function logoutAdmin() {
     try {
       localStorage.removeItem(STORAGE_KEY_ADMIN_AUTH);
+      setAuthToken('admin', '');
       emit('ADMIN_LOGGED_OUT', null);
     } catch (e) {}
   }
 
-  // Commercial Customer Profiles (No demo names)
+  // ================= CUSTOMERS CRM =================
   function getRegisteredCustomers() {
-    try {
-      const data = localStorage.getItem(STORAGE_KEY_CUSTOMERS);
-      return data ? JSON.parse(data) : [];
-    } catch (e) {
-      return [];
-    }
+    return readJsonStorage(STORAGE_KEY_CUSTOMERS, []);
   }
 
   function getCustomerByPhone(phone) {
     if (!phone) return null;
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-    const customers = getRegisteredCustomers();
-    return customers.find(c => c.phone === cleanPhone) || null;
+    return getRegisteredCustomers().find(c => c.phone === cleanPhone) || null;
   }
 
   function saveCustomerProfile(profile) {
@@ -635,36 +847,67 @@ const RealtimeBus = (function() {
       isLoggedIn: true,
       lastActive: new Date().toISOString()
     };
-    if (idx >= 0) {
-      customers[idx] = Object.assign(customers[idx], fullProfile);
-    } else {
-      customers.push(fullProfile);
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY_CUSTOMERS, JSON.stringify(customers));
-    } catch (e) {}
+    if (idx >= 0) customers[idx] = { ...customers[idx], ...fullProfile };
+    else customers.push(fullProfile);
+    writeJsonStorage(STORAGE_KEY_CUSTOMERS, customers);
     setCurrentUser(fullProfile);
     return fullProfile;
   }
 
-  // Dynamic Captains Management (No hardcoded demo riders)
+  // ================= CAPTAINS MANAGEMENT =================
   function getCaptains() {
-    try {
-      const data = localStorage.getItem(STORAGE_KEY_CAPTAINS);
-      return data ? JSON.parse(data) : [];
-    } catch (e) {
-      return [];
-    }
+    return readJsonStorage(STORAGE_KEY_CAPTAINS, []);
   }
 
   function saveCaptains(captains) {
-    try {
-      localStorage.setItem(STORAGE_KEY_CAPTAINS, JSON.stringify(captains));
-    } catch (e) {}
+    writeJsonStorage(STORAGE_KEY_CAPTAINS, captains);
     emit('CAPTAINS_UPDATED', captains);
   }
 
-  function setCaptainDutyStatus(captainId, isOnDuty) {
+  async function registerCaptain(data) {
+    const cleanPhone = (data.phone || '').replace(/\D/g, '').slice(-10);
+    const res = await apiJson('/api/captains', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...data, phone: cleanPhone })
+    }, 'admin');
+
+    if (res && res.success && res.data) {
+      const list = getCaptains();
+      const idx = list.findIndex(c => c.id === res.data.id);
+      if (idx >= 0) list[idx] = res.data;
+      else list.push(res.data);
+      saveCaptains(list);
+      return res.data;
+    }
+
+    // Fallback offline registration
+    const captains = getCaptains();
+    let cap = captains.find(c => c.phone === cleanPhone);
+    if (!cap) {
+      let nextNum = 1001;
+      const existingNums = captains.map(c => parseInt((c.id || '').replace(/\D/g, ''), 10)).filter(n => !isNaN(n) && n >= 1000);
+      if (existingNums.length > 0) nextNum = Math.max(...existingNums) + 1;
+      cap = {
+        id: 'CAP-' + nextNum,
+        name: data.name || `Captain ${nextNum}`,
+        phone: cleanPhone,
+        vehicle: data.vehicle || 'Hero Splendor (Kodad)',
+        rating: 5.0,
+        ordersCompleted: 0,
+        earningsTotal: 0,
+        isOnDuty: true,
+        registeredAt: new Date().toISOString()
+      };
+      captains.push(cap);
+    } else {
+      Object.assign(cap, data);
+    }
+    saveCaptains(captains);
+    return cap;
+  }
+
+  async function setCaptainDutyStatus(captainId, isOnDuty) {
     const captains = getCaptains();
     const cap = captains.find(c => c.id === captainId);
     if (cap) {
@@ -675,14 +918,19 @@ const RealtimeBus = (function() {
         current.isOnDuty = !!isOnDuty;
         setCurrentCaptain(current);
       }
-      return cap;
     }
-    return null;
+    await apiJson(`/api/captains/${captainId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isOnDuty: !!isOnDuty })
+    });
+    return cap;
   }
 
-  function deleteCaptain(captainId) {
-    let captains = getCaptains().filter(c => c.id !== captainId);
-    saveCaptains(captains);
+  async function deleteCaptain(captainId) {
+    const list = getCaptains().filter(c => c.id !== captainId);
+    saveCaptains(list);
+    await apiJson(`/api/captains/${captainId}`, { method: 'DELETE' }, 'admin');
     return true;
   }
 
@@ -690,12 +938,10 @@ const RealtimeBus = (function() {
     try {
       const tabCapId = sessionStorage.getItem('kodadeats_tab_captain_id');
       if (tabCapId) {
-        const captains = getCaptains();
-        const tabCap = captains.find(c => c.id === tabCapId);
-        if (tabCap) return tabCap;
+        const cap = getCaptains().find(c => c.id === tabCapId);
+        if (cap) return cap;
       }
-      const data = localStorage.getItem(STORAGE_KEY_CURRENT_CAPTAIN);
-      return data ? JSON.parse(data) : null;
+      return readJsonStorage(STORAGE_KEY_CURRENT_CAPTAIN, null);
     } catch (e) {
       return null;
     }
@@ -705,7 +951,7 @@ const RealtimeBus = (function() {
     try {
       if (captain) {
         sessionStorage.setItem('kodadeats_tab_captain_id', captain.id);
-        localStorage.setItem(STORAGE_KEY_CURRENT_CAPTAIN, JSON.stringify(captain));
+        writeJsonStorage(STORAGE_KEY_CURRENT_CAPTAIN, captain);
       } else {
         sessionStorage.removeItem('kodadeats_tab_captain_id');
         localStorage.removeItem(STORAGE_KEY_CURRENT_CAPTAIN);
@@ -718,24 +964,23 @@ const RealtimeBus = (function() {
     try {
       sessionStorage.removeItem('kodadeats_tab_captain_id');
       localStorage.removeItem(STORAGE_KEY_CURRENT_CAPTAIN);
+      setAuthToken('captain', '');
       emit('CAPTAIN_LOGGED_OUT', null);
     } catch (e) {}
   }
 
   function getCaptainById(id) {
-    const captains = getCaptains();
-    return captains.find(c => c.id === id) || null;
+    return getCaptains().find(c => c.id === id) || null;
   }
 
   function getCaptainByPhone(phone) {
     const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
-    const captains = getCaptains();
-    return captains.find(c => c.phone === cleanPhone) || null;
+    return getCaptains().find(c => c.phone === cleanPhone) || null;
   }
 
   function switchCaptain(idOrPhone) {
     const captains = getCaptains();
-    const clean = (idOrPhone || '').toString().trim();
+    const clean = String(idOrPhone || '').trim();
     const cleanPhone = clean.replace(/\D/g, '').slice(-10);
     const cap = captains.find(c => c.id === clean || (cleanPhone && c.phone === cleanPhone));
     if (cap) {
@@ -745,77 +990,119 @@ const RealtimeBus = (function() {
     return null;
   }
 
-  // Restaurant Active / Inactive Open Status Management (Requirement 2)
-  function getRestaurantStatus(restId, defaultOpen = true) {
-    try {
-      const map = JSON.parse(localStorage.getItem(STORAGE_KEY_REST_STATUS) || '{}');
-      if (map[restId] !== undefined) return !!map[restId];
-    } catch (e) {}
-    return defaultOpen;
+  // ================= DELTA OVERRIDES HELPERS (RESTAURANTS & PRODUCTS) =================
+  function getDeletedRestIds() {
+    const arr = readJsonStorage(STORAGE_KEY_DELETED_REST_IDS, []);
+    return new Set(Array.isArray(arr) ? arr : []);
   }
 
-  function setRestaurantStatus(restId, isOpen) {
-    try {
-      const map = JSON.parse(localStorage.getItem(STORAGE_KEY_REST_STATUS) || '{}');
-      map[restId] = !!isOpen;
-      localStorage.setItem(STORAGE_KEY_REST_STATUS, JSON.stringify(map));
-      emit('RESTAURANT_STATUS_CHANGED', { restId, isOpen: !!isOpen });
-      sendApiRequest(`/api/restaurants/${restId}/status`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isOpen: !!isOpen })
-      });
-      return true;
-    } catch (e) {
-      return false;
+  function getDeletedProductIds() {
+    const arr = readJsonStorage(STORAGE_KEY_DELETED_PRODUCT_IDS, []);
+    return new Set(Array.isArray(arr) ? arr : []);
+  }
+
+  function applyRestaurantOverrideLocally(rest) {
+    if (!rest || !rest.id) return;
+    const overrides = readJsonStorage(STORAGE_KEY_REST_OVERRIDES, {});
+    overrides[rest.id] = { ...(overrides[rest.id] || {}), ...rest };
+    writeJsonStorage(STORAGE_KEY_REST_OVERRIDES, overrides);
+
+    const delSet = getDeletedRestIds();
+    if (delSet.has(rest.id)) {
+      delSet.delete(rest.id);
+      writeJsonStorage(STORAGE_KEY_DELETED_REST_IDS, Array.from(delSet));
+    }
+
+    if (rest.isOpen !== undefined) {
+      const statusMap = readJsonStorage(STORAGE_KEY_REST_STATUS, {});
+      statusMap[rest.id] = !!rest.isOpen;
+      writeJsonStorage(STORAGE_KEY_REST_STATUS, statusMap);
     }
   }
 
-  // Dynamic Restaurants, Dhabas & Tiffin Centres Management
+  function applyRestaurantDeleteLocally(id) {
+    const delSet = getDeletedRestIds();
+    delSet.add(id);
+    writeJsonStorage(STORAGE_KEY_DELETED_REST_IDS, Array.from(delSet));
+
+    const overrides = readJsonStorage(STORAGE_KEY_REST_OVERRIDES, {});
+    if (overrides[id]) {
+      delete overrides[id];
+      writeJsonStorage(STORAGE_KEY_REST_OVERRIDES, overrides);
+    }
+  }
+
+  function applyProductOverrideLocally(prod) {
+    if (!prod || !prod.id) return;
+    const overrides = readJsonStorage(STORAGE_KEY_PROD_OVERRIDES, {});
+    overrides[prod.id] = { ...(overrides[prod.id] || {}), ...prod };
+    writeJsonStorage(STORAGE_KEY_PROD_OVERRIDES, overrides);
+
+    const delSet = getDeletedProductIds();
+    if (delSet.has(prod.id)) {
+      delSet.delete(prod.id);
+      writeJsonStorage(STORAGE_KEY_DELETED_PRODUCT_IDS, Array.from(delSet));
+    }
+  }
+
+  function applyProductDeleteLocally(ids) {
+    const delSet = getDeletedProductIds();
+    const overrides = readJsonStorage(STORAGE_KEY_PROD_OVERRIDES, {});
+    ids.forEach(id => {
+      delSet.add(id);
+      if (overrides[id]) delete overrides[id];
+    });
+    writeJsonStorage(STORAGE_KEY_DELETED_PRODUCT_IDS, Array.from(delSet));
+    writeJsonStorage(STORAGE_KEY_PROD_OVERRIDES, overrides);
+  }
+
+  // ================= RESTAURANTS CRUD =================
+  function getRestaurantStatus(restId, defaultOpen = true) {
+    const map = readJsonStorage(STORAGE_KEY_REST_STATUS, {});
+    if (map[restId] !== undefined) return !!map[restId];
+    return defaultOpen;
+  }
+
+  async function setRestaurantStatus(restId, isOpen) {
+    markPendingWrite(`status:${restId}`);
+    const map = readJsonStorage(STORAGE_KEY_REST_STATUS, {});
+    map[restId] = !!isOpen;
+    writeJsonStorage(STORAGE_KEY_REST_STATUS, map);
+
+    const overrides = readJsonStorage(STORAGE_KEY_REST_OVERRIDES, {});
+    if (overrides[restId]) {
+      overrides[restId].isOpen = !!isOpen;
+      overrides[restId].updatedAt = Date.now();
+      writeJsonStorage(STORAGE_KEY_REST_OVERRIDES, overrides);
+    }
+
+    emit('RESTAURANT_STATUS_CHANGED', { restId, isOpen: !!isOpen });
+    const res = await apiJson(`/api/restaurants/${restId}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isOpen: !!isOpen })
+    });
+    return res;
+  }
+
   function getRestaurants() {
-    let list = [];
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_RESTAURANTS);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) list = parsed;
-      }
-    } catch (e) {}
-
-    const baseList = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.restaurants) ? KODAD_DATA.restaurants : [];
+    const baseList = (typeof KODAD_DATA !== 'undefined' && Array.isArray(KODAD_DATA.restaurants)) ? KODAD_DATA.restaurants : [];
+    const overrides = readJsonStorage(STORAGE_KEY_REST_OVERRIDES, {});
+    const deletedIds = getDeletedRestIds();
     const map = new Map();
-    baseList.forEach(r => map.set(r.id, { ...r }));
 
-    // Merge custom added / modified restaurants from localStorage
-    list.forEach(r => {
-      const base = map.get(r.id);
-      if (base) {
-        // If stored name has corrupted question marks or mojibake, prioritize clean base name
-        const isCorrupt = !r.name || r.name.includes('???') || r.name.includes('à°') || /\([^\)]*\?\?[^\)]*\)/.test(r.name);
-        const cleanName = isCorrupt ? base.name : r.name;
-        // If stored image is old unsplash placeholder but base now has real local image, prioritize local image
-        const isOldUnsplash = (r.image && r.image.includes('images.unsplash.com')) && (base.image && base.image.startsWith('restaurant images/'));
-        const resolvedImage = isOldUnsplash ? base.image : (r.image || base.image);
-        map.set(r.id, {
-          ...base,
-          ...r,
-          name: cleanName,
-          image: resolvedImage,
-          cuisine: (r.cuisine && !r.cuisine.includes('???') && !r.cuisine.includes('à°')) ? r.cuisine : base.cuisine,
-          badge: (r.badge && !r.badge.includes('???') && !r.badge.includes('à°')) ? r.badge : base.badge
-        });
-      } else {
-        const cleanName = (r.name || 'Partner Kitchen').replace(/\s*\([^)]*[\?]+[^)]*\)/g, '').replace(/[\?]+/g, '').trim();
-        map.set(r.id, {
-          ...r,
-          name: cleanName || 'Partner Kitchen'
-        });
+    baseList.forEach(r => {
+      if (!deletedIds.has(r.id)) map.set(r.id, { ...r });
+    });
+
+    Object.values(overrides).forEach(r => {
+      if (r && r.id && !deletedIds.has(r.id)) {
+        const base = map.get(r.id) || {};
+        map.set(r.id, { ...base, ...r });
       }
     });
 
-    const merged = Array.from(map.values());
-
-    return merged.map(r => ({
+    return Array.from(map.values()).map(r => ({
       ...r,
       isOpen: getRestaurantStatus(r.id, r.isOpen !== false)
     }));
@@ -823,355 +1110,204 @@ const RealtimeBus = (function() {
 
   function saveRestaurant(data) {
     const list = getRestaurants();
-    const id = data.id || ('rest-' + (list.length + 1));
-    const newRest = {
-      id: id,
-      name: data.name,
-      location: data.location || 'Kodad',
-      phone: data.phone || '9640103505',
-      ownerName: data.ownerName || 'Partner Owner',
-      cuisine: data.cuisine || 'Kodad Special',
-      timings: data.timings || '10:00 AM - 10:30 PM',
-      rating: data.rating || 4.8,
-      deliveryTime: data.deliveryTime || '20-25 mins',
-      distance: data.distance || '1.0 km',
-      badge: data.badge || 'Verified Partner',
-      isOpen: data.isOpen !== undefined ? !!data.isOpen : true,
-      image: data.image || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=80',
-      lat: data.lat || 16.9972,
-      lng: data.lng || 79.9678
-    };
-    const idx = list.findIndex(r => r.id === id);
-    if (idx >= 0) list[idx] = newRest; else list.push(newRest);
-    try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(list)); } catch (e) {}
-    if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = list;
+    const existing = data.id ? (list.find(r => r.id === data.id) || {}) : {};
+    const id = data.id || ('rest-kodad-' + Date.now());
+    const now = Date.now();
 
-    // Synchronize restName across any stored products belonging to this restaurant
-    try {
-      const storedProds = localStorage.getItem(STORAGE_KEY_PRODUCTS);
-      if (storedProds) {
-        const prodList = JSON.parse(storedProds);
-        let updatedProds = false;
-        prodList.forEach(p => {
-          if (p.restId === id) {
-            p.restName = newRest.name;
-            updatedProds = true;
-          }
-        });
-        if (updatedProds) {
-          localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(prodList));
-        }
+    const newRest = {
+      ...existing,
+      ...data,
+      id,
+      name: data.name || existing.name || 'Partner Kitchen',
+      category: data.category || existing.category || 'restaurants',
+      location: data.location || existing.location || 'Kodad',
+      phone: data.phone !== undefined ? data.phone : (existing.phone || '9640103505'),
+      ownerName: data.ownerName || existing.ownerName || 'Partner Owner',
+      cuisine: data.cuisine || existing.cuisine || 'Multi-Cuisine',
+      timings: data.timings || existing.timings || '10:00 AM - 10:30 PM',
+      rating: data.rating !== undefined ? Number(data.rating) : (existing.rating || 4.8),
+      deliveryTime: data.deliveryTime || existing.deliveryTime || '20-25 mins',
+      distance: data.distance || existing.distance || '1.0 km',
+      badge: data.badge !== undefined ? data.badge : (existing.badge || 'Verified Partner'),
+      isVeg: data.isVeg !== undefined ? !!data.isVeg : !!existing.isVeg,
+      isOpen: data.isOpen !== undefined ? !!data.isOpen : (existing.isOpen !== false),
+      image: data.image || existing.image || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=600&q=80',
+      lat: data.lat !== undefined ? Number(data.lat) : (existing.lat || 16.9972),
+      lng: data.lng !== undefined ? Number(data.lng) : (existing.lng || 79.9678),
+      updatedAt: now
+    };
+
+    markPendingWrite(`rest:${id}`);
+    applyRestaurantOverrideLocally(newRest);
+
+    // Sync restName onto existing product overrides belonging to this restaurant
+    const prodOverrides = readJsonStorage(STORAGE_KEY_PROD_OVERRIDES, {});
+    let touchedProds = false;
+    Object.values(prodOverrides).forEach(p => {
+      if (p && p.restId === id) {
+        p.restName = newRest.name;
+        touchedProds = true;
       }
-    } catch (e) {}
+    });
+    if (touchedProds) writeJsonStorage(STORAGE_KEY_PROD_OVERRIDES, prodOverrides);
 
     emit('RESTAURANT_SAVED', newRest);
-    sendApiRequest('/api/restaurants', {
+
+    const syncPromise = apiJson('/api/restaurants', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newRest)
-    });
+    }, 'admin');
+
+    newRest._syncPromise = syncPromise;
     return newRest;
   }
 
-  function getDeletedProductIds() {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_DELETED_PRODUCT_IDS);
-      if (stored) {
-        const arr = JSON.parse(stored);
-        if (Array.isArray(arr)) return new Set(arr);
-      }
-    } catch (e) {}
-    return new Set();
+  async function saveRestaurantAsync(data) {
+    const saved = saveRestaurant(data);
+    const res = await saved._syncPromise;
+    return { restaurant: saved, cloud: res };
   }
 
+  async function deleteRestaurant(id) {
+    markPendingWrite(`rest:${id}`);
+    applyRestaurantDeleteLocally(id);
+    emit('RESTAURANT_DELETED', { id });
+    return await apiJson(`/api/restaurants/${id}`, { method: 'DELETE' }, 'admin');
+  }
+
+  // ================= PRODUCTS CRUD =================
   function getProducts() {
-    // Check catalog version to automatically upgrade client storage to authentic real menus
-    try {
-      const storedVer = localStorage.getItem(STORAGE_KEY_PRODUCTS_VERSION);
-      if (storedVer !== 'v4_rajahamsa_real_110') {
-        localStorage.removeItem(STORAGE_KEY_PRODUCTS);
-        localStorage.setItem(STORAGE_KEY_PRODUCTS_VERSION, 'v4_rajahamsa_real_110');
-      }
-    } catch (e) {}
-
-    let list = [];
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_PRODUCTS);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) list = parsed;
-      }
-    } catch (e) {}
-
-    const baseList = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.products) ? KODAD_DATA.products : [];
+    const baseList = (typeof KODAD_DATA !== 'undefined' && Array.isArray(KODAD_DATA.products)) ? KODAD_DATA.products : [];
+    const overrides = readJsonStorage(STORAGE_KEY_PROD_OVERRIDES, {});
     const deletedIds = getDeletedProductIds();
     const map = new Map();
 
-    // Populate from base list if not deleted
     baseList.forEach(p => {
-      if (!deletedIds.has(p.id)) {
-        map.set(p.id, { ...p });
-      }
+      if (!deletedIds.has(p.id)) map.set(p.id, { ...p });
     });
 
-    // Merge custom or dynamically edited products from local storage
-    list.forEach(p => {
-      if (!deletedIds.has(p.id)) {
+    Object.values(overrides).forEach(p => {
+      if (p && p.id && !deletedIds.has(p.id)) {
         map.set(p.id, { ...(map.get(p.id) || {}), ...p });
       }
     });
 
-    // Build restaurant ID to name lookup from dynamic getRestaurants() so user edits to restaurant names reflect immediately
+    // Resolve dynamic restaurant names automatically
     const restLookup = new Map();
     try {
-      const allRests = (typeof getRestaurants === 'function') ? getRestaurants() : ((typeof KODAD_DATA !== 'undefined' && KODAD_DATA.restaurants) ? KODAD_DATA.restaurants : []);
-      allRests.forEach(r => restLookup.set(r.id, r.name));
+      getRestaurants().forEach(r => restLookup.set(r.id, r.name));
     } catch (e) {}
 
-    return Array.from(map.values()).map(p => {
-      const resolvedRestName = restLookup.get(p.restId) || (p.restName ? p.restName.replace(/\s*\([^)]*[\?]+[^)]*\)/g, '').replace(/[\?]+/g, '').trim() : 'Partner Kitchen');
-      return {
-        ...p,
-        restName: resolvedRestName
-      };
-    });
+    return Array.from(map.values()).map(p => ({
+      ...p,
+      restName: restLookup.get(p.restId) || p.restName || 'Partner Kitchen'
+    }));
   }
 
   function saveProduct(data) {
     const list = getProducts();
-    const id = data.id || ('item-' + (list.length + 1));
+    const existing = data.id ? (list.find(p => p.id === data.id) || {}) : {};
+    const id = data.id || ('dish-kodad-' + Date.now());
+    const now = Date.now();
+
+    const price = Number(data.price !== undefined ? data.price : existing.price) || 100;
+    const origPrice = data.originalPrice !== undefined
+      ? (data.originalPrice ? Number(data.originalPrice) : null)
+      : (existing.originalPrice || null);
+
+    const isVeg = data.isVeg !== undefined ? !!data.isVeg : (existing.isVeg !== undefined ? !!existing.isVeg : true);
+
     const newProd = {
-      id: id,
-      restId: data.restId,
-      restName: data.restName,
-      category: data.category || 'all',
-      name: data.name,
-      price: Number(data.price) || 100,
-      originalPrice: Number(data.originalPrice) || Number(data.price) + 20,
-      isVeg: data.isVeg !== undefined ? !!data.isVeg : true,
-      rating: data.rating || 4.8,
-      description: data.description || 'Freshly prepared hot & delicious.',
-      badge: data.badge || (data.isVeg ? 'Pure Veg' : 'Bestseller'),
-      inStock: data.inStock !== false,
-      image: data.image || 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80'
+      ...existing,
+      ...data,
+      id,
+      restId: data.restId || existing.restId,
+      restName: data.restName || existing.restName || 'Partner Kitchen',
+      category: data.category || existing.category || 'biryani',
+      name: data.name || existing.name || 'Dish Item',
+      price,
+      originalPrice: origPrice,
+      isVeg,
+      rating: data.rating !== undefined ? Number(data.rating) : (existing.rating || 4.8),
+      isFrequentlyOrdered: data.isFrequentlyOrdered !== undefined ? !!data.isFrequentlyOrdered : !!existing.isFrequentlyOrdered,
+      description: data.description !== undefined ? data.description : (existing.description || 'Freshly prepared hot & delicious.'),
+      badge: data.badge !== undefined ? data.badge : (existing.badge || (isVeg ? 'Pure Veg' : 'Bestseller')),
+      inStock: data.inStock !== undefined ? !!data.inStock : (existing.inStock !== false),
+      image: data.image || existing.image || 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80',
+      updatedAt: now
     };
 
-    // Remove from deleted set if re-saved
-    try {
-      const delSet = getDeletedProductIds();
-      if (delSet.has(id)) {
-        delSet.delete(id);
-        localStorage.setItem(STORAGE_KEY_DELETED_PRODUCT_IDS, JSON.stringify(Array.from(delSet)));
-      }
-    } catch (e) {}
-
-    const idx = list.findIndex(p => p.id === id);
-    if (idx >= 0) list[idx] = newProd; else list.push(newProd);
-    try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
-    if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = list;
+    markPendingWrite(`prod:${id}`);
+    applyProductOverrideLocally(newProd);
     emit('PRODUCT_SAVED', newProd);
-    sendApiRequest('/api/products', {
+
+    const syncPromise = apiJson('/api/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newProd)
     });
+
+    newProd._syncPromise = syncPromise;
     return newProd;
   }
 
-  function deleteProduct(id) {
-    // Record in deleted set so base catalog does not revive it
-    try {
-      const delSet = getDeletedProductIds();
-      delSet.add(id);
-      localStorage.setItem(STORAGE_KEY_DELETED_PRODUCT_IDS, JSON.stringify(Array.from(delSet)));
-    } catch (e) {}
+  async function saveProductAsync(data) {
+    const saved = saveProduct(data);
+    const res = await saved._syncPromise;
+    return { product: saved, cloud: res };
+  }
 
-    let list = getProducts().filter(p => p.id !== id);
-    try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
-    if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = list;
+  async function deleteProduct(id) {
+    markPendingWrite(`prod:${id}`);
+    applyProductDeleteLocally([id]);
     emit('PRODUCT_DELETED', { id });
-    sendApiRequest(`/api/products/${id}`, { method: 'DELETE' });
-    return true;
+    return await apiJson(`/api/products/${id}`, { method: 'DELETE' }, 'admin');
   }
 
-  function deleteProducts(ids) {
-    if (!Array.isArray(ids) || ids.length === 0) return true;
-    const idSet = new Set(ids);
-
-    // Record in deleted set so base catalog does not revive them
-    try {
-      const delSet = getDeletedProductIds();
-      ids.forEach(id => delSet.add(id));
-      localStorage.setItem(STORAGE_KEY_DELETED_PRODUCT_IDS, JSON.stringify(Array.from(delSet)));
-    } catch (e) {}
-
-    let list = getProducts().filter(p => !idSet.has(p.id));
-    try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list)); } catch (e) {}
-    if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = list;
+  async function deleteProducts(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return { success: true };
+    ids.forEach(id => markPendingWrite(`prod:${id}`));
+    applyProductDeleteLocally(ids);
     emit('PRODUCTS_DELETED', { ids });
-    ids.forEach(id => sendApiRequest(`/api/products/${id}`, { method: 'DELETE' }));
-    return true;
+    return await apiJson('/api/products/bulk-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids })
+    }, 'admin');
   }
 
-  function deleteRestaurant(id) {
-    let list = getRestaurants().filter(r => r.id !== id);
-    try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(list)); } catch (e) {}
-    if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = list;
-    emit('RESTAURANT_DELETED', { id });
-    sendApiRequest(`/api/restaurants/${id}`, { method: 'DELETE' });
-    return true;
-  }
-
-  function registerCaptain(data) {
-    const captains = getCaptains();
-    const cleanPhone = (data.phone || '').replace(/\D/g, '').slice(-10);
-    let cap = captains.find(c => c.phone === cleanPhone);
-    if (!cap) {
-      // Generate clean sequential Rider ID: CAP-1001, CAP-1002, etc. (up to 100+ fleet)
-      let nextNum = 1001;
-      const existingNums = captains
-        .map(c => parseInt((c.id || '').replace(/\D/g, ''), 10))
-        .filter(n => !isNaN(n) && n >= 1000);
-      if (existingNums.length > 0) {
-        nextNum = Math.max(...existingNums) + 1;
-      }
-      const id = 'CAP-' + nextNum;
-      cap = {
-        id: id,
-        name: data.name || `Captain ${nextNum}`,
-        phone: cleanPhone,
-        vehicle: data.vehicle || 'Hero Splendor (Kodad)',
-        rating: 5.0,
-        ordersCompleted: 0,
-        earningsTotal: 0,
-        isOnDuty: true,
-        registeredAt: new Date().toISOString()
-      };
-      captains.push(cap);
-    } else {
-      if (data.name) cap.name = data.name;
-      if (data.vehicle) cap.vehicle = data.vehicle;
-      cap.isOnDuty = true;
-    }
-    saveCaptains(captains);
-    setCurrentCaptain(cap);
-    return cap;
-  }
-
-  function captainAcceptOrder(orderId, captain) {
-    const order = getOrderById(orderId);
-    if (!order) return null;
-    order.status = 'CAPTAIN_ASSIGNED';
-    order.captain = {
-      id: captain.id,
-      name: captain.name,
-      phone: captain.phone,
-      vehicle: captain.vehicle
-    };
-    order.history.push({
-      status: 'CAPTAIN_ASSIGNED',
-      title: `Accepted by Captain: ${captain.name} (${captain.vehicle})`,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    });
-    upsertOrder(order);
-    Sounds.playRiderAlert();
-    emit('CAPTAIN_ASSIGNED', order);
-    emit('ORDER_UPDATED', order);
-    return order;
-  }
-
-  function captainDeclineOrder(orderId, captainId) {
-    const order = getOrderById(orderId);
-    if (!order) return null;
-    if (!order.declinedCaptains) order.declinedCaptains = [];
-    if (!order.declinedCaptains.includes(captainId)) {
-      order.declinedCaptains.push(captainId);
-    }
-    upsertOrder(order);
-    emit('ORDER_DECLINED_BY_CAPTAIN', { orderId, captainId });
-    return order;
-  }
-
-  // Database Management Helpers
+  // ================= ORDERS DATABASE & LIFECYCLE =================
   function getAllOrders() {
-    try {
-      const data = localStorage.getItem(STORAGE_KEY_ORDERS);
-      return data ? JSON.parse(data) : [];
-    } catch (e) {
-      return [];
-    }
+    return readJsonStorage(STORAGE_KEY_ORDERS, []);
   }
 
   function getOrderById(id) {
-    const orders = getAllOrders();
-    return orders.find(o => o.id === id) || null;
+    return getAllOrders().find(o => o.id === id) || null;
   }
 
   function saveAllOrders(orders) {
-    try {
-      localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(orders));
-    } catch (e) {
-      console.error('Error saving orders:', e);
-    }
+    writeJsonStorage(STORAGE_KEY_ORDERS, orders);
   }
 
   function upsertOrder(order) {
     const orders = getAllOrders();
     const idx = orders.findIndex(o => o.id === order.id);
-    if (idx >= 0) {
-      orders[idx] = order;
-    } else {
-      orders.unshift(order);
-    }
+    if (idx >= 0) orders[idx] = order;
+    else orders.unshift(order);
     saveAllOrders(orders);
     return order;
   }
 
-  // WhatsApp Order Formatter
-  function createWhatsAppOrderMessage(order) {
-    const itemsText = order.items.map(i => `• ${i.quantity}x ${i.name} (₹${i.price * i.quantity})`).join('\n');
-    const gpsLink = (order.customer.lat && order.customer.lng) 
-      ? `\n*Live House GPS Navigation:* https://www.google.com/maps/dir/?api=1&destination=${order.customer.lat},${order.customer.lng}` 
-      : '';
-    return `🛵 *KODADEATS ORDER ALERT* 🛵
-━━━━━━━━━━━━━━━━━━
-*Order ID:* #${order.id}
-*Restaurant:* ${order.restaurant.name}
-*Time:* ${order.timeFormatted || 'Now'}
-
-*ITEMS ORDERED:*
-${itemsText}
-
-*BILL DETAILS:*
-Subtotal: ₹${order.subtotal}
-Delivery Fee: ₹${order.deliveryFee}
-*TOTAL AMOUNT:* ₹${order.total}
-*Payment:* ${order.paymentMethod}
-
-━━━━━━━━━━━━━━━━━━
-*CUSTOMER IN KODAD:*
-*Name:* ${order.customer.name}
-*Phone:* ${order.customer.phone}
-*Address:* ${order.customer.address}
-*Landmark:* ${order.customer.landmark}${gpsLink}
-━━━━━━━━━━━━━━━━━━
-_Please prepare and dispatch KodadEats Captain!_`;
-  }
-
-  function getWhatsAppUrl(order, targetPhone = '') {
-    const text = encodeURIComponent(createWhatsAppOrderMessage(order));
-    const phoneParam = targetPhone ? `phone=91${targetPhone.replace(/\D/g, '').slice(-10)}&` : '';
-    return `https://api.whatsapp.com/send?${phoneParam}text=${text}`;
-  }
-
-  // Order Lifecycle Operations
   function placeOrder(orderData) {
     const orderId = 'KD-' + Math.floor(1000 + Math.random() * 9000);
-    // Doorstep Delivery Confirmation OTP (The Zomato Way: 4-digit code given to captain at doorstep)
     const deliveryOtp = orderData.deliveryOtp || Math.floor(1000 + Math.random() * 9000).toString();
+    const town = getTownSettings();
+    const delFee = orderData.deliveryFee !== undefined ? orderData.deliveryFee : town.deliveryFee;
+
     const newOrder = {
       id: orderId,
-      deliveryOtp: deliveryOtp,
+      deliveryOtp,
       createdAt: new Date().toISOString(),
       timeFormatted: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: 'PLACED',
@@ -1179,12 +1315,15 @@ _Please prepare and dispatch KodadEats Captain!_`;
       restaurant: orderData.restaurant,
       items: orderData.items,
       subtotal: orderData.subtotal,
-      deliveryFee: orderData.deliveryFee !== undefined ? orderData.deliveryFee : 30,
+      deliveryFee: delFee,
       packagingFee: 0,
       discount: orderData.discount || 0,
+      couponCode: orderData.couponCode || '',
       total: orderData.total,
       paymentMethod: orderData.paymentMethod || 'Cash on Delivery (COD)',
-      paymentStatus: orderData.paymentMethod === 'Cash on Delivery (COD)' ? 'Pending' : 'Paid Online (UPI)',
+      paymentStatus: orderData.paymentStatus || (orderData.paymentMethod === 'Cash on Delivery (COD)' ? 'Pending' : 'Paid Online (UPI)'),
+      paymentId: orderData.paymentId,
+      paymentVerificationToken: orderData.paymentVerificationToken,
       notes: orderData.notes || '',
       captain: null,
       history: [
@@ -1193,13 +1332,18 @@ _Please prepare and dispatch KodadEats Captain!_`;
     };
 
     upsertOrder(newOrder);
-    localStorage.setItem(STORAGE_KEY_ACTIVE_ORDER, orderId);
+    try { localStorage.setItem(STORAGE_KEY_ACTIVE_ORDER, orderId); } catch (e) {}
 
-    // Sync to Vercel Serverless & Cloud Database
-    sendApiRequest('/api/orders', {
+    apiJson('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newOrder)
+    }, 'customer').then(res => {
+      if (res && res.success && res.order) {
+        upsertOrder(res.order);
+        try { localStorage.setItem(STORAGE_KEY_ACTIVE_ORDER, res.order.id); } catch (e) {}
+        emit('ORDER_UPDATED', res.order);
+      }
     });
 
     Sounds.playSuccessChime();
@@ -1216,7 +1360,7 @@ _Please prepare and dispatch KodadEats Captain!_`;
     if (!Array.isArray(order.history)) order.history = [];
     order.history.push({
       status: newStatus,
-      title: extraData.title || `Status updated to ${newStatus.replace('_', ' ')} by Admin`,
+      title: extraData.title || `Status updated to ${newStatus.replace('_', ' ')}`,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
     Object.assign(order, extraData);
@@ -1231,30 +1375,26 @@ _Please prepare and dispatch KodadEats Captain!_`;
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus, ...extraData })
     });
-
     return order;
   }
 
   function acceptOrder(orderId, prepTimeMinutes = 20) {
     const order = getOrderById(orderId);
     if (!order) return null;
-
     order.status = 'ACCEPTED';
     order.prepTime = prepTimeMinutes;
+    if (!Array.isArray(order.history)) order.history = [];
     order.history.push({
       status: 'ACCEPTED',
       title: `Accepted by Kitchen (Prep: ~${prepTimeMinutes} mins)`,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
-
     upsertOrder(order);
-
     sendApiRequest(`/api/orders/${orderId}/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'ACCEPTED', prepTime: prepTimeMinutes })
     });
-
     Sounds.playIncomingOrderSiren();
     emit('ORDER_ACCEPTED', order);
     return order;
@@ -1263,56 +1403,76 @@ _Please prepare and dispatch KodadEats Captain!_`;
   function assignCaptain(orderId, captainId) {
     const order = getOrderById(orderId);
     if (!order) return null;
-
-    const allCaptains = getCaptains();
-    const captain = allCaptains.find(c => c.id === captainId) || (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.captains && KODAD_DATA.captains.find(c => c.id === captainId));
+    const captain = getCaptains().find(c => c.id === captainId);
     if (!captain) return null;
-
     order.status = 'CAPTAIN_ASSIGNED';
-    order.captain = {
-      id: captain.id,
-      name: captain.name,
-      phone: captain.phone,
-      vehicle: captain.vehicle
-    };
+    order.captain = { id: captain.id, name: captain.name, phone: captain.phone, vehicle: captain.vehicle };
+    if (!Array.isArray(order.history)) order.history = [];
     order.history.push({
       status: 'CAPTAIN_ASSIGNED',
       title: `Captain Assigned: ${captain.name} (${captain.vehicle})`,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
-
     upsertOrder(order);
-
     sendApiRequest(`/api/orders/${orderId}/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'CAPTAIN_ASSIGNED', captain: order.captain })
     });
-
     Sounds.playRiderAlert();
     emit('CAPTAIN_ASSIGNED', order);
+    return order;
+  }
+
+  function captainAcceptOrder(orderId, captain) {
+    const order = getOrderById(orderId);
+    if (!order) return null;
+    order.status = 'CAPTAIN_ASSIGNED';
+    order.captain = { id: captain.id, name: captain.name, phone: captain.phone, vehicle: captain.vehicle };
+    if (!Array.isArray(order.history)) order.history = [];
+    order.history.push({
+      status: 'CAPTAIN_ASSIGNED',
+      title: `Accepted by Captain: ${captain.name} (${captain.vehicle})`,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+    upsertOrder(order);
+    sendApiRequest(`/api/orders/${orderId}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'CAPTAIN_ASSIGNED', captain: order.captain })
+    }, 'captain');
+    Sounds.playRiderAlert();
+    emit('CAPTAIN_ASSIGNED', order);
+    emit('ORDER_UPDATED', order);
+    return order;
+  }
+
+  function captainDeclineOrder(orderId, captainId) {
+    const order = getOrderById(orderId);
+    if (!order) return null;
+    if (!order.declinedCaptains) order.declinedCaptains = [];
+    if (!order.declinedCaptains.includes(captainId)) order.declinedCaptains.push(captainId);
+    upsertOrder(order);
+    emit('ORDER_DECLINED_BY_CAPTAIN', { orderId, captainId });
     return order;
   }
 
   function markPickedUp(orderId) {
     const order = getOrderById(orderId);
     if (!order) return null;
-
     order.status = 'PICKED_UP';
+    if (!Array.isArray(order.history)) order.history = [];
     order.history.push({
       status: 'PICKED_UP',
       title: 'Order Picked Up - Captain En Route to Customer',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
-
     upsertOrder(order);
-
     sendApiRequest(`/api/orders/${orderId}/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'PICKED_UP' })
     });
-
     Sounds.playRiderAlert();
     emit('ORDER_PICKED_UP', order);
     return order;
@@ -1321,83 +1481,81 @@ _Please prepare and dispatch KodadEats Captain!_`;
   function markDelivered(orderId) {
     const order = getOrderById(orderId);
     if (!order) return null;
-
+    const payout = getTownSettings().captainPayout || 30;
     order.status = 'DELIVERED';
     order.paymentStatus = 'Paid';
     order.deliveredAt = new Date().toISOString();
+    if (!Array.isArray(order.history)) order.history = [];
     order.history.push({
       status: 'DELIVERED',
       title: 'Order Delivered Successfully to Customer!',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
 
-    // Credit ₹30 payout to assigned captain
     if (order.captain && order.captain.id) {
       const captains = getCaptains();
       const cap = captains.find(c => c.id === order.captain.id);
       if (cap) {
         cap.ordersCompleted = (cap.ordersCompleted || 0) + 1;
-        cap.earningsTotal = (cap.earningsTotal || 0) + 30;
+        cap.earningsTotal = (cap.earningsTotal || 0) + payout;
         saveCaptains(captains);
         const currentCap = getCurrentCaptain();
-        if (currentCap && currentCap.id === cap.id) {
-          setCurrentCaptain(cap);
-        }
+        if (currentCap && currentCap.id === cap.id) setCurrentCaptain(cap);
       }
     }
 
     upsertOrder(order);
-
     sendApiRequest(`/api/orders/${orderId}/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'DELIVERED' })
-    });
-
+    }, 'admin');
     Sounds.playSuccessChime();
     emit('ORDER_DELIVERED', order);
     emit('ORDER_UPDATED', order);
     return order;
   }
 
-  // Doorstep Delivery Confirmation OTP (The Zomato Way)
-  function verifyAndDeliverOrder(orderId, enteredOtp) {
-    const order = getOrderById(orderId);
-    if (!order) return { success: false, message: 'Order not found' };
-    if (order.status === 'DELIVERED') return { success: true, message: 'Order already delivered', order };
+  // Server-Enforced Doorstep Delivery Confirmation OTP
+  async function verifyAndDeliverOrder(orderId, enteredOtp) {
+    const res = await apiJson(`/api/orders/${orderId}/verify-delivery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ otp: String(enteredOtp || '').trim() })
+    }, 'captain');
 
-    // Enforce 4-digit Delivery OTP if order has one
-    if (order.deliveryOtp) {
-      const cleanEntered = (enteredOtp || '').toString().trim();
-      const cleanExpected = order.deliveryOtp.toString().trim();
-      if (cleanEntered !== cleanExpected) {
-        return { 
-          success: false, 
-          message: 'Incorrect Delivery OTP! Ask the customer for the 4-digit code shown on their tracking screen.' 
-        };
+    if (res && res.offline) {
+      // Fallback only if completely offline & local order exists with OTP
+      const localOrder = getOrderById(orderId);
+      if (!localOrder) return { success: false, message: 'Order not found' };
+      if (localOrder.deliveryOtp && String(enteredOtp).trim() !== String(localOrder.deliveryOtp).trim()) {
+        return { success: false, message: 'Incorrect Delivery OTP!' };
       }
+      return { success: true, order: markDelivered(orderId) };
     }
 
-    const deliveredOrder = markDelivered(orderId);
-    return { success: true, order: deliveredOrder };
+    if (res && res.success && res.order) {
+      upsertOrder(res.order);
+      Sounds.playSuccessChime();
+      emit('ORDER_DELIVERED', res.order);
+      emit('ORDER_UPDATED', res.order);
+      syncCloudCaptains();
+      return { success: true, order: res.order };
+    }
+    return { success: false, message: res?.message || 'Invalid Delivery OTP! Ask customer to check their screen.' };
   }
 
-  // 5-Minute Silent Cancellation Rule (Requirement 8)
   function canCancelOrder(orderId) {
     const order = getOrderById(orderId);
     if (!order) return { allowed: false, reason: 'Order not found' };
-    if (order.status === 'DELIVERED') {
-      return { allowed: false, reason: 'Order has already been delivered.' };
-    }
-    if (order.status === 'CANCELLED') {
-      return { allowed: false, reason: 'Order is already cancelled.' };
-    }
+    if (order.status === 'DELIVERED') return { allowed: false, reason: 'Order has already been delivered.' };
+    if (order.status === 'CANCELLED') return { allowed: false, reason: 'Order is already cancelled.' };
     const createdTime = order.createdAt ? new Date(order.createdAt).getTime() : Date.now();
     const elapsedMinutes = (Date.now() - createdTime) / (60 * 1000);
     if (elapsedMinutes > 5) {
       return {
         allowed: false,
-        reason: 'Order has already been accepted and is being prepared in the kitchen! It can no longer be cancelled. For urgent modifications, please call helpline: 9640103505'
+        reason: 'Order has already been accepted and is being prepared in the kitchen! It can no longer be cancelled.'
       };
     }
     return { allowed: true, elapsedMinutes };
@@ -1406,31 +1564,29 @@ _Please prepare and dispatch KodadEats Captain!_`;
   function cancelOrder(orderId, reason = 'Cancelled') {
     const order = getOrderById(orderId);
     if (!order) return null;
-
     order.status = 'CANCELLED';
     order.cancelReason = reason;
+    if (!Array.isArray(order.history)) order.history = [];
     order.history.push({
       status: 'CANCELLED',
       title: `Order Cancelled: ${reason}`,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
-
     upsertOrder(order);
-
     sendApiRequest(`/api/orders/${orderId}/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'CANCELLED', cancelReason: reason })
     });
-
     emit('ORDER_CANCELLED', order);
     return order;
   }
 
-  // Cloud Sync Engine (Guarantees Realtime Sync on Vercel & MongoDB Atlas without WebSocket limits)
+  // ================= CLOUD SYNC ENGINES =================
   function syncCloudOrders() {
+    if (!getAuthToken()) return;
     sendApiRequest('/api/orders')
-      .then(res => res && res.json ? res.json() : null)
+      .then(res => (res && res.ok && res.json) ? res.json() : null)
       .then(data => {
         if (data && data.success && Array.isArray(data.data)) {
           const localOrders = getAllOrders();
@@ -1441,109 +1597,181 @@ _Please prepare and dispatch KodadEats Captain!_`;
               localOrders.unshift(cloudOrder);
               changed = true;
               emit('ORDER_PLACED', cloudOrder);
-            } else if (localOrders[idx].status !== cloudOrder.status) {
-              localOrders[idx] = cloudOrder;
+            } else if (
+              localOrders[idx].status !== cloudOrder.status ||
+              JSON.stringify(localOrders[idx].captain) !== JSON.stringify(cloudOrder.captain) ||
+              localOrders[idx].paymentStatus !== cloudOrder.paymentStatus
+            ) {
+              localOrders[idx] = { ...localOrders[idx], ...cloudOrder };
               changed = true;
-              emit('ORDER_UPDATED', cloudOrder);
-              emit(cloudOrder.status, cloudOrder);
+              emit('ORDER_UPDATED', localOrders[idx]);
+              emit(cloudOrder.status, localOrders[idx]);
+              if (cloudOrder.status === 'DELIVERED') emit('ORDER_DELIVERED', localOrders[idx]);
             }
           });
-          if (changed) {
-            saveAllOrders(localOrders);
+          if (changed) saveAllOrders(localOrders);
+        }
+      })
+      .catch(() => {});
+  }
+
+  function syncCloudCaptains() {
+    const token = getAuthToken();
+    if (!token) return;
+    sendApiRequest('/api/captains')
+      .then(res => (res && res.ok && res.json) ? res.json() : null)
+      .then(data => {
+        if (data && data.success && Array.isArray(data.data)) {
+          const local = getCaptains();
+          if (JSON.stringify(local) !== JSON.stringify(data.data)) {
+            writeJsonStorage(STORAGE_KEY_CAPTAINS, data.data);
+            emit('CAPTAINS_UPDATED', data.data);
           }
         }
       })
       .catch(() => {});
   }
 
-  // Realtime Cloud Catalog Sync (Guarantees restaurant images and dish menus reflect across ALL devices in seconds)
   function syncCloudCatalog() {
     sendApiRequest('/api/catalog-sync')
-      .then(res => res && res.json ? res.json() : null)
+      .then(res => (res && res.ok && res.json) ? res.json() : null)
       .then(data => {
         if (!data || !data.success) return;
         let restChanged = false;
         let prodChanged = false;
+        let configChanged = false;
 
-        // 1. Sync custom and updated restaurants
-        if (Array.isArray(data.restaurants) && data.restaurants.length > 0) {
-          const localRests = getRestaurants();
+        // 1. Deleted Restaurant IDs
+        if (Array.isArray(data.deletedRestaurantIds)) {
+          const localDelR = readJsonStorage(STORAGE_KEY_DELETED_REST_IDS, []);
+          if (JSON.stringify(localDelR) !== JSON.stringify(data.deletedRestaurantIds)) {
+            writeJsonStorage(STORAGE_KEY_DELETED_REST_IDS, data.deletedRestaurantIds);
+            restChanged = true;
+          }
+        }
+
+        // 2. Deleted Product IDs
+        if (Array.isArray(data.deletedProductIds)) {
+          const localDelP = readJsonStorage(STORAGE_KEY_DELETED_PRODUCT_IDS, []);
+          if (JSON.stringify(localDelP) !== JSON.stringify(data.deletedProductIds)) {
+            writeJsonStorage(STORAGE_KEY_DELETED_PRODUCT_IDS, data.deletedProductIds);
+            prodChanged = true;
+          }
+        }
+
+        // 3. Restaurant Overrides (Full Field + Timestamp Merge)
+        if (Array.isArray(data.restaurants)) {
+          const overrides = readJsonStorage(STORAGE_KEY_REST_OVERRIDES, {});
+          const delRestSet = getDeletedRestIds();
           data.restaurants.forEach(cloudRest => {
-            const idx = localRests.findIndex(r => r.id === cloudRest.id);
-            if (idx === -1) {
-              localRests.push(cloudRest);
-              restChanged = true;
-            } else if (localRests[idx].image !== cloudRest.image || localRests[idx].name !== cloudRest.name || localRests[idx].isOpen !== cloudRest.isOpen) {
-              localRests[idx] = { ...localRests[idx], ...cloudRest };
+            if (!cloudRest || !cloudRest.id || delRestSet.has(cloudRest.id)) return;
+            if (isPendingWrite(`rest:${cloudRest.id}`)) return;
+            const localOvr = overrides[cloudRest.id];
+            const cloudTs = Number(cloudRest.updatedAt) || 0;
+            const localTs = Number(localOvr?.updatedAt) || 0;
+            if (!localOvr || cloudTs > localTs || (cloudTs === localTs && JSON.stringify({ ...localOvr, updatedAt: 0 }) !== JSON.stringify({ ...cloudRest, updatedAt: 0 }))) {
+              overrides[cloudRest.id] = { ...(localOvr || {}), ...cloudRest };
               restChanged = true;
             }
           });
           if (restChanged) {
-            try { localStorage.setItem(STORAGE_KEY_RESTAURANTS, JSON.stringify(localRests)); } catch (e) {}
-            if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.restaurants = localRests;
-            emit('RESTAURANT_SAVED', { multiple: true });
+            writeJsonStorage(STORAGE_KEY_REST_OVERRIDES, overrides);
           }
         }
 
-        // 2. Sync custom and updated products/dishes
-        if (Array.isArray(data.products) && data.products.length > 0) {
-          const localProds = getProducts();
+        // 4. Product Overrides (Full Field + Timestamp Merge)
+        if (Array.isArray(data.products)) {
+          const overrides = readJsonStorage(STORAGE_KEY_PROD_OVERRIDES, {});
+          const delProdSet = getDeletedProductIds();
           data.products.forEach(cloudProd => {
-            const idx = localProds.findIndex(p => p.id === cloudProd.id);
-            if (idx === -1) {
-              localProds.push(cloudProd);
-              prodChanged = true;
-            } else if (localProds[idx].image !== cloudProd.image || localProds[idx].price !== cloudProd.price || localProds[idx].name !== cloudProd.name) {
-              localProds[idx] = { ...localProds[idx], ...cloudProd };
+            if (!cloudProd || !cloudProd.id || delProdSet.has(cloudProd.id)) return;
+            if (isPendingWrite(`prod:${cloudProd.id}`)) return;
+            const localOvr = overrides[cloudProd.id];
+            const cloudTs = Number(cloudProd.updatedAt) || 0;
+            const localTs = Number(localOvr?.updatedAt) || 0;
+            if (!localOvr || cloudTs > localTs || (cloudTs === localTs && JSON.stringify({ ...localOvr, updatedAt: 0 }) !== JSON.stringify({ ...cloudProd, updatedAt: 0 }))) {
+              overrides[cloudProd.id] = { ...(localOvr || {}), ...cloudProd };
               prodChanged = true;
             }
           });
           if (prodChanged) {
-            try { localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(localProds)); } catch (e) {}
-            if (typeof KODAD_DATA !== 'undefined') KODAD_DATA.products = localProds;
-            emit('PRODUCT_SAVED', { multiple: true });
+            writeJsonStorage(STORAGE_KEY_PROD_OVERRIDES, overrides);
           }
         }
 
-        // 3. Sync restaurant open/close status map
+        // 5. Restaurant Status Map
         if (data.restaurantStatus && typeof data.restaurantStatus === 'object') {
-          try {
-            const localStatus = JSON.parse(localStorage.getItem(STORAGE_KEY_REST_STATUS) || '{}');
-            let statusChanged = false;
-            Object.keys(data.restaurantStatus).forEach(k => {
-              if (localStatus[k] !== data.restaurantStatus[k]) {
-                localStatus[k] = data.restaurantStatus[k];
-                statusChanged = true;
-              }
-            });
-            if (statusChanged) {
-              localStorage.setItem(STORAGE_KEY_REST_STATUS, JSON.stringify(localStatus));
-              emit('RESTAURANT_STATUS_CHANGED', { multiple: true });
+          const localStatus = readJsonStorage(STORAGE_KEY_REST_STATUS, {});
+          let statusChanged = false;
+          Object.keys(data.restaurantStatus).forEach(k => {
+            if (isPendingWrite(`status:${k}`)) return;
+            if (localStatus[k] !== data.restaurantStatus[k]) {
+              localStatus[k] = data.restaurantStatus[k];
+              statusChanged = true;
             }
-          } catch (e) {}
+          });
+          if (statusChanged) {
+            writeJsonStorage(STORAGE_KEY_REST_STATUS, localStatus);
+            emit('RESTAURANT_STATUS_CHANGED', { multiple: true });
+          }
         }
+
+        // 6. Town Settings & UPI / Helpline Config
+        if (data.townSettings && !isPendingWrite('config:townSettings')) {
+          const localSettings = readJsonStorage(STORAGE_KEY_TOWN_SETTINGS, {});
+          if (JSON.stringify(localSettings) !== JSON.stringify(data.townSettings)) {
+            writeJsonStorage(STORAGE_KEY_TOWN_SETTINGS, data.townSettings);
+            if (typeof KODAD_DATA !== 'undefined' && data.townSettings.upiConfig) {
+              KODAD_DATA.upiConfig = data.townSettings.upiConfig;
+            }
+            emit('TOWN_SETTINGS_UPDATED', data.townSettings);
+            configChanged = true;
+          }
+        }
+
+        // 7. Dynamic CMS Collections
+        ['banners', 'cravingsShowcase', 'categories', 'landmarks', 'coupons'].forEach(k => {
+          if (Array.isArray(data[k]) && !isPendingWrite(`config:${k}`)) {
+            const cfg = getCmsConfig();
+            if (JSON.stringify(cfg[k]) !== JSON.stringify(data[k])) {
+              updateCmsConfigLocal(k, data[k]);
+              if (typeof KODAD_DATA !== 'undefined') KODAD_DATA[k] = data[k];
+              configChanged = true;
+            }
+          }
+        });
+
+        if (restChanged) emit('RESTAURANT_SAVED', { multiple: true });
+        if (prodChanged) emit('PRODUCT_SAVED', { multiple: true });
+        if (configChanged) emit('CONFIG_UPDATED', { synced: true });
       })
       .catch(() => {});
   }
 
-  // Auto-sync catalog and orders in background every 3 seconds + instant sync on tab focus
   if (typeof window !== 'undefined') {
-    setTimeout(syncCloudCatalog, 500);
-    setInterval(syncCloudOrders, 3000);
-    setInterval(syncCloudCatalog, 3000);
+    setTimeout(() => {
+      syncCloudCatalog();
+      syncCloudOrders();
+      syncCloudCaptains();
+    }, 350);
+    setInterval(syncCloudOrders, 3500);
+    setInterval(syncCloudCatalog, 3500);
+    setInterval(syncCloudCaptains, 8000);
     window.addEventListener('focus', () => {
       syncCloudOrders();
       syncCloudCatalog();
     });
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) {
-        syncCloudOrders();
-        syncCloudCatalog();
-      }
-    });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          syncCloudOrders();
+          syncCloudCatalog();
+        }
+      });
+    }
   }
 
-  // Customer Order History & Loyalty Operations
+  // ================= ORDER HISTORY, COUPONS & WHATSAPP =================
   function getUserOrderHistory(phone = '') {
     const all = getAllOrders();
     if (!phone) return all;
@@ -1555,68 +1783,50 @@ _Please prepare and dispatch KodadEats Captain!_`;
   }
 
   function getUserDeliveredCount(phone = '') {
-    const history = getUserOrderHistory(phone);
-    return history.filter(o => o.status === 'DELIVERED').length;
+    return getUserOrderHistory(phone).filter(o => o.status === 'DELIVERED').length;
   }
 
   function validateCoupon(code, subtotal, phone = '') {
     const cleanCode = (code || '').toUpperCase().trim();
+    const couponsList = getCoupons();
+    const couponObj = couponsList.find(c => (c.code || '').toUpperCase() === cleanCode);
     const deliveredCount = getUserDeliveredCount(phone);
 
-    // Rule: Until completing 10 orders, NO coupons can be unlocked or used!
-    if (deliveredCount < 10) {
-      return { 
-        valid: false, 
+    if (!couponObj) {
+      return { valid: false, discount: 0, message: 'Invalid coupon code.' };
+    }
+    const reqOrders = couponObj.requiredOrders !== undefined ? Number(couponObj.requiredOrders) : 10;
+    if (deliveredCount < reqOrders) {
+      return {
+        valid: false,
         discount: 0,
-        message: `Coupons locked! Complete 10 orders to unlock VIP rewards (${deliveredCount}/10 completed).` 
+        message: `Coupon unlocks on order #${reqOrders + 1} (${deliveredCount}/${reqOrders} orders completed).`
       };
     }
-
-    if (cleanCode === 'KODAD50') {
-      if (subtotal < 500) {
-        return { valid: false, discount: 0, message: 'KODAD50 requires minimum food bill of ₹500.' };
-      }
-      return { valid: true, discount: 50, message: '✓ ₹50 VIP Reward Applied!' };
+    if (subtotal < (couponObj.minOrder || 0)) {
+      return {
+        valid: false,
+        discount: 0,
+        message: `${cleanCode} requires a minimum bill of ₹${couponObj.minOrder}.`
+      };
     }
-
-    if (cleanCode === 'KODAD75') {
-      if (deliveredCount < 14) {
-        return { valid: false, discount: 0, message: `KODAD75 unlocks on your 15th order (${deliveredCount} completed).` };
-      }
-      if (subtotal < 700) {
-        return { valid: false, discount: 0, message: 'KODAD75 requires minimum food bill of ₹700.' };
-      }
-      return { valid: true, discount: 75, message: '✓ ₹75 VIP Reward Applied!' };
-    }
-
-    if (cleanCode === 'KODAD100') {
-      if (deliveredCount < 19) {
-        return { valid: false, discount: 0, message: `KODAD100 unlocks on your 20th order (${deliveredCount} completed).` };
-      }
-      if (subtotal < 1000) {
-        return { valid: false, discount: 0, message: 'KODAD100 requires minimum food bill of ₹1000.' };
-      }
-      return { valid: true, discount: 100, message: '✓ ₹100 VIP Mega Reward Applied!' };
-    }
-
-    return { valid: false, discount: 0, message: 'Invalid coupon code.' };
+    return {
+      valid: true,
+      discount: Number(couponObj.discount) || 0,
+      coupon: couponObj,
+      message: `✓ ₹${couponObj.discount} Discount Applied!`
+    };
   }
 
   function getUpiPaymentDetails(amount, orderId = 'KD-0000') {
-    const upiId = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.upiConfig && KODAD_DATA.upiConfig.upiId) 
-      ? KODAD_DATA.upiConfig.upiId 
-      : 'manda.nani07-2@okaxis';
-    const merchantName = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.upiConfig && KODAD_DATA.upiConfig.merchantName)
-      ? KODAD_DATA.upiConfig.merchantName
-      : 'Nani Manda';
-    const gpayQr = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.upiConfig && KODAD_DATA.upiConfig.gpayQrImage)
-      ? KODAD_DATA.upiConfig.gpayQrImage
-      : 'upi-gpay-qr.jpg';
-    const phonePeQr = (typeof KODAD_DATA !== 'undefined' && KODAD_DATA.upiConfig && KODAD_DATA.upiConfig.phonePeQrImage)
-      ? KODAD_DATA.upiConfig.phonePeQrImage
-      : 'upi-phonepe-qr.jpg';
-    
-    const note = encodeURIComponent('KodadEats Order #' + orderId);
+    const settings = getTownSettings();
+    const upi = settings.upiConfig || {};
+    const upiId = upi.upiId || 'manda.nani07-2@okaxis';
+    const merchantName = upi.merchantName || 'Nani Manda';
+    const gpayQr = upi.gpayQrImage || 'upi-gpay-qr.jpg';
+    const phonePeQr = upi.phonePeQrImage || 'upi-phonepe-qr.jpg';
+
+    const note = encodeURIComponent('Eat.in Kodad Order #' + orderId);
     const upiUri = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(merchantName)}&am=${amount}&cu=INR&tn=${note}`;
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(upiUri)}`;
 
@@ -1636,12 +1846,59 @@ _Please prepare and dispatch KodadEats Captain!_`;
     };
   }
 
+  function createWhatsAppOrderMessage(order) {
+    const itemsText = (order.items || []).map(i => `• ${i.quantity}x ${i.name} (₹${i.price * i.quantity})`).join('\n');
+    const gpsLink = (order.customer.lat && order.customer.lng)
+      ? `\n*Live House GPS:* https://www.google.com/maps/dir/?api=1&destination=${order.customer.lat},${order.customer.lng}`
+      : '';
+    return `🛵 *EAT.IN KODAD ORDER* 🛵
+━━━━━━━━━━━━━━━━━━
+*Order ID:* #${order.id}
+*Restaurant:* ${order.restaurant?.name || 'Kitchen'}
+*Time:* ${order.timeFormatted || 'Now'}
+
+*ITEMS ORDERED:*
+${itemsText}
+
+*BILL DETAILS:*
+Subtotal: ₹${order.subtotal}
+Delivery Fee: ₹${order.deliveryFee}
+*TOTAL AMOUNT:* ₹${order.total}
+*Payment:* ${order.paymentMethod}
+
+━━━━━━━━━━━━━━━━━━
+*CUSTOMER:*
+*Name:* ${order.customer.name}
+*Phone:* ${order.customer.phone}
+*Address:* ${order.customer.address}
+*Landmark:* ${order.customer.landmark}${gpsLink}
+━━━━━━━━━━━━━━━━━━`;
+  }
+
+  function getWhatsAppUrl(order, targetPhone = '') {
+    const text = encodeURIComponent(createWhatsAppOrderMessage(order));
+    const phoneParam = targetPhone ? `phone=91${targetPhone.replace(/\D/g, '').slice(-10)}&` : '';
+    return `https://api.whatsapp.com/send?${phoneParam}text=${text}`;
+  }
+
+  async function reportSystemIssue(payload) {
+    return apiJson('/api/system-alert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
   return {
     Sounds,
     emit,
-    on: function(callback) {
-      listeners.push(callback);
-    },
+    on: (cb) => listeners.push(cb),
+    escapeHtml,
+    apiJson,
+    reportSystemIssue,
+    getAuthToken,
+    setAuthToken,
+    uploadImageToCloud,
     getCurrentUser,
     setCurrentUser,
     logoutUser,
@@ -1650,13 +1907,13 @@ _Please prepare and dispatch KodadEats Captain!_`;
     getTodayMetrics,
     generateOtp,
     verifyOtp,
+    loginWithPartnerPin,
     listenForWebOtp,
     showOtpBanner,
-    isAdminAuthorized,
+    adminLogin,
+    verifyAdminSession,
     getAdminSession,
-    setAdminSession,
     logoutAdmin,
-    ADMIN_AUTHORIZED_PHONES,
     getRegisteredCustomers,
     getCustomerByPhone,
     saveCustomerProfile,
@@ -1673,13 +1930,26 @@ _Please prepare and dispatch KodadEats Captain!_`;
     registerCaptain,
     getTownSettings,
     saveTownSettings,
+    saveCatalogConfig,
+    getBanners,
+    saveBanners,
+    getCravings,
+    saveCravings,
+    getCategories,
+    saveCategories,
+    getLandmarks,
+    saveLandmarks,
+    getCoupons,
+    saveCoupons,
     getRestaurants,
     saveRestaurant,
+    saveRestaurantAsync,
     deleteRestaurant,
     getRestaurantStatus,
     setRestaurantStatus,
     getProducts,
     saveProduct,
+    saveProductAsync,
     deleteProduct,
     deleteProducts,
     updateOrderStatus,
@@ -1708,11 +1978,12 @@ _Please prepare and dispatch KodadEats Captain!_`;
     getWhatsAppUrl,
     syncCatalog: syncCloudCatalog,
     syncOrders: syncCloudOrders,
+    syncCaptains: syncCloudCaptains,
     requestNotificationPermission,
     notifyUser,
     setServerUrl: (url) => {
       serverUrl = url;
-      localStorage.setItem(STORAGE_KEY_SERVER_URL, url);
+      try { localStorage.setItem(STORAGE_KEY_SERVER_URL, url); } catch (e) {}
     },
     getServerUrl: () => serverUrl
   };

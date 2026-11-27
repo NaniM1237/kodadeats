@@ -1,92 +1,86 @@
-# 🚀 Eat.in Kodad - 24/7 Production & Security Deployment Guide
+# 🚀 Eat.in Kodad - 24/7 Production, Paid Render, Paid SMS & Security Blueprint
 
-This guide gives you the exact blueprint to run **Eat.in Kodad** in real-time 24/7 with bank-level security, instant server recovery, and zero customer loss.
-
----
-
-## 🏆 1. The Best & Lowest-Cost 24/7 Server: Render.com Starter
-
-### Why Render.com Starter is the #1 Pick:
-* **Cost:** **$7 / month (~₹580 / month)**.
-* **Never Goes to Sleep:** Unlike free tiers, the Starter tier runs 24 hours a day, 365 days a year.
-* **Persistent WebSockets:** Essential for real-time kitchen buzzer sirens, live captain GPS routes, and instant dispatch.
-* **Free Automatic SSL (HTTPS):** Automatically encrypts all customer names, phone numbers, and addresses with 256-bit encryption.
-* **Automatic Restarts:** If an unhandled exception or memory leak occurs, Render restarts the container in seconds.
-* **Zero Linux / Terminal Headaches:** Connect your GitHub repository once, and every code update deploys automatically.
+This guide documents everything built into **Eat.in Kodad** so you can manage your **entire business, prices, menus, photos, categories, banners, coupons, captains, UPI QR codes, and security** directly from the Admin Portal without developer involvement.
 
 ---
 
-## 🛠️ 2. Step-by-Step Render.com Setup (5 Minutes)
+## 🔐 1. Secret Admin Portal Access (Hidden & Locked)
 
-1. **Sign Up:** Go to [render.com](https://render.com) and create an account.
-2. **New Web Service:**
-   * Click **New +** ➔ **Web Service**.
-   * Connect your GitHub repository containing the `kodad-eats` project.
-3. **Configure Service Details:**
+* **Public links removed:** `/admin`, `/admin.html`, `/owner-hub`, `/admin-ops`, `/.env`, `/database.json`, `/server.js`, and `/private/*` ALL return **404 Not Found**.
+* **Secret Admin URL Path:** `https://your-render-domain/hq-kodad-9640-ops`
+  *(You can change this path anytime via the Render Environment Variable `ADMIN_PORTAL_PATH` — e.g. `/my-secret-ops-99` — and redeploy without touching any code.)*
+* **Authorized Owner Phones:** `9640103505`, `9182348241` *(configurable via `ADMIN_PHONES` in Render)*.
+* **Admin Security Passcode:** `Kodad@3505` *(CHANGE this immediately via `ADMIN_PASSCODE` in Render Environment Variables after first login!)*.
+* **Brute-force Protection:** Failed Admin / Partner PIN attempts lock automatically by IP after repeated failures.
+
+---
+
+## 🛠️ 2. Paid Render.com Setup ($7/month Starter — 24/7 Live)
+
+1. Go to [render.com](https://render.com) ➔ **New +** ➔ **Web Service**.
+2. Connect your GitHub repository containing `kodad-eats` (or upload the project files cleanly).
+3. Configure Service Details:
    * **Name:** `eatin-kodad`
-   * **Region:** `Singapore` (Closest to Hyderabad/Telangana for sub-30ms latency).
+   * **Region:** `Singapore` (lowest latency for Telangana / Kodad)
    * **Branch:** `main`
    * **Runtime:** `Node`
    * **Build Command:** `npm install`
-   * **Start Command:** `npm start`
-   * **Instance Type:** Select **Starter ($7/mo)**.
-4. **Environment Variables (under Environment tab):**
-   Add the following variables:
-   * `NODE_ENV` = `production`
-   * `HIDE_OTP` = `true`
-   * `PORT` = `3000`
-   * `MONGODB_URI` = `mongodb+srv://kodadeatsadmin:MongoDB%403505@cluster0.au8wsnf.mongodb.net/kodadeats?retryWrites=true&w=majority`
-   * `RAZORPAY_KEY_ID` = `your_live_razorpay_key_id`
-   * `RAZORPAY_KEY_SECRET` = `your_live_razorpay_secret`
-   * `FAST2SMS_API_KEY` = `your_fast2sms_api_key`
-5. Click **Create Web Service**!
-   Render will deploy your app and give you a permanent live HTTPS URL:
-   `https://eatin-kodad.onrender.com`
+   * **Start Command:** `npm start` *(runs `node server.js`)*
+   * **Instance Type:** **Starter ($7/month)** — required so WebSockets (Kitchen & Admin Sirens, Rider Alerts, Instant Catalog Sync) NEVER sleep!
+   * **Health Check Path:** `/api/health`
+
+4. **Set ALL Required Environment Variables in Render ➔ Environment:**
+   | Variable | Value / Example | Purpose |
+   |---|---|---|
+   | `NODE_ENV` | `production` | Production mode |
+   | `PORT` | `3000` | Server port |
+   | `MONGODB_URI` | `mongodb+srv://kodadeatsadmin:...@cluster0.au8wsnf.mongodb.net/kodadeats?retryWrites=true&w=majority` | Permanent cloud database for orders, images, menus & CMS |
+   | `ADMIN_PORTAL_PATH` | `/hq-kodad-9640-ops` | Your private Admin Portal URL path |
+   | `ADMIN_PASSCODE` | *(Choose strong secret passcode!)* | Admin login passcode |
+   | `ADMIN_PHONES` | `9640103505,9182348241` | Allowed Owner phone numbers (comma-separated) |
+   | `SESSION_SECRET` | *(Generate 64-char random hex)* | Signs HMAC SHA-256 auth tokens |
+   | `FAST2SMS_API_KEY` | *(Your Fast2SMS API Key)* | Real SMS OTP delivery in India |
+   | `FAST2SMS_ROUTE` | `q` (quick start) OR `dlt` OR `otp` | Choose Fast2SMS route (`q` works immediately after recharge; `dlt` once DLT approved) |
+   | `FAST2SMS_SENDER_ID` | *(Optional, for `dlt` route)* | 6-char DLT Header (e.g., `EATINK`) |
+   | `FAST2SMS_TEMPLATE_ID` | *(Optional, for `dlt` route)* | Approved DLT Template ID |
+   | `RAZORPAY_KEY_ID` | `rzp_live_...` | Live UPI / Card payments |
+   | `RAZORPAY_KEY_SECRET` | `...` | HMAC signature payment verification |
+
+> **Important MongoDB Atlas Step:** Log into [cloud.mongodb.com](https://cloud.mongodb.com) ➔ **Network Access** ➔ Ensure `0.0.0.0/0` (Allow Access from Anywhere) is enabled so Render servers can read/write to MongoDB Atlas 24/7!
 
 ---
 
-## 🛡️ 3. Bank-Grade Security Measures Built into the Code
+## 📲 3. Paid SMS OTP Setup (Fast2SMS India)
 
-### 1. Server-Side Price Verification (No Price Tampering)
-* In `/api/orders`, the server recalculates the cost of all items from the verified menu database. Even if a user alters the request body in DevTools, the server rejects tampered values and charges the correct amount.
-
-### 2. Cryptographic Payment Verification (HMAC SHA256)
-* In `/api/payments/razorpay/verify`, payments are cryptographically verified using `crypto.createHmac('sha256', secret)`. Orders are only marked `Paid` if the bank signature matches.
-
-### 3. Masked OTPs in Production
-* In production mode (`NODE_ENV=production` or `HIDE_OTP=true`), the SMS OTP code is **never returned in JSON responses**, preventing network sniffing attacks.
-
-### 4. Sliding-Window Rate Limiting
-* `/api/auth/send-otp-sms` limits requests to **max 4 OTPs per phone number per 15 minutes**, shielding your SMS budget from spambots.
+1. Sign up on [fast2sms.com](https://www.fast2sms.com) and complete KYC + wallet recharge.
+2. Copy your **API Authorization Key** from Fast2SMS ➔ **Dev API**.
+3. **Fastest Launch Option (`FAST2SMS_ROUTE=q`):**
+   * Set `FAST2SMS_API_KEY=<your key>` and `FAST2SMS_ROUTE=q` in Render Environment Variables. Quick Transactional route sends real OTPs immediately while your TRAI DLT approval is in progress (~₹5/SMS on Quick route).
+4. **Lowest-Cost Production Option (`FAST2SMS_ROUTE=dlt` or `otp`):**
+   * Register on JIO TrueConnect / Airtel DLT (~₹0.11–₹0.25 per SMS), approve OTP template (`Your Eat.in Kodad verification OTP is {#var#}. Valid for 5 minutes.`), then set `FAST2SMS_ROUTE=dlt`, `FAST2SMS_SENDER_ID`, and `FAST2SMS_TEMPLATE_ID` in Render.
+5. **1-Click Live Test inside Admin Portal:**
+   * Open your Secret Admin Portal ➔ **⚙️ Ops, UPI, Security & Backup** ➔ **Security Monitor & Live OTP Desk** ➔ enter your phone number ➔ click **Send Test SMS**!
+   * Even if SMS balance ever runs low, OTPs remain visible strictly inside **Admin Security Monitor ➔ Live Pending OTP Support Desk**, and Kitchen/Captain partners can always use their **Partner PIN**.
 
 ---
 
-## ⚡ 4. Free 24/7 Uptime Monitoring (UptimeRobot)
+## 🎛️ 4. Everything You Control in Admin Portal (Zero Developer Needed)
 
-To know instantly if your server ever slows down:
-1. Go to [uptimerobot.com](https://uptimerobot.com) (100% Free).
-2. Click **Add New Monitor**.
-3. **Monitor Type:** `HTTP(s)`
-4. **Friendly Name:** `Eat.in Kodad Health`
-5. **URL:** `https://eatin-kodad.onrender.com/api/health`
-6. **Monitoring Interval:** `Every 5 minutes`
-7. Click **Create Monitor**.
-*UptimeRobot will ping your server 24/7. If an outage occurs, it alerts your phone immediately.*
+1. **Stores & Hubs (Tab 2):** Add/Edit/Delete restaurants, upload permanent store photos directly to MongoDB Cloud DB (`/api/images/:id`), change Open/Closed status, Partner PIN, phone, timings, category, and GPS coordinates.
+2. **Menu & Dishes (Tab 2):** Upload real dish photos from phone/PC to Cloud DB, edit price/MRP/veg/category/stock, or **Bulk Import** menus in seconds. Changes push via WebSockets to Customer & Kitchen portals immediately.
+3. **Home Banners, Cravings, Categories, Coupons & Landmarks (Tab 3 CMS):**
+   * Publish promotional hero banners (linking to any store, category, or search).
+   * Manage "What's on your mind?" craving circles, top food Categories strip, Promo Coupons (including 0-order welcome offers), and Kodad Delivery Landmarks.
+4. **Captains Fleet & Payouts (Tab 4):** Register riders, assign **Rider Security PINs**, toggle duty status, inspect completed trips & payouts.
+5. **Town Ops, UPI QR & Backup Center (Tab 6):**
+   * Configure Delivery Fee, Platform Fee, Captain Payout, Minimum Order Value, Maintenance Mode (`isServiceActive`), Announcement Ticker, Helpline numbers, UPI ID, and upload GPay / PhonePe QR images.
+   * **Download Full Backup (.json)** weekly or restore anytime with 1 click.
 
 ---
 
-## 🤝 5. Failsafe UX: Eliminating Customer Hesitation
+## ✅ 5. End-to-End Real-Time Flow Verification Checklist (Before Launch)
 
-In Kodad, if an app lags or payments decline, customers shouldn't be left confused:
-
-1. **1-Tap Emergency WhatsApp Desk:**
-   * Both in the cart drawer and in payment fallback modals, customers can tap:
-     **"💬 Or Order Instantly on WhatsApp Desk (9640103505)"**
-   * The app generates a formatted message with customer name, items, landmark, and total, opening WhatsApp directly.
-2. **Offline Detection Banner:**
-   * If mobile network drops in Kodad, a banner immediately reassures them:
-     *`⚠️ Network reconnecting... Stuck? Tap for WhatsApp Desk`*
-3. **Payment Fallback Modal:**
-   * If a customer cancels an online payment or their bank declines the UPI pin, the app prompts:
-     `[ 🛵 Switch to Cash / UPI on Delivery ]` or `[ 💬 Send via WhatsApp ]`.
-   * **Result:** You never lose an order!
+1. **Customer Portal (`/`):** New customer enters phone ➔ receives real 6-digit SMS OTP ➔ sets Kodad landmark & address ➔ browses live stores & dishes ➔ applies valid coupon ➔ places COD or verified Razorpay order ➔ receives **4-digit Delivery OTP**.
+2. **Kitchen Portal (`/restaurant.html`):** Registered restaurant logs in via Phone OTP or **Admin-assigned Partner PIN** ➔ loud KOT siren rings on incoming order ➔ accepts order (`ACCEPTED`) ➔ toggles item `In Stock` / `Out of Stock` cleanly.
+3. **Captain Portal (`/captain.html`):** Rider logs in via Phone OTP or **Rider PIN** ➔ gets loud trip alert ➔ accepts trip ➔ sees 2-stage map & pickup/drop routes ➔ marks `PICKED_UP` ➔ enters Customer's **4-digit Delivery OTP** to close `DELIVERED` (server rejects wrong OTP or spoofed delivery).
+4. **Admin Command Hub (`/hq-kodad-9640-ops`):** Receives live order siren + autonomous 15-min prep/delivery delay SLA siren + live issue/bug incident siren (`/api/system-alert`).

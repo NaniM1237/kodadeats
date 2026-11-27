@@ -9,6 +9,8 @@
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Real-time WebSocket Engine -->
+  <script src="/socket.io/socket.io.js" onerror="window.__noSocket=true;"></script>
   <!-- Canvas Confetti -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
   <style>
@@ -80,6 +82,10 @@
           <span>🔊</span>
           <span class="hidden sm:inline">Test Buzzer</span>
         </button>
+        <button onclick="reportKitchenIssueToAdmin()" title="Send Urgent Bug/Delay Alert to Admin Siren" class="bg-rose-950/70 hover:bg-rose-900 text-rose-200 text-xs font-black px-3 py-2 rounded-xl border border-rose-700/60 transition flex items-center gap-1">
+          <span>🚨</span>
+          <span class="hidden sm:inline">Alert Admin</span>
+        </button>
         <button onclick="openRestAuthModal('switch')" title="Switch Kitchen Partner" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-3 py-2 rounded-xl transition shadow-sm flex items-center gap-1.5">
           <span>⇄</span>
           <span>Switch Kitchen</span>
@@ -119,7 +125,7 @@
           <span>📱 Owner Phone OTP</span>
         </button>
         <button id="restTabPartnerBtn" onclick="switchRestModalTab('partner')" class="py-2 rounded-xl text-center text-slate-400 hover:text-white transition">
-          <span>🏪 Choose Kitchen</span>
+          <span>🔑 Partner PIN Login</span>
         </button>
       </div>
 
@@ -131,12 +137,13 @@
             <label class="text-[11px] font-bold text-slate-300 block mb-1">Owner Registered Mobile Number (+91):</label>
             <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 focus-within:border-orange-500 transition">
               <span class="text-xs font-black text-slate-400 pr-2 border-r border-slate-700">+91</span>
-              <input id="restLoginPhone" type="tel" maxlength="10" placeholder="9848011111" class="w-full pl-2 text-xs font-bold text-white bg-transparent focus:outline-none font-mono">
+              <input id="restLoginPhone" type="tel" maxlength="10" placeholder="Enter linked 10-digit number" class="w-full pl-2 text-xs font-bold text-white bg-transparent focus:outline-none font-mono">
             </div>
-            <span class="text-[10px] text-slate-400 mt-1 block">Registered partner numbers: 9848011111, 9848022222, 9848033333, etc.</span>
+            <span class="text-[10px] text-slate-400 mt-1 block">Use the mobile number linked to your kitchen by Eat.in Kodad Admin.</span>
           </div>
 
-          <button onclick="sendRestaurantOtp()" class="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-1.5">
+          <p id="restOtpErrorMsg" class="hidden text-[11px] font-bold text-rose-400"></p>
+          <button onclick="sendRestaurantOtp()" id="restSendOtpBtn" class="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-1.5">
             <span>📲</span>
             <span>Send Real 6-Digit OTP ➔</span>
           </button>
@@ -148,6 +155,7 @@
             <span class="text-xs text-slate-300 block">OTP sent to: <b id="restTargetPhoneDisplay" class="text-amber-400">+91</b></span>
             <button onclick="backToRestStep1()" class="text-[10px] text-orange-400 hover:underline font-bold mt-0.5">Change Number</button>
           </div>
+          <p id="restSmsGatewayHint" class="hidden text-[10px] text-amber-300 bg-amber-950/50 border border-amber-800/60 px-2.5 py-1.5 rounded-lg leading-relaxed"></p>
 
           <div>
             <label class="text-[11px] font-bold text-slate-300 block mb-1">Enter 6-Digit OTP:</label>
@@ -155,20 +163,43 @@
           </div>
 
           <div id="restDetectedInfo" class="bg-slate-800 p-2.5 rounded-xl border border-slate-700 text-xs text-slate-300">
-            <span>Matching Restaurant: <b id="restDetectedName" class="text-white">Kodad Biryani House</b></span>
+            <span>Matching Restaurant: <b id="restDetectedName" class="text-white">Verifying...</b></span>
           </div>
 
-          <button onclick="verifyRestaurantOtpAndLogin()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-1.5">
+          <button onclick="verifyRestaurantOtpAndLogin()" id="restVerifyOtpBtn" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-1.5">
             <span>✓</span>
             <span>Verify OTP & Open Kitchen Portal ➔</span>
           </button>
         </div>
       </div>
 
-      <!-- VIEW 2: Partner Kitchen Selector -->
+      <!-- VIEW 2: Partner PIN Login (plus Admin-Only Kitchen Switcher) -->
       <div id="restViewPartner" class="hidden space-y-3">
-        <div class="max-h-72 overflow-y-auto space-y-2 pr-1" id="restPartnerCardsContainer">
-          <!-- Populated dynamically -->
+        <div class="space-y-3 bg-slate-800/60 border border-slate-700 rounded-2xl p-3.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-300 block mb-1">Kitchen Owner Mobile Number:</label>
+            <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 focus-within:border-orange-500">
+              <span class="text-xs font-black text-slate-400 pr-2 border-r border-slate-700">+91</span>
+              <input id="restPinPhone" type="tel" maxlength="10" placeholder="10-digit registered number" class="w-full pl-2 text-xs font-bold text-white bg-transparent focus:outline-none font-mono">
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-300 block mb-1">Partner Security PIN:</label>
+            <input id="restPinInput" type="password" maxlength="20" placeholder="Enter PIN assigned by Admin" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500">
+          </div>
+          <p id="restPinErrorMsg" class="hidden text-[11px] font-bold text-rose-400"></p>
+          <button onclick="loginRestaurantWithPin()" id="restPinLoginBtn" class="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 text-white font-black py-3 rounded-xl text-xs shadow-lg transition">
+            🔑 Verify Partner PIN & Enter Kitchen ➔
+          </button>
+        </div>
+
+        <div id="restAdminQuickSwitchWrap" class="hidden space-y-2 pt-2 border-t border-slate-800">
+          <div class="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-emerald-400">
+            <span>🛡️ Owner Admin Verified: Quick Switch Kitchen</span>
+          </div>
+          <div class="max-h-56 overflow-y-auto space-y-2 pr-1" id="restPartnerCardsContainer">
+            <!-- Populated ONLY when logged-in Admin token is present -->
+          </div>
         </div>
       </div>
 
@@ -323,10 +354,10 @@
   </main>
 
   <!-- Scripts -->
-  <script src="data.js?v=3.1"></script>
-  <script src="realtime-sync.js?v=3.1"></script>
+  <script src="data.js?v=5.0"></script>
+  <script src="realtime-sync.js?v=5.0"></script>
   <script>
-    let activeRestaurantId = 'rest-1';
+    let activeRestaurantId = '';
     let currentPeriod = 'today'; // 'today', 'week', 'month', 'entire'
     let currentStatusFilter = 'ALL'; // 'ALL', 'ACTIVE', 'HANDED', 'DELIVERED'
     let sirenInterval = null;
@@ -341,38 +372,38 @@
     });
 
     function initRestaurantApp() {
-      // Check stored session
       const storedRestId = localStorage.getItem('kodadeats_restaurant_id');
+      const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('restaurant') : '';
       const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      if (storedRestId && allRests.find(r => r.id === storedRestId)) {
+      if (authToken && storedRestId && allRests.find(r => r.id === storedRestId)) {
         activeRestaurantId = storedRestId;
+        document.getElementById('restAuthModal').classList.add('hidden');
         loadRestaurantDetails();
         renderRestaurantOrders();
         renderKitchenMenu();
       } else {
-        openRestAuthModal('switch');
+        if (!authToken) localStorage.removeItem('kodadeats_restaurant_id');
+        openRestAuthModal('phone');
       }
     }
 
     function openRestAuthModal(mode = 'switch') {
       const modal = document.getElementById('restAuthModal');
       const closeBtn = document.getElementById('restModalCloseBtn');
-      const hasActive = !!localStorage.getItem('kodadeats_restaurant_id');
+      const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('restaurant') : '';
+      const hasActive = !!(authToken && localStorage.getItem('kodadeats_restaurant_id'));
       if (closeBtn) closeBtn.style.display = hasActive ? 'flex' : 'none';
-      
+
       modal.classList.remove('hidden');
       renderPartnerCards();
-      if (mode === 'phone') {
-        switchRestModalTab('phone');
-      } else {
-        switchRestModalTab('partner');
-      }
+      switchRestModalTab(mode === 'partner' ? 'partner' : 'phone');
     }
 
     function closeRestAuthModal() {
-      const hasActive = !!localStorage.getItem('kodadeats_restaurant_id');
+      const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('restaurant') : '';
+      const hasActive = !!(authToken && localStorage.getItem('kodadeats_restaurant_id'));
       if (!hasActive) {
-        alert("Please select or log into your restaurant kitchen!");
+        alert("Please verify your Kitchen Partner OTP or PIN first!");
         return;
       }
       document.getElementById('restAuthModal').classList.add('hidden');
@@ -400,43 +431,37 @@
     }
 
     function renderPartnerCards() {
+      const wrap = document.getElementById('restAdminQuickSwitchWrap');
       const container = document.getElementById('restPartnerCardsContainer');
-      if (!container) return;
+      const isAdmin = !!(window.RealtimeBus && RealtimeBus.getAuthToken && RealtimeBus.getAuthToken('admin'));
+      if (!wrap || !container) return;
+
+      if (!isAdmin) {
+        wrap.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
       const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
       if (!allRests || allRests.length === 0) {
-        container.innerHTML = `
-          <div class="p-6 rounded-2xl bg-slate-800/90 border border-slate-700 text-center space-y-3">
-            <span class="text-4xl block">🏪</span>
-            <h4 class="font-black text-sm text-white">Partner Kitchens Onboarding In Progress</h4>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              We are onboarding real Highway Dhabas, Morning Tiffin Centres & Biryani Points across Kodad.
-            </p>
-            <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
-              <a href="tel:9640103505" class="w-full sm:w-auto bg-orange-600 hover:bg-orange-500 text-white text-xs font-black px-4 py-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs">
-                <span>📞 Call Admin (9640103505)</span>
-              </a>
-              <button onclick="switchRestModalTab('phone')" class="w-full sm:w-auto bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-4 py-2 rounded-xl transition">
-                <span>Login with Mobile OTP ➔</span>
-              </button>
-            </div>
-          </div>
-        `;
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">No stores added yet. Add stores in Admin Portal.</p>`;
         return;
       }
       container.innerHTML = allRests.map(r => {
         const isCurrent = r.id === activeRestaurantId;
         return `
-          <div class="p-3.5 rounded-2xl border ${isCurrent ? 'bg-orange-950/50 border-orange-500' : 'bg-slate-800/90 border-slate-700 hover:border-slate-600'} transition flex items-center justify-between gap-3">
+          <div class="p-3 rounded-2xl border ${isCurrent ? 'bg-orange-950/50 border-orange-500' : 'bg-slate-800/90 border-slate-700 hover:border-slate-600'} transition flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-              <img src="${r.image || 'icon-192.png'}" alt="${r.name}" onerror="this.src='icon-192.png';" class="w-12 h-12 rounded-xl object-cover border border-slate-700 shrink-0 shadow-xs bg-slate-900">
+              <img src="${esc(r.image || 'icon-192.png')}" alt="${esc(r.name)}" onerror="this.src='icon-192.png';" class="w-11 h-11 rounded-xl object-cover border border-slate-700 shrink-0 shadow-xs bg-slate-900">
               <div class="min-w-0">
-                <h4 class="font-black text-sm text-white truncate">${r.name}</h4>
-                <p class="text-[11px] text-slate-300">Owner: <b class="text-amber-400">${r.ownerName || 'Partner'}</b> • +91 ${r.phone}</p>
-                <p class="text-[10px] text-slate-400 truncate mt-0.5">${r.location || 'Kodad'} • <span class="text-amber-300">${r.cuisine || 'Authentic Food'}</span></p>
+                <h4 class="font-black text-xs text-white truncate">${esc(r.name)}</h4>
+                <p class="text-[10px] text-slate-300 truncate">${esc(r.ownerName || 'Partner')} • +91 ${esc(r.phone)}</p>
               </div>
             </div>
-            <button onclick="selectRestaurant('${r.id}')" class="${isCurrent ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-orange-600 hover:bg-orange-500'} text-white text-xs font-black px-3 py-2 rounded-xl transition shrink-0">
-              ${isCurrent ? '✓ Active' : 'Login ➔'}
+            <button onclick="selectRestaurant('${esc(r.id)}')" class="${isCurrent ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-orange-600 hover:bg-orange-500'} text-white text-[11px] font-black px-3 py-1.5 rounded-xl transition shrink-0">
+              ${isCurrent ? '✓ Active' : 'Switch ➔'}
             </button>
           </div>
         `;
@@ -453,32 +478,52 @@
       if (typeof confetti === 'function') confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
     }
 
-    function sendRestaurantOtp() {
+    async function sendRestaurantOtp() {
       const phoneInput = document.getElementById('restLoginPhone');
+      const errEl = document.getElementById('restOtpErrorMsg');
+      const hintEl = document.getElementById('restSmsGatewayHint');
+      const btn = document.getElementById('restSendOtpBtn');
       const cleanPhone = (phoneInput.value || '').replace(/\D/g, '').slice(-10);
 
-      if (cleanPhone.length < 10) {
-        alert("Please enter a valid 10-digit mobile number!");
+      if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+      if (cleanPhone.length !== 10) {
+        if (errEl) { errEl.textContent = "Please enter a valid 10-digit mobile number."; errEl.classList.remove('hidden'); }
         return;
       }
 
-      pendingRestPhone = cleanPhone;
-      const otpCode = RealtimeBus.generateOtp(cleanPhone);
-      RealtimeBus.showOtpBanner(cleanPhone, otpCode);
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Sending Real OTP...</span>'; }
+      try {
+        const res = await RealtimeBus.generateOtp(cleanPhone);
+        if (!res || !res.success) {
+          if (errEl) { errEl.textContent = res?.message || "Could not send OTP right now."; errEl.classList.remove('hidden'); }
+          return;
+        }
 
-      // Check matching restaurant
-      const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      const match = allRests.find(r => r.phone === cleanPhone);
-      const nameEl = document.getElementById('restDetectedName');
-      if (match) {
-        nameEl.textContent = `${match.name} (${match.ownerName || 'Partner'})`;
-      } else {
-        nameEl.textContent = `Partner Kitchen (Owner: ${cleanPhone})`;
+        pendingRestPhone = cleanPhone;
+        const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+        const match = allRests.find(r => (r.phone || '').replace(/\D/g, '').slice(-10) === cleanPhone);
+        const nameEl = document.getElementById('restDetectedName');
+        if (match) {
+          nameEl.textContent = `${match.name} (${match.ownerName || 'Partner'})`;
+        } else {
+          nameEl.textContent = `Kitchen Verification (+91 ${cleanPhone})`;
+        }
+
+        if (hintEl) {
+          if (!res.smsGatewayConfigured && !res.smsDelivered) {
+            hintEl.textContent = '⚠️ Live SMS gateway pending — check Admin Live OTP Desk or use your Partner PIN.';
+            hintEl.classList.remove('hidden');
+          } else {
+            hintEl.classList.add('hidden');
+          }
+        }
+
+        document.getElementById('restTargetPhoneDisplay').textContent = `+91 ${cleanPhone}`;
+        document.getElementById('restOtpStep1').classList.add('hidden');
+        document.getElementById('restOtpStep2').classList.remove('hidden');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<span>📲</span><span>Send Real 6-Digit OTP ➔</span>'; }
       }
-
-      document.getElementById('restTargetPhoneDisplay').textContent = `+91 ${cleanPhone}`;
-      document.getElementById('restOtpStep1').classList.add('hidden');
-      document.getElementById('restOtpStep2').classList.remove('hidden');
     }
 
     function backToRestStep1() {
@@ -486,46 +531,70 @@
       document.getElementById('restOtpStep1').classList.remove('hidden');
     }
 
-    function verifyRestaurantOtpAndLogin() {
+    async function verifyRestaurantOtpAndLogin() {
       const otp = document.getElementById('restOtpInput').value.trim();
-      const res = RealtimeBus.verifyOtp(pendingRestPhone, otp);
-
-      if (!res.success) {
-        alert(res.message || "Incorrect or expired OTP! Please try again.");
+      const btn = document.getElementById('restVerifyOtpBtn');
+      if (otp.length < 4) {
+        alert("Enter the 6-digit OTP!");
         return;
       }
 
-      // Find matching restaurant by phone or register a dynamic partner
-      const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      let match = allRests.find(r => r.phone === pendingRestPhone);
-      if (!match) {
-        match = {
-          id: 'rest-' + pendingRestPhone,
-          name: 'Partner Kitchen (' + pendingRestPhone.slice(-4) + ')',
-          cuisine: 'Multi-Cuisine',
-          location: 'Kodad',
-          ownerName: 'Kitchen Partner',
-          phone: pendingRestPhone,
-          rating: 4.8,
-          deliveryTime: '25-30 mins',
-          distance: '1.2 km',
-          badge: 'Verified Kitchen',
-          image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=500&auto=format&fit=crop&q=60',
-          lat: 17.0015,
-          lng: 79.9660
-        };
-        if (window.RealtimeBus && RealtimeBus.saveRestaurant) {
-          RealtimeBus.saveRestaurant(match);
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Verifying with Server...</span>'; }
+      try {
+        const res = await RealtimeBus.verifyOtp(pendingRestPhone, otp, { role: 'restaurant' });
+        if (!res || !res.success) {
+          alert(res?.message || "Incorrect or expired OTP, or phone not linked to any kitchen!");
+          return;
         }
+        const restId = res.restId || (res.restaurant && res.restaurant.id);
+        if (!restId) {
+          alert("No linked restaurant found for this account. Contact Eat.in Kodad Admin.");
+          return;
+        }
+        selectRestaurant(restId);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<span>✓</span><span>Verify OTP & Open Kitchen Portal ➔</span>'; }
+      }
+    }
+
+    async function loginRestaurantWithPin() {
+      const cleanPhone = (document.getElementById('restPinPhone')?.value || '').replace(/\D/g, '').slice(-10);
+      const pin = (document.getElementById('restPinInput')?.value || '').trim();
+      const errEl = document.getElementById('restPinErrorMsg');
+      const btn = document.getElementById('restPinLoginBtn');
+
+      if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+      if (cleanPhone.length !== 10 || !pin) {
+        if (errEl) { errEl.textContent = "Enter your 10-digit owner mobile number and Partner PIN."; errEl.classList.remove('hidden'); }
+        return;
       }
 
-      selectRestaurant(match.id);
+      if (btn) { btn.disabled = true; btn.textContent = 'Verifying PIN...'; }
+      try {
+        const res = await RealtimeBus.loginWithPartnerPin({ phone: cleanPhone, pin, role: 'restaurant' });
+        if (!res || !res.success) {
+          if (errEl) { errEl.textContent = res?.message || "Invalid mobile number or Partner PIN."; errEl.classList.remove('hidden'); }
+          return;
+        }
+        const restId = res.restId || (res.restaurant && res.restaurant.id);
+        if (!restId) {
+          if (errEl) { errEl.textContent = "No kitchen linked to this PIN."; errEl.classList.remove('hidden'); }
+          return;
+        }
+        selectRestaurant(restId);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify Partner PIN & Enter Kitchen ➔'; }
+      }
     }
 
     function handleRestaurantLogout() {
-      if (confirm("Do you want to switch or log out of this Kitchen dashboard?")) {
+      if (confirm("Do you want to log out of this Kitchen dashboard?")) {
         localStorage.removeItem('kodadeats_restaurant_id');
-        openRestAuthModal('partner');
+        if (window.RealtimeBus && RealtimeBus.setAuthToken) {
+          RealtimeBus.setAuthToken('restaurant', '');
+        }
+        activeRestaurantId = '';
+        openRestAuthModal('phone');
       }
     }
 
@@ -1076,6 +1145,23 @@
       renderKitchenMenu();
     }
 
+    async function reportKitchenIssueToAdmin() {
+      const msg = prompt('Describe kitchen delay, stock issue, or app bug (triggers loud Admin Siren):');
+      if (!msg || !msg.trim()) return;
+      const restName = document.getElementById('restHeaderName')?.textContent || activeRestaurantId || 'Kitchen';
+      const res = await RealtimeBus.reportSystemIssue({
+        source: `Kitchen (${restName})`,
+        severity: 'URGENT',
+        title: 'Kitchen Reported Issue',
+        message: msg.trim()
+      });
+      if (res && res.success) {
+        alert('✅ Urgent Alert sent to Eat.in Admin Portal!');
+      } else {
+        alert('Alert failed — please log in or call Admin helpline.');
+      }
+    }
+
     function initRestaurantRealtime() {
       RealtimeBus.on((event) => {
         if (event.type === 'ORDER_PLACED' && event.payload && event.payload.restaurant && event.payload.restaurant.id === activeRestaurantId) {
@@ -1090,8 +1176,9 @@
           renderPartnerCards();
           renderKitchenMenu();
         }
-        // Live Menu updates from Admin
-        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED') {
+        // Live Menu updates & dynamic catalog sync from Admin
+        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED' || event.type === 'CATALOG_UPDATED' || event.type === 'CONFIG_UPDATED') {
+          loadRestaurantDetails();
           renderRestaurantOrders();
           renderKitchenMenu();
         }

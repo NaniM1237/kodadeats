@@ -26,6 +26,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- Razorpay Standard Checkout Library (Requirement 8) -->
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="/socket.io/socket.io.js" onerror="window.__noSocket=true;"></script>
 
   <style>
     body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
@@ -339,9 +340,9 @@
           </button>
 
           <!-- 24/7 Helpline Link -->
-          <a href="tel:9640103505" title="Call Kodad Helpline" class="hidden sm:flex items-center gap-1 text-[11px] font-bold text-slate-600 hover:text-orange-600 transition">
+          <a id="headerHelplineLink" href="tel:9640103505" title="Call Kodad Helpline" class="hidden sm:flex items-center gap-1 text-[11px] font-bold text-slate-600 hover:text-orange-600 transition">
             <span>📞</span>
-            <span>Helpline: 9640103505</span>
+            <span id="headerHelplineText">Helpline: 9640103505</span>
           </a>
 
           <!-- Profile / Login Avatar Pill -->
@@ -624,6 +625,12 @@
     <button onclick="document.getElementById('adminTownNoticeBanner').classList.add('hidden')" class="text-slate-900 hover:text-black font-black text-xs px-2 py-0.5 rounded-lg bg-black/10">✕</button>
   </div>
 
+  <!-- ================= SERVICE MAINTENANCE PAUSED BANNER ================= -->
+  <div id="servicePausedBanner" class="hidden bg-rose-700 text-white px-4 py-2.5 text-xs font-black shadow-md flex items-center justify-center gap-2 z-40 sticky top-14 border-b border-rose-900">
+    <span class="text-base">⏸️</span>
+    <span>Ordering is temporarily paused by Eat.in Kodad Admin for maintenance. Browse menus — checkouts resume shortly!</span>
+  </div>
+
   <!-- ================= 1-TAP PWA INSTALL BANNER (Direct Download & Install) ================= -->
   <div id="pwaInstallBanner" class="hidden fixed top-3 inset-x-3 sm:inset-x-auto sm:right-3 z-[60] max-w-sm bg-gradient-to-r from-slate-950 via-slate-900 to-orange-950 text-white p-3.5 rounded-2xl shadow-2xl border border-orange-500/50 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4">
     <div class="flex items-center gap-2.5">
@@ -868,6 +875,43 @@
                 </div>
                 <input type="radio" name="paymentOptionRadio" value="RAZORPAY" class="accent-orange-600 w-4 h-4">
               </div>
+
+              <!-- Option 3: Direct UPI Scan & Pay (Admin GPay / PhonePe QR Codes) -->
+              <div onclick="selectPaymentMethodOption('UPI_QR')" id="paymentOptionCardUpiQr" class="p-4 rounded-2xl border border-slate-200 hover:border-orange-400 bg-white cursor-pointer transition shadow-xs space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-xl shrink-0">
+                      📱
+                    </div>
+                    <div>
+                      <div class="flex items-center gap-1.5">
+                        <h5 class="font-black text-xs text-slate-900">Direct UPI QR (GPay / PhonePe)</h5>
+                        <span class="bg-purple-100 text-purple-800 text-[9px] font-black px-1.5 py-0.2 rounded">Zero Fee</span>
+                      </div>
+                      <p class="text-[10px] text-slate-500 mt-0.5">Scan Eat.in official QR & enter 12-digit UTR/Ref</p>
+                    </div>
+                  </div>
+                  <input type="radio" name="paymentOptionRadio" value="UPI_QR" class="accent-orange-600 w-4 h-4">
+                </div>
+
+                <div id="directUpiQrBox" class="hidden pt-2 border-t border-slate-200 space-y-2.5" onclick="event.stopPropagation()">
+                  <div class="grid grid-cols-2 gap-2 text-center">
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                      <span class="text-[10px] font-black text-blue-700 block mb-1">GPay QR</span>
+                      <img id="checkoutGpayQrImg" src="upi-gpay-qr.jpg" onerror="this.style.display='none'" class="w-24 h-24 mx-auto rounded-lg object-cover border">
+                    </div>
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                      <span class="text-[10px] font-black text-purple-700 block mb-1">PhonePe QR</span>
+                      <img id="checkoutPhonepeQrImg" src="upi-phonepe-qr.jpg" onerror="this.style.display='none'" class="w-24 h-24 mx-auto rounded-lg object-cover border">
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between bg-slate-100 px-3 py-1.5 rounded-xl text-[11px]">
+                    <span class="font-bold text-slate-700 truncate">UPI: <b id="checkoutUpiIdText" class="font-mono text-slate-900">manda.nani07-2@okaxis</b></span>
+                    <button type="button" onclick="openDirectUpiApp()" class="bg-purple-600 hover:bg-purple-700 text-white font-black px-2.5 py-1 rounded-lg text-[10px] shrink-0">Open UPI App ➔</button>
+                  </div>
+                  <input id="directUpiRefInput" type="text" maxlength="24" placeholder="Enter 12-digit UPI Transaction / UTR ID after paying" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold focus:outline-none focus:border-purple-500">
+                </div>
+              </div>
             </div>
 
             <!-- Razorpay Payment Methods Logos -->
@@ -906,7 +950,7 @@
           >
             <span>💬</span>
             <span>Or Order Instantly on WhatsApp Desk</span>
-            <span class="text-[10px] bg-emerald-800/60 px-1.5 py-0.5 rounded text-white font-mono">9640103505</span>
+            <span id="whatsappCheckoutHelplineBadge" class="text-[10px] bg-emerald-800/60 px-1.5 py-0.5 rounded text-white font-mono">9640103505</span>
           </button>
 
           <p class="text-[10px] text-center text-slate-400">
@@ -1056,13 +1100,17 @@
           <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
             <span class="text-xs font-black text-slate-800 block">Need Help or Delivery Support?</span>
             <div class="flex gap-2">
-              <a href="tel:9640103505" class="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-black text-xs py-2 rounded-xl text-center shadow-xs">
+              <a id="drawerHelplineCallBtn" href="tel:9640103505" class="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-black text-xs py-2 rounded-xl text-center shadow-xs">
                 📞 Call 9640103505
               </a>
-              <a href="https://wa.me/919640103505?text=Hi%20Eat.in,%20I%20need%20help%20with%20my%20order" target="_blank" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-2 rounded-xl text-center shadow-xs">
+              <a id="drawerHelplineWaBtn" href="https://wa.me/919640103505?text=Hi%20Eat.in,%20I%20need%20help%20with%20my%20order" target="_blank" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-2 rounded-xl text-center shadow-xs">
                 💬 WhatsApp
               </a>
             </div>
+            <button onclick="reportCustomerIssuePrompt()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black text-[11px] py-2 rounded-xl transition flex items-center justify-center gap-1.5">
+              <span>🚨</span>
+              <span>Report Delay / App Issue to Admin Siren</span>
+            </button>
           </div>
         </div>
 
@@ -1162,18 +1210,11 @@
         </div>
       </div>
 
-      <!-- VIEW 2: CUSTOMER AUTH FLOW -->
+      <!-- VIEW 2: CUSTOMER AUTH FLOW (Clean Mobile + Real OTP Gate) -->
       <div id="authCustomerView" class="hidden space-y-4">
-        <!-- Top Switcher Row -->
-        <div class="flex items-center justify-between">
-          <button onclick="switchAuthView('selector')" class="text-xs text-slate-500 hover:text-slate-800 font-bold flex items-center gap-1">
-            <span>←</span> Back to Portals
-          </button>
-          <div class="flex gap-1">
-            <button class="bg-orange-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg">🛍️ Customer</button>
-            <button onclick="switchAuthView('captain')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🛵 Captain</button>
-            <button onclick="switchAuthView('restaurant')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🍳 Kitchen</button>
-          </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-400 font-bold">
+          <span>📱 Quick & Secure Mobile Verification</span>
+          <span class="text-emerald-600">🔒 Encrypted</span>
         </div>
 
         <!-- Customer Step 1: Mobile -->
@@ -1415,8 +1456,8 @@
   </div>
 
   <!-- Realtime Bus & Data Script Dependencies -->
-  <script src="data.js?v=3.1"></script>
-  <script src="realtime-sync.js?v=3.1"></script>
+  <script src="data.js?v=5.0"></script>
+  <script src="realtime-sync.js?v=5.0"></script>
 
   <!-- ================= MAIN APP SCRIPT ================= -->
   <script>
@@ -1497,35 +1538,19 @@
 
     let selectedCravingQuery = null;
 
-    // 2. Interactive "What's on your mind?" Left-to-Right Food Showcase (Zomato/Swiggy Style)
+    // 2. Interactive "What's on your mind?" Left-to-Right Food Showcase (Dynamic from Admin CMS)
     function renderCravingsShowcase() {
       const track = document.getElementById('cravingsScrollTrack');
       if (!track) return;
 
-      const cravings = KODAD_DATA.cravingsShowcase || [
-        { id: 'c-chicken-biryani', name: 'Chicken Biryanis', query: 'chicken biryani', image: 'chicken-dum-biryani.jpg', time: '15-20 min', tag: '6 Dishes' },
-        { id: 'c-mutton-biryani', name: 'Mutton Biryanis', query: 'mutton biryani', image: 'https://images.openai.com/static-rsc-4/UwVr0t9j2FuZW2lEcAP1sbmPkUq2kKSxlPON_JaeCejX2jscdqbM7mSTtrIA7wBbxUgMO9-RPx5s-Pq21cJYmwx0Ez-r8kYuRnNoioXZMF7LuIEeBdBKXY6BAqiXA9rFRKPCVaagQzNqFxDKdOXSpx1QzjtMuY1xoQS73RKBVr0?purpose=inline', time: '20-25 min', tag: '8 Dishes' },
-        { id: 'c-seafood-biryani', name: 'Seafood Biryanis', query: 'seafood biryani', image: 'https://images.openai.com/static-rsc-4/o41ho4JMhkKqyJbk5ty4B_YiV8RAbZdf4_M5CdjNY33thrM6-DXsiHukC2lLoGtVqeAmP9QFGD6giwCpYVmLV8n-wAGdiuM97OQfL0An8GpvQqpxynVz1lbiFOzieFzGwYMNiIloRmK5RKB6pwsaoBCFh2tiLEaBCyY-wa-miro?purpose=inline', time: '15-20 min', tag: '10 Dishes' },
-        { id: 'c-chicken-starters', name: 'Chicken Starters', query: 'chicken starter', image: 'https://images.openai.com/static-rsc-4/yQswWPb1MF9IClbAc7VLWgotqaK_Mrvrewz03nQTs3ejUOF6o6W_EcRSeqnRUN-x_hi6SpEHH47Gb1QnoQMqlHhvK0M0IemOWAHd0qiUJpFk41yWBdNDtwaoe5Kg3aTs1by50XoJ5pRCMGJ0wM8e4l9RBswPQs5I3ePffSLjYK4?purpose=inline', time: '15-20 min', tag: '6 Dishes' },
-        { id: 'c-mutton-starters', name: 'Mutton Starters', query: 'mutton starter', image: 'https://images.openai.com/static-rsc-4/MCwaJReDNJjkanuYlbcPwi7Gy14dpjs9erLWRvStnriBVG4xKfwAqiyWN5EBvR01yhMr7TuoIOJW3QiV2xiQX-P57mnx7vlU86gOxaHaMjajJ3ei2QKJ_MSgwcX0Sb5i53eL5vlhZYbn6FRFG_sFXpRfro0gYW-EWePw5dC8L4?purpose=inline', time: '15-20 min', tag: '5 Dishes' },
-        { id: 'c-chicken-curries', name: 'Chicken Curries', query: 'chicken curry', image: 'https://images.openai.com/static-rsc-4/_BJBwKGp_29Wynx4Hcoz6rsZ4cvb-p-PdqkFl7r_dWIES8uuoVjJVCaC-DRFKl5VNbWdXAOcCSjLNrPGZu9gdAJkOxFZi4nuMcWcx5TGG6JnnAmvUpXdvgkhCskXhmoTXXcenLM-LrUBU_pxpE3OnpqCHWVaGWQvEM9J2wZFTns?purpose=inline', time: '15-20 min', tag: '6 Dishes' },
-        { id: 'c-mutton-curries', name: 'Mutton Curries', query: 'mutton curry', image: 'https://images.openai.com/static-rsc-4/iZ7nZXmpH4mQ5ItNnMRaxyDaAWoVwAuW_iH1Nmn2Yrjd7COj_NHCZKfR34mRfsXPBPkI20dZZvQi4_Rh8nUOa_3Tr-ausUDkLb-UMuQIordRSL9MTn8qv5adIa-Sfo608rtfjYkzD5Tt5K3Bfx-N0_fsYCRNsgrQG_M6Mmcc9So?purpose=inline', time: '20-25 min', tag: '9 Dishes' },
-        { id: 'c-fish-prawns', name: 'Fish & Prawns', query: 'fish prawns', image: 'https://images.openai.com/static-rsc-4/bAR-yl803-lPbITJmDND8qyXWBTrYLpMvoZxj3guVJVE1spDtZNRBY8qgEOT6JeKRGV6QXP-pQoJ2w188GwEUn4Pl_2eJLCamLrus9FLnkYsCwIS3Ugy0mDm9IknSBNt9SlWOWqtwivRaofoxfWtxwEoArPVHLIlnvezuv0aR5Q?purpose=inline', time: '15-20 min', tag: '6 Dishes' },
-        { id: 'c-egg-varieties', name: 'Egg Varieties', query: 'egg variety', image: 'https://images.openai.com/static-rsc-4/Q-eZeUKXHfGnewrQF7JIQ3faFrPOqtPcXQ8GLJqPeLJCl8H1G-871dT4IYSrK8DC1icLe7kAy7Xg1ibZAh1sl8VGQUeYxcZKYN2JN1AO5tuM2wV06Je4ISlwPWqxcrp8okeftM082H84204x_gl0e4WJcchxTPWnLCD8jedlV3U?purpose=inline', time: '10-15 min', tag: '8 Dishes' },
-        { id: 'c-special-nonveg', name: 'Special Non-Veg', query: 'special non-veg', image: 'https://images.openai.com/static-rsc-4/Z73vCsTt34QdpwnWB8uxr3v7U_RMCPd3mypsdw0YuMjoirIcAAaaV7LnqF0u3DiIiR8GoUnadgkB-VeGDN89gg9Y-jbNc5nG8NrofVy1WrIxfIaEJZLjD1mZNNfn1g_jyQvTCr-MN45-T0g2hS57CUKBZy8kHO4SmZwtuufSv2I?purpose=inline', time: '15-20 min', tag: '8 Dishes' },
-        { id: 'c-talakaya', name: 'Talakaya Kura', query: 'talakaya', image: 'talakaya-curry.jpg', time: '15-20 min', tag: 'Kodad Legendary' },
-        { id: 'c-prawns', name: 'Prawns Biryani', query: 'prawn', image: 'prawns-biryani.jpg', time: '15-20 min', tag: 'Fresh Coastal' },
-        { id: 'c-mandi', name: 'Arabian Mandi', query: 'mandi', image: 'https://plus.unsplash.com/premium_photo-1703417465970-e1b71f697cc4?w=300&auto=format&fit=crop&q=80', time: '20-25 min', tag: 'Royal Feast' },
-        { id: 'c-tiffins', name: 'Ghee Dosa & Tiffins', query: 'dosa', image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=300&auto=format&fit=crop&q=80', time: '10-15 min', tag: 'Crispy' },
-        { id: 'c-dhaba', name: 'Dhaba Rotis & Curries', query: 'roti', image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=300&auto=format&fit=crop&q=80', time: '20-25 min', tag: 'Highway Dhaba' },
-        { id: 'c-cakes', name: 'Cakes & Bakery', query: 'cake', image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=300&auto=format&fit=crop&q=80', time: '15 min', tag: 'Sweet' }
-      ];
+      const cravings = (window.RealtimeBus && RealtimeBus.getCravings) ? RealtimeBus.getCravings() : (KODAD_DATA.cravingsShowcase || []);
+      const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
-      track.innerHTML = cravings.map(c => {
+      track.innerHTML = cravings.map((c, idx) => {
         const isSelected = selectedCravingQuery === c.query;
         return `
           <button 
-            onclick="selectCravingFilter('${c.query}', '${c.name}', '${c.time}', '${c.tag}')"
+            onclick="selectCravingByIdx(${idx})"
             class="shrink-0 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl transition group focus:outline-none ${
               isSelected ? 'scale-105' : 'hover:scale-102'
             }"
@@ -1533,19 +1558,25 @@
             <div class="w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden p-0.5 bg-gradient-to-tr ${
               isSelected ? 'from-orange-600 to-rose-500 ring-3 ring-orange-500/30' : 'from-orange-400 to-amber-300'
             } shadow-md group-hover:shadow-lg transition">
-              <img src="${c.image}" alt="${c.name}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=300&auto=format&fit=crop&q=80';" class="w-full h-full object-cover rounded-full group-hover:scale-110 transition duration-300">
+              <img src="${esc(c.image)}" alt="${esc(c.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=300&auto=format&fit=crop&q=80';" class="w-full h-full object-cover rounded-full group-hover:scale-110 transition duration-300">
             </div>
             <span class="text-[11px] font-black ${
               isSelected ? 'text-orange-600' : 'text-slate-800'
             } text-center whitespace-nowrap group-hover:text-orange-600 transition max-w-[85px] truncate">
-              ${c.name}
+              ${esc(c.name)}
             </span>
             <span class="text-[9px] font-extrabold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded-full border border-slate-200">
-              ⚡ ${c.time}
+              ⚡ ${esc(c.time)}
             </span>
           </button>
         `;
       }).join('');
+    }
+
+    function selectCravingByIdx(idx) {
+      const cravings = (window.RealtimeBus && RealtimeBus.getCravings) ? RealtimeBus.getCravings() : (KODAD_DATA.cravingsShowcase || []);
+      const c = cravings[idx];
+      if (c) selectCravingFilter(c.query, c.name, c.time, c.tag);
     }
 
     function scrollCravingsTrack(offset) {
@@ -1647,31 +1678,33 @@
       handleSearch('');
     }
 
-    // 4. Promo Carousel for Restaurant Ads (Requirement 5)
+    // 4. Promo Carousel for Restaurant Ads (Dynamic from Admin CMS)
     function renderPromoCarousel() {
       const track = document.getElementById('carouselTrack');
       const dots = document.getElementById('carouselDots');
-      if (!track || !KODAD_DATA.banners) return;
+      const banners = (window.RealtimeBus && RealtimeBus.getBanners) ? RealtimeBus.getBanners() : (KODAD_DATA.banners || []);
+      if (!track || !banners) return;
 
-      track.innerHTML = KODAD_DATA.banners.map((b, i) => `
-        <div class="w-full flex-shrink-0 bg-gradient-to-r ${b.bgGradient} p-5 sm:p-6 text-white flex flex-col justify-between min-h-[140px] sm:min-h-[160px]">
-          <div>
+      track.innerHTML = banners.map((b, i) => `
+        <div class="relative w-full flex-shrink-0 bg-gradient-to-r ${b.bgGradient || 'from-orange-600 to-amber-600'} p-5 sm:p-6 text-white flex flex-col justify-between min-h-[140px] sm:min-h-[160px] overflow-hidden">
+          ${b.image ? `<img src="${RealtimeBus.escapeHtml(b.image)}" alt="" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none">` : ''}
+          <div class="relative z-10">
             <span class="inline-block bg-white/20 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider backdrop-blur-xs mb-1.5">
-              ${b.badge}
+              ${RealtimeBus.escapeHtml(b.badge)}
             </span>
-            <h3 class="text-base sm:text-xl font-black drop-shadow-xs">${b.title}</h3>
-            <p class="text-xs text-white/90 font-medium max-w-md line-clamp-2 mt-1">${b.subtitle}</p>
+            <h3 class="text-base sm:text-xl font-black drop-shadow-xs">${RealtimeBus.escapeHtml(b.title)}</h3>
+            <p class="text-xs text-white/90 font-medium max-w-md line-clamp-2 mt-1">${RealtimeBus.escapeHtml(b.subtitle)}</p>
           </div>
-          <div class="mt-3">
-            <button onclick="handleBannerAction('${b.actionType}', '${b.categoryId || ''}')" class="bg-white text-slate-900 hover:bg-orange-50 font-black text-xs px-4 py-2 rounded-xl transition shadow-md active:scale-95">
-              ${b.actionText} ➔
+          <div class="relative z-10 mt-3">
+            <button onclick="handleBannerAction('${RealtimeBus.escapeHtml(b.actionType)}', '${RealtimeBus.escapeHtml(b.actionType === 'store' ? (b.storeId || '') : (b.categoryId || ''))}')" class="bg-white text-slate-900 hover:bg-orange-50 font-black text-xs px-4 py-2 rounded-xl transition shadow-md active:scale-95">
+              ${RealtimeBus.escapeHtml(b.actionText)} ➔
             </button>
           </div>
         </div>
       `).join('');
 
       if (dots) {
-        dots.innerHTML = KODAD_DATA.banners.map((_, i) => `
+        dots.innerHTML = banners.map((_, i) => `
           <button onclick="setCarouselSlide(${i})" class="w-2 h-2 rounded-full transition-all ${i === 0 ? 'bg-orange-600 w-5' : 'bg-slate-300'}"></button>
         `).join('');
       }
@@ -1690,12 +1723,16 @@
     }
 
     function nextCarouselSlide() {
-      currentBannerIdx = (currentBannerIdx + 1) % KODAD_DATA.banners.length;
+      const banners = (window.RealtimeBus && RealtimeBus.getBanners) ? RealtimeBus.getBanners() : (KODAD_DATA.banners || []);
+      if (banners.length === 0) return;
+      currentBannerIdx = (currentBannerIdx + 1) % banners.length;
       setCarouselSlide(currentBannerIdx);
     }
 
     function prevCarouselSlide() {
-      currentBannerIdx = (currentBannerIdx - 1 + KODAD_DATA.banners.length) % KODAD_DATA.banners.length;
+      const banners = (window.RealtimeBus && RealtimeBus.getBanners) ? RealtimeBus.getBanners() : (KODAD_DATA.banners || []);
+      if (banners.length === 0) return;
+      currentBannerIdx = (currentBannerIdx - 1 + banners.length) % banners.length;
       setCarouselSlide(currentBannerIdx);
     }
 
@@ -1705,8 +1742,13 @@
     }
 
     function handleBannerAction(type, arg) {
+      const settings = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : {};
+      const phone = settings.helplinePrimary || '9640103505';
       if (type === 'call') {
-        window.location.href = 'tel:9640103505';
+        window.location.href = `tel:${phone}`;
+      } else if (type === 'store' && arg) {
+        const rest = (RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : []).find(r => r.id === arg);
+        selectStoreFilter(arg, rest ? rest.name : 'Store');
       } else if (type === 'category') {
         filterCategory(arg || 'all');
       } else if (type === 'coupons') {
@@ -1742,12 +1784,13 @@
       applyFilters();
     }
 
-    // 6. Categories Registry (Requirement 2)
+    // 6. Categories Registry (Dynamic from Admin CMS)
     function renderCategories() {
       const container = document.getElementById('categoryContainer');
-      if (!container || !KODAD_DATA.categories) return;
+      const categories = (window.RealtimeBus && RealtimeBus.getCategories) ? RealtimeBus.getCategories() : (KODAD_DATA.categories || []);
+      if (!container || !categories) return;
 
-      container.innerHTML = KODAD_DATA.categories.map(c => {
+      container.innerHTML = categories.map(c => {
         const isSelected = selectedCategory === c.id;
         return `
           <button 
@@ -1805,10 +1848,11 @@
         list = list.filter(r => r.isVeg === false);
       }
 
+      const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
       const heading = document.getElementById('storesSectionHeading');
       const clearBtn = document.getElementById('clearStoreFilterBtn');
       if (selectedRestaurantId) {
-        if (heading) heading.innerHTML = `<span>🍽️</span><span>Active Kitchen: ${selectedRestaurantName}</span>`;
+        if (heading) heading.innerHTML = `<span>🍽️</span><span>Active Kitchen: ${esc(selectedRestaurantName)}</span>`;
         if (clearBtn) clearBtn.classList.remove('hidden');
         grid.classList.add('hidden'); // Collapse other stores to focus entirely on this restaurant
       } else {
@@ -1834,9 +1878,9 @@
         const isSelected = r.id === selectedRestaurantId;
 
         return `
-          <div onclick="selectStoreFilter('${r.id}', '${r.name}')" class="bg-white rounded-3xl overflow-hidden border ${isSelected ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-slate-200'} hover:border-orange-400 hover:shadow-lg transition cursor-pointer flex flex-col justify-between group ${!isOpen ? 'opacity-75 bg-slate-50/50' : ''}">
+          <div onclick="selectStoreFilter('${esc(r.id)}')" class="bg-white rounded-3xl overflow-hidden border ${isSelected ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-slate-200'} hover:border-orange-400 hover:shadow-lg transition cursor-pointer flex flex-col justify-between group ${!isOpen ? 'opacity-75 bg-slate-50/50' : ''}">
             <div class="relative h-40 overflow-hidden bg-slate-100">
-              <img src="${r.image}" alt="${r.name}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80';" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300 ${!isOpen ? 'grayscale-[40%]' : ''}">
+              <img src="${esc(r.image)}" alt="${esc(r.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80';" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300 ${!isOpen ? 'grayscale-[40%]' : ''}">
               
               <!-- Live Open / Closed Badge (Requirement 2) -->
               <span class="absolute top-2.5 left-2.5 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1 ${
@@ -1849,28 +1893,28 @@
               <!-- Timings Badge -->
               <div class="absolute bottom-2 left-2 bg-black/75 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1">
                 <span>⏰</span>
-                <span>${r.timings || '10:00 AM - 10:30 PM'}</span>
+                <span>${esc(r.timings || '10:00 AM - 10:30 PM')}</span>
               </div>
 
               <!-- Distance Badge -->
               <div class="absolute bottom-2 right-2 bg-black/75 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-lg">
-                📍 ${r.distance || '1.0 km'}
+                📍 ${esc(r.distance || '1.0 km')}
               </div>
             </div>
 
             <div class="p-3.5 flex-1 flex flex-col justify-between">
               <div>
                 <div class="flex items-start justify-between gap-1.5">
-                  <h4 class="font-black text-sm text-slate-900 group-hover:text-orange-600 transition leading-snug">${r.name}</h4>
+                  <h4 class="font-black text-sm text-slate-900 group-hover:text-orange-600 transition leading-snug">${esc(r.name)}</h4>
                   <span class="bg-emerald-700 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shrink-0">
-                    ★ ${r.rating || 4.8}
+                    ★ ${esc(r.rating || 4.8)}
                   </span>
                 </div>
-                <p class="text-[11px] text-slate-500 mt-0.5 truncate">${r.cuisine || 'Kodad Specialty'}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5 truncate">${esc(r.cuisine || 'Kodad Specialty')}</p>
                 <p class="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
-                  <span>📍 ${r.location || 'Kodad'}</span>
+                  <span>📍 ${esc(r.location || 'Kodad')}</span>
                   <span>•</span>
-                  <span>⏱️ ${r.deliveryTime || '20 mins'}</span>
+                  <span>⏱️ ${esc(r.deliveryTime || '20 mins')}</span>
                 </p>
               </div>
 
@@ -1885,8 +1929,10 @@
     }
 
     function selectStoreFilter(restId, restName) {
+      const rests = RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+      const found = rests.find(r => r.id === restId);
       selectedRestaurantId = restId;
-      selectedRestaurantName = restName;
+      selectedRestaurantName = restName || (found ? found.name : 'Selected Kitchen');
       selectedStoreCategory = 'all';
       selectedCategory = 'all';
       selectedCravingQuery = null;
@@ -1959,11 +2005,15 @@
 
       const storeCats = Object.keys(catCountMap);
 
+      const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      const settings = RealtimeBus.getTownSettings ? RealtimeBus.getTownSettings() : { deliveryFee: 30 };
+      const delFee = Number(settings.deliveryFee ?? 30);
+
       hero.classList.remove('hidden');
       hero.innerHTML = `
         <div class="bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-lg mb-4">
           <div class="relative h-48 sm:h-64 bg-slate-900 overflow-hidden">
-            <img src="${rest.image}" alt="${rest.name}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=700&auto=format&fit=crop&q=80';" class="w-full h-full object-cover">
+            <img src="${esc(rest.image)}" alt="${esc(rest.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=700&auto=format&fit=crop&q=80';" class="w-full h-full object-cover">
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
 
             <button onclick="clearSelectedStore()" class="absolute top-3 left-3 bg-white/95 hover:bg-white text-slate-900 font-black text-xs px-3.5 py-1.5 rounded-full shadow-md backdrop-blur-md flex items-center gap-1.5 transition active:scale-95">
@@ -1983,25 +2033,25 @@
             <div class="absolute bottom-3 left-3 right-3 text-white">
               <div class="flex items-center gap-2 flex-wrap mb-1">
                 <span class="bg-emerald-600 text-white font-black text-[10px] px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm">
-                  ★ ${rest.rating || 4.8}
+                  ★ ${esc(rest.rating || 4.8)}
                 </span>
                 <span class="bg-orange-600 text-white font-black text-[10px] px-2 py-0.5 rounded-md uppercase tracking-wider">
-                  ${rest.badge || 'Verified Kitchen'}
+                  ${esc(rest.badge || 'Verified Kitchen')}
                 </span>
                 <span class="bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
-                  ⏱️ ${rest.deliveryTime || '15-20 mins'}
+                  ⏱️ ${esc(rest.deliveryTime || '15-20 mins')}
                 </span>
                 <span class="bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
-                  📍 ${rest.location || 'Kodad'}
+                  📍 ${esc(rest.location || 'Kodad')}
                 </span>
               </div>
-              <h2 class="text-xl sm:text-2xl font-black text-white leading-tight">${rest.name}</h2>
-              <p class="text-xs text-slate-200 mt-0.5">${rest.cuisine || 'Authentic Kodad Food'}</p>
+              <h2 class="text-xl sm:text-2xl font-black text-white leading-tight">${esc(rest.name)}</h2>
+              <p class="text-xs text-slate-200 mt-0.5">${esc(rest.cuisine || 'Authentic Kodad Food')}</p>
             </div>
           </div>
           <div class="p-3 bg-orange-50/70 border-t border-orange-100 flex items-center justify-between text-xs">
             <div class="flex items-center gap-2 text-slate-700 font-bold">
-              <span>🛵 Flat ₹30 Express Delivery across Kodad</span>
+              <span>🛵 Flat ₹${delFee} Express Delivery across Kodad</span>
               <span>•</span>
               <span class="text-emerald-700 font-black">Showing Authentic Menu (${storeProds.length} items)</span>
             </div>
@@ -2193,6 +2243,7 @@
       }
 
       // Check each product's store open status
+      const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
       const rests = RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
 
       grid.innerHTML = list.map(item => {
@@ -2200,11 +2251,13 @@
         const qty = inCart ? inCart.quantity : 0;
         const rest = rests.find(r => r.id === item.restId);
         const isStoreOpen = rest ? (rest.isOpen !== false) : true;
+        const isInStock = item.inStock !== false;
+        const canOrder = isStoreOpen && isInStock;
 
         return `
-          <div class="bg-white rounded-3xl p-3 border border-slate-200/90 shadow-xs flex flex-col justify-between hover:border-orange-400 hover:shadow-md transition group">
+          <div class="bg-white rounded-3xl p-3 border border-slate-200/90 shadow-xs flex flex-col justify-between hover:border-orange-400 hover:shadow-md transition group ${!isInStock ? 'opacity-75' : ''}">
             <div class="relative h-44 rounded-2xl overflow-hidden mb-2.5 bg-slate-100">
-              <img src="${item.image}" alt="${item.name}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&auto=format&fit=crop&q=80';" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+              <img src="${esc(item.image)}" alt="${esc(item.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&auto=format&fit=crop&q=80';" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300 ${!isInStock ? 'grayscale-[45%]' : ''}">
               
               <!-- Veg / Non-Veg Icon & Badges -->
               <div class="absolute top-2 left-2 flex items-center gap-1.5">
@@ -2213,26 +2266,30 @@
                     <span class="w-2 h-2 rounded-full ${item.isVeg ? 'bg-emerald-600' : 'bg-rose-600'}"></span>
                   </span>
                 </span>
-                ${item.badge ? `<span class="bg-slate-900/90 text-white text-[9px] font-black px-2 py-0.5 rounded-md">${item.badge}</span>` : ''}
+                ${item.badge ? `<span class="bg-slate-900/90 text-white text-[9px] font-black px-2 py-0.5 rounded-md">${esc(item.badge)}</span>` : ''}
               </div>
 
               <!-- Rating Badge -->
               <div class="absolute top-2 right-2 bg-emerald-700 text-white font-black text-[10px] px-1.5 py-0.5 rounded-md shadow-sm">
-                ★ ${item.rating || 4.8}
+                ★ ${esc(item.rating || 4.8)}
               </div>
 
               ${!isStoreOpen ? `
                 <div class="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center text-white text-xs font-black">
                   🔴 Kitchen Closed
                 </div>
+              ` : !isInStock ? `
+                <div class="absolute inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center text-white text-xs font-black">
+                  ⛔ Out of Stock
+                </div>
               ` : ''}
             </div>
 
             <div class="flex-1 flex flex-col justify-between">
               <div>
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">${item.restName || 'Kodad Store'}</span>
-                <h4 class="font-black text-sm text-slate-900 leading-snug group-hover:text-orange-600 transition mt-0.5">${item.name}</h4>
-                <p class="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-relaxed">${item.description}</p>
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">${esc(item.restName || (rest && rest.name) || 'Kodad Store')}</span>
+                <h4 class="font-black text-sm text-slate-900 leading-snug group-hover:text-orange-600 transition mt-0.5">${esc(item.name)}</h4>
+                <p class="text-[11px] text-slate-500 line-clamp-2 mt-1 leading-relaxed">${esc(item.description)}</p>
               </div>
 
               <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-100">
@@ -2242,15 +2299,17 @@
                 </div>
 
                 ${!isStoreOpen ? `
-                  <span class="text-[10px] text-slate-400 font-bold">Unavailable</span>
+                  <span class="text-[10px] text-slate-400 font-bold">Closed</span>
+                ` : !isInStock ? `
+                  <span class="text-[10px] text-rose-500 font-black">Sold Out</span>
                 ` : qty > 0 ? `
                   <div class="flex items-center bg-orange-600 text-white rounded-xl px-2.5 py-1 gap-2.5 font-black text-xs shadow-md">
-                    <button onclick="updateCart('${item.id}', -1)" class="hover:opacity-80 font-black">−</button>
+                    <button onclick="updateCart('${esc(item.id)}', -1)" class="hover:opacity-80 font-black">−</button>
                     <span>${qty}</span>
-                    <button onclick="updateCart('${item.id}', 1)" class="hover:opacity-80 font-black">+</button>
+                    <button onclick="updateCart('${esc(item.id)}', 1)" class="hover:opacity-80 font-black">+</button>
                   </div>
                 ` : `
-                  <button onclick="updateCart('${item.id}', 1)" class="bg-orange-50 hover:bg-orange-600 text-orange-600 hover:text-white border border-orange-200 px-4 py-1.5 rounded-xl text-xs font-black transition active:scale-95 shadow-xs">
+                  <button onclick="updateCart('${esc(item.id)}', 1)" class="bg-orange-50 hover:bg-orange-600 text-orange-600 hover:text-white border border-orange-200 px-4 py-1.5 rounded-xl text-xs font-black transition active:scale-95 shadow-xs">
                     + ADD
                   </button>
                 `}
@@ -2405,23 +2464,63 @@
       selectedPaymentOption = method;
       const cardCOD = document.getElementById('paymentOptionCardCOD');
       const cardRzp = document.getElementById('paymentOptionCardRazorpay');
+      const cardUpi = document.getElementById('paymentOptionCardUpiQr');
+      const upiBox = document.getElementById('directUpiQrBox');
       const btnText = document.getElementById('finalConfirmBtnText');
 
+      const baseCls = 'p-4 rounded-2xl border border-slate-200 hover:border-orange-400 bg-white cursor-pointer transition shadow-xs';
+      if (cardCOD) cardCOD.className = baseCls + ' flex items-center justify-between';
+      if (cardRzp) cardRzp.className = baseCls + ' flex items-center justify-between';
+      if (cardUpi) cardUpi.className = baseCls + ' space-y-3';
+      if (upiBox) upiBox.classList.add('hidden');
+
       if (method === 'COD') {
-        cardCOD.className = 'p-4 rounded-2xl border-2 border-orange-500 bg-orange-50/40 cursor-pointer transition shadow-xs flex items-center justify-between';
-        cardRzp.className = 'p-4 rounded-2xl border border-slate-200 hover:border-orange-400 bg-white cursor-pointer transition shadow-xs flex items-center justify-between';
+        if (cardCOD) cardCOD.className = 'p-4 rounded-2xl border-2 border-orange-500 bg-orange-50/40 cursor-pointer transition shadow-xs flex items-center justify-between';
         document.querySelector('input[value="COD"]').checked = true;
         if (btnText) btnText.innerHTML = `<span>Place Order with Cash on Delivery</span><span>➔</span>`;
+      } else if (method === 'UPI_QR') {
+        if (cardUpi) cardUpi.className = 'p-4 rounded-2xl border-2 border-purple-600 bg-purple-50/30 cursor-pointer transition shadow-xs space-y-3';
+        if (upiBox) upiBox.classList.remove('hidden');
+        document.querySelector('input[value="UPI_QR"]').checked = true;
+        refreshDirectUpiPreview();
+        if (btnText) btnText.innerHTML = `<span>Place Order (Direct UPI Paid)</span><span>➔</span>`;
       } else {
-        cardRzp.className = 'p-4 rounded-2xl border-2 border-blue-600 bg-blue-50/40 cursor-pointer transition shadow-xs flex items-center justify-between';
-        cardCOD.className = 'p-4 rounded-2xl border border-slate-200 hover:border-orange-400 bg-white cursor-pointer transition shadow-xs flex items-center justify-between';
+        if (cardRzp) cardRzp.className = 'p-4 rounded-2xl border-2 border-blue-600 bg-blue-50/40 cursor-pointer transition shadow-xs flex items-center justify-between';
         document.querySelector('input[value="RAZORPAY"]').checked = true;
         if (btnText) btnText.innerHTML = `<span>Proceed to Razorpay Online Payment</span><span>➔</span>`;
       }
     }
 
+    function refreshDirectUpiPreview() {
+      const subtotal = cart.reduce((acc, c) => acc + (c.price * c.quantity), 0);
+      const ts = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : { deliveryFee: 25 };
+      const total = Math.max(0, subtotal + (ts.deliveryFee ?? 25) - (activeCoupon ? activeCoupon.discount : 0));
+      const upiInfo = (window.RealtimeBus && RealtimeBus.getUpiPaymentDetails) ? RealtimeBus.getUpiPaymentDetails(total) : {};
+      const idEl = document.getElementById('checkoutUpiIdText');
+      const gImg = document.getElementById('checkoutGpayQrImg');
+      const pImg = document.getElementById('checkoutPhonepeQrImg');
+      if (idEl && upiInfo.upiId) idEl.textContent = upiInfo.upiId;
+      if (gImg && upiInfo.gpayQr) { gImg.src = upiInfo.gpayQr; gImg.style.display = 'block'; }
+      if (pImg && upiInfo.phonePeQr) { pImg.src = upiInfo.phonePeQr; pImg.style.display = 'block'; }
+    }
+
+    function openDirectUpiApp() {
+      const subtotal = cart.reduce((acc, c) => acc + (c.price * c.quantity), 0);
+      const ts = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : { deliveryFee: 25 };
+      const total = Math.max(0, subtotal + (ts.deliveryFee ?? 25) - (activeCoupon ? activeCoupon.discount : 0));
+      const upiInfo = (window.RealtimeBus && RealtimeBus.getUpiPaymentDetails) ? RealtimeBus.getUpiPaymentDetails(total) : null;
+      if (upiInfo && upiInfo.upiUri) {
+        window.location.href = upiInfo.upiUri;
+      }
+    }
+
     function executeSelectedPaymentOrder() {
       if (cart.length === 0) return;
+      const townSettings = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : { deliveryFee: 25 };
+      if (townSettings.isServiceActive === false) {
+        alert('Eat.in Kodad is currently paused by Admin for maintenance. Please try again shortly!');
+        return;
+      }
 
       const user = RealtimeBus.getCurrentUser() || {};
       const custName = document.getElementById('custNameInput').value.trim() || user.name || 'Customer';
@@ -2429,16 +2528,26 @@
       const custAddress = document.getElementById('custAddressInput').value.trim() || user.address || 'Kodad';
       const custLandmark = document.getElementById('custLandmarkSelect').value || selectedLandmark;
 
-      const landmarkObj = KODAD_DATA.landmarks.find(l => l.name === custLandmark) || KODAD_DATA.landmarks[0];
+      const landmarks = (window.RealtimeBus && RealtimeBus.getLandmarks) ? RealtimeBus.getLandmarks() : (KODAD_DATA.landmarks || []);
+      const landmarkObj = landmarks.find(l => l.name === custLandmark) || landmarks[0] || KODAD_DATA.center;
       const custLat = customerLiveCoords ? customerLiveCoords.lat : landmarkObj.lat;
       const custLng = customerLiveCoords ? customerLiveCoords.lng : landmarkObj.lng;
 
+      const currentDeliveryFee = townSettings.deliveryFee !== undefined ? townSettings.deliveryFee : 25;
+
       const subtotal = cart.reduce((acc, c) => acc + (c.price * c.quantity), 0);
       const discount = activeCoupon ? activeCoupon.discount : 0;
-      const total = Math.max(0, subtotal + 30 - discount);
+      const total = Math.max(0, subtotal + currentDeliveryFee - discount);
 
       const rests = RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
       const restObj = rests.find(r => r.id === cart[0].restId) || { id: cart[0].restId || 'rest-1', name: cart[0].restName || 'Kodad Kitchen' };
+
+      const utrRef = (document.getElementById('directUpiRefInput')?.value || '').trim();
+      const payLabel = selectedPaymentOption === 'COD'
+        ? 'Cash on Delivery (COD)'
+        : selectedPaymentOption === 'UPI_QR'
+          ? (utrRef ? `Direct UPI QR (UTR: ${utrRef})` : 'Direct UPI QR Scan & Pay')
+          : 'Online Payment (Razorpay)';
 
       const orderData = {
         customer: {
@@ -2456,17 +2565,17 @@
         },
         items: [...cart],
         subtotal: subtotal,
-        deliveryFee: 30,
+        deliveryFee: currentDeliveryFee,
         discount: discount,
+        couponCode: activeCoupon ? activeCoupon.code : '',
         total: total,
-        paymentMethod: selectedPaymentOption === 'COD' ? 'Cash on Delivery (COD)' : 'Online Payment (Razorpay)'
+        paymentId: utrRef || undefined,
+        paymentMethod: payLabel
       };
 
-      if (selectedPaymentOption === 'COD') {
-        // Place COD order instantly
+      if (selectedPaymentOption === 'COD' || selectedPaymentOption === 'UPI_QR') {
         completeOrderPlacement(orderData);
       } else {
-        // Trigger Razorpay Standard Integration (Requirement 8)
         triggerRazorpayCheckout(orderData);
       }
     }
@@ -2484,10 +2593,13 @@
       }
 
       try {
-        // Step 1: Create cryptographically secure order on backend
+        const authToken = RealtimeBus.getAuthToken ? RealtimeBus.getAuthToken('customer') : '';
+        const authHeaders = { 'Content-Type': 'application/json' };
+        if (authToken) authHeaders.Authorization = `Bearer ${authToken}`;
+
         const res = await fetch('/api/payments/razorpay/create-order', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders,
           body: JSON.stringify({
             amount: orderData.total,
             receipt: 'rcpt_' + Date.now(),
@@ -2516,16 +2628,14 @@
           theme: { color: '#FF5A36' },
           modal: {
             ondismiss: function() {
-              console.log('Customer dismissed Razorpay payment');
               showPaymentFallbackModal(orderData);
             }
           },
           handler: async function(response) {
-            // Step 2: Verify HMAC signature with server
             try {
               const verifyRes = await fetch('/api/payments/razorpay/verify', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: authHeaders,
                 body: JSON.stringify({
                   razorpay_order_id: response.razorpay_order_id,
                   razorpay_payment_id: response.razorpay_payment_id,
@@ -2536,18 +2646,15 @@
               if (verifyData.verified) {
                 orderData.paymentMethod = 'Online Payment (Razorpay)';
                 orderData.paymentId = response.razorpay_payment_id;
+                orderData.paymentVerificationToken = verifyData.paymentVerificationToken;
                 orderData.paymentStatus = 'Paid Online (Bank Verified)';
                 completeOrderPlacement(orderData);
               } else {
-                alert('Payment verification failed. Please contact Kodad Helpline.');
+                alert('Payment verification failed. Please contact Helpline.');
                 showPaymentFallbackModal(orderData);
               }
             } catch (verErr) {
-              // Fallback accept if network had hiccup but payment succeeded
-              orderData.paymentMethod = 'Online Payment (Razorpay)';
-              orderData.paymentId = response.razorpay_payment_id || ('rzp_' + Date.now());
-              orderData.paymentStatus = 'Paid Online';
-              completeOrderPlacement(orderData);
+              showPaymentFallbackModal(orderData);
             }
           }
         };
@@ -2556,13 +2663,7 @@
           const rzp = new Razorpay(options);
           rzp.open();
         } else {
-          // Fallback simulation for offline testing
-          if (confirm(`Test Mode: Confirm Online Payment of ₹${orderData.total} (PhonePe/GPay/Razorpay)?`)) {
-            orderData.paymentStatus = 'Paid Online';
-            completeOrderPlacement(orderData);
-          } else {
-            showPaymentFallbackModal(orderData);
-          }
+          showPaymentFallbackModal(orderData);
         }
       } catch (err) {
         if (confirmBtn) {
@@ -2633,7 +2734,10 @@
         subtotal += (it.price * it.quantity);
         itemsListText += `• ${it.quantity}x ${it.name} (₹${it.price * it.quantity})\n`;
       });
-      const total = subtotal + 30;
+      const townSettings = (window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings() : {};
+      const delFee = townSettings.deliveryFee !== undefined ? townSettings.deliveryFee : 25;
+      const helpPhone = (townSettings.helplinePrimary || '9640103505').replace(/\D/g, '').slice(-10);
+      const total = subtotal + delFee;
 
       const text = encodeURIComponent(
         `*🛵 NEW ORDER - EAT.IN KODAD*\n` +
@@ -2646,7 +2750,7 @@
         `--------------------------------\n` +
         `Please confirm and start cooking immediately!`
       );
-      window.open(`https://wa.me/919640103505?text=${text}`, '_blank');
+      window.open(`https://wa.me/91${helpPhone}?text=${text}`, '_blank');
     };
 
     // Network & Server Health Listeners
@@ -2769,7 +2873,8 @@
     function initTrackingMap(order) {
       const allRests = RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
       const rest = allRests.find(r => r.id === (order.restaurant && order.restaurant.id)) || allRests[0] || { name: 'Restaurant', lat: 17.0015, lng: 79.9660 };
-      const landmark = KODAD_DATA.landmarks.find(l => l.name === order.customer.landmark) || KODAD_DATA.landmarks[0];
+      const landmarks = (RealtimeBus.getLandmarks && RealtimeBus.getLandmarks()) || KODAD_DATA.landmarks || [];
+      const landmark = landmarks.find(l => l.name === order.customer.landmark) || landmarks[0] || KODAD_DATA.center;
       const custLat = order.customer.lat || landmark.lat;
       const custLng = order.customer.lng || landmark.lng;
 
@@ -2931,8 +3036,8 @@
       }
     }
 
-    // --- Customer OTP Flow ---
-    function handleSendCustomerOtp() {
+    // --- Customer OTP Flow (Server-Verified Real OTP) ---
+    async function handleSendCustomerOtp() {
       const input = document.getElementById('authPhoneInput');
       const phone = (input.value || '').replace(/\D/g, '').slice(-10);
 
@@ -2942,11 +3047,22 @@
       }
 
       pendingCustomerPhone = phone;
-      const otpCode = RealtimeBus.generateOtp(phone);
-      document.getElementById('authOtpPhoneTarget').textContent = `+91 ${phone}`;
+      const otpRes = await RealtimeBus.generateOtp(phone);
+      if (!otpRes || !otpRes.success) {
+        alert(otpRes?.message || "Could not send OTP right now. Please try again.");
+        return;
+      }
 
-      // Native SMS WebOTP API Auto-Read listener
-      RealtimeBus.listenForWebOtp('authOtpInput', (code) => {
+      document.getElementById('authOtpPhoneTarget').textContent = `+91 ${phone}`;
+      if (otpRes.smsGatewayConfigured === false && !otpRes.smsDelivered) {
+        const hint = document.getElementById('customerOtpStep').querySelector('p.text-center');
+        if (hint) {
+          hint.textContent = '⚠️ Live SMS gateway pending on server (contact Admin Support 9640103505 or check Admin OTP Desk).';
+          hint.className = 'text-[10px] text-center text-amber-600 font-bold';
+        }
+      }
+
+      RealtimeBus.listenForWebOtp('authOtpInput', () => {
         handleVerifyCustomerOtp();
       });
 
@@ -2954,7 +3070,7 @@
       document.getElementById('customerOtpStep').classList.remove('hidden');
       const otpIn = document.getElementById('authOtpInput');
       if (otpIn) {
-        otpIn.value = ''; // Clean input, no fake demo values (Requirement 4)
+        otpIn.value = '';
         otpIn.focus();
       }
     }
@@ -2964,24 +3080,23 @@
       document.getElementById('customerPhoneStep').classList.remove('hidden');
     }
 
-    function handleVerifyCustomerOtp() {
+    async function handleVerifyCustomerOtp() {
       const otpVal = document.getElementById('authOtpInput').value.trim();
-      const res = RealtimeBus.verifyOtp(pendingCustomerPhone, otpVal);
+      const res = await RealtimeBus.verifyOtp(pendingCustomerPhone, otpVal, { role: 'customer' });
 
       if (!res.success) {
         alert(res.message || "Incorrect or expired OTP code!");
         return;
       }
 
-      const existing = RealtimeBus.getCustomerByPhone(pendingCustomerPhone);
+      const existing = res.user || RealtimeBus.getCustomerByPhone(pendingCustomerPhone);
       if (existing && existing.name && !existing.name.startsWith('Customer')) {
         RealtimeBus.setCurrentUser(existing);
         initUserProfile();
         closeAuthGateModal();
-        // Auto GPS check
+        RealtimeBus.syncOrders();
         setTimeout(() => { captureCustomerLiveGPS(true); }, 500);
       } else {
-        // First-Time Profile Onboarding Step
         document.getElementById('customerOtpStep').classList.add('hidden');
         document.getElementById('customerProfileStep').classList.remove('hidden');
         const nInput = document.getElementById('newCustName');
@@ -3003,15 +3118,15 @@
       RealtimeBus.setCurrentUser(profile);
       initUserProfile();
       closeAuthGateModal();
+      RealtimeBus.syncOrders();
 
-      // Automatically lock live GPS location on first login! (Requirement 7)
       setTimeout(() => {
         captureCustomerLiveGPS(true);
       }, 500);
     }
 
     // --- Captain Rider OTP Flow ---
-    function handleSendCaptainOtp() {
+    async function handleSendCaptainOtp() {
       const input = document.getElementById('authCaptainPhoneInput');
       const phone = (input.value || '').replace(/\D/g, '').slice(-10);
 
@@ -3021,26 +3136,17 @@
       }
 
       pendingCaptainPhone = phone;
-      RealtimeBus.generateOtp(phone);
-      document.getElementById('authCaptainOtpPhoneTarget').textContent = `+91 ${phone}`;
-
-      const existingCap = RealtimeBus.getCaptainByPhone(phone);
-      const newFields = document.getElementById('captainNewProfileFields');
-      if (newFields) {
-        if (existingCap) {
-          newFields.classList.add('hidden');
-        } else {
-          newFields.classList.remove('hidden');
-        }
+      const otpRes = await RealtimeBus.generateOtp(phone);
+      if (!otpRes || !otpRes.success) {
+        alert(otpRes?.message || "OTP request failed.");
+        return;
       }
+      document.getElementById('authCaptainOtpPhoneTarget').textContent = `+91 ${phone}`;
 
       document.getElementById('captainPhoneStep').classList.add('hidden');
       document.getElementById('captainOtpStep').classList.remove('hidden');
       const otpIn = document.getElementById('authCaptainOtpInput');
-      if (otpIn) {
-        otpIn.value = '';
-        otpIn.focus();
-      }
+      if (otpIn) { otpIn.value = ''; otpIn.focus(); }
     }
 
     function backToCaptainPhone() {
@@ -3048,36 +3154,23 @@
       document.getElementById('captainPhoneStep').classList.remove('hidden');
     }
 
-    function handleVerifyCaptainOtp() {
+    async function handleVerifyCaptainOtp() {
       const otpVal = document.getElementById('authCaptainOtpInput').value.trim();
-      const res = RealtimeBus.verifyOtp(pendingCaptainPhone, otpVal);
+      const name = (document.getElementById('newCaptainName')?.value || '').trim();
+      const vehicle = (document.getElementById('newCaptainVehicle')?.value || '').trim();
+      const res = await RealtimeBus.verifyOtp(pendingCaptainPhone, otpVal, { role: 'captain', name, vehicle });
 
       if (!res.success) {
         alert(res.message || "Incorrect or expired OTP code!");
         return;
       }
 
-      let cap = RealtimeBus.getCaptainByPhone(pendingCaptainPhone);
-      if (!cap) {
-        const name = (document.getElementById('newCaptainName')?.value || '').trim() || `Captain ${pendingCaptainPhone.slice(-4)}`;
-        const vehicle = (document.getElementById('newCaptainVehicle')?.value || '').trim() || 'Bike (Kodad Fleet)';
-        cap = RealtimeBus.registerCaptain({
-          name: name,
-          phone: pendingCaptainPhone,
-          vehicle: vehicle,
-          rating: 4.9,
-          totalDeliveries: 0,
-          status: 'AVAILABLE'
-        });
-      }
-
-      RealtimeBus.setCurrentCaptain(cap);
       closeAuthGateModal();
-      window.location.href = 'captain.html';
+      window.location.href = '/captain';
     }
 
     // --- Restaurant / Dhaba Kitchen OTP Flow ---
-    function handleSendRestaurantOtp() {
+    async function handleSendRestaurantOtp() {
       const input = document.getElementById('authRestPhoneInput');
       const phone = (input.value || '').replace(/\D/g, '').slice(-10);
 
@@ -3087,16 +3180,17 @@
       }
 
       pendingRestaurantPhone = phone;
-      RealtimeBus.generateOtp(phone);
+      const otpRes = await RealtimeBus.generateOtp(phone);
+      if (!otpRes || !otpRes.success) {
+        alert(otpRes?.message || "OTP request failed.");
+        return;
+      }
       document.getElementById('authRestOtpPhoneTarget').textContent = `+91 ${phone}`;
 
       document.getElementById('restaurantPhoneStep').classList.add('hidden');
       document.getElementById('restaurantOtpStep').classList.remove('hidden');
       const otpIn = document.getElementById('authRestOtpInput');
-      if (otpIn) {
-        otpIn.value = '';
-        otpIn.focus();
-      }
+      if (otpIn) { otpIn.value = ''; otpIn.focus(); }
     }
 
     function backToRestaurantPhone() {
@@ -3104,41 +3198,18 @@
       document.getElementById('restaurantPhoneStep').classList.remove('hidden');
     }
 
-    function handleVerifyRestaurantOtp() {
+    async function handleVerifyRestaurantOtp() {
       const otpVal = document.getElementById('authRestOtpInput').value.trim();
-      const res = RealtimeBus.verifyOtp(pendingRestaurantPhone, otpVal);
+      const res = await RealtimeBus.verifyOtp(pendingRestaurantPhone, otpVal, { role: 'restaurant' });
 
       if (!res.success) {
-        alert(res.message || "Incorrect or expired OTP code!");
+        alert(res.message || "Incorrect OTP or unregistered kitchen number!");
         return;
       }
 
-      const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      let match = allRests.find(r => r.phone === pendingRestaurantPhone);
-      if (!match) {
-        match = {
-          id: 'rest-' + pendingRestaurantPhone,
-          name: 'Partner Kitchen (' + pendingRestaurantPhone.slice(-4) + ')',
-          cuisine: 'Multi-Cuisine',
-          location: 'Kodad',
-          ownerName: 'Kitchen Partner',
-          phone: pendingRestaurantPhone,
-          rating: 4.8,
-          deliveryTime: '25-30 mins',
-          distance: '1.2 km',
-          badge: 'Verified Kitchen',
-          image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=500&auto=format&fit=crop&q=60',
-          lat: 17.0015,
-          lng: 79.9660
-        };
-        if (window.RealtimeBus && RealtimeBus.saveRestaurant) {
-          RealtimeBus.saveRestaurant(match);
-        }
-      }
-
-      localStorage.setItem('kodadeats_restaurant_id', match.id);
+      if (res.restId) localStorage.setItem('kodadeats_restaurant_id', res.restId);
       closeAuthGateModal();
-      window.location.href = 'restaurant.html';
+      window.location.href = '/restaurant';
     }
 
     function initUserProfile() {
@@ -3228,17 +3299,18 @@
     }
 
     function populateLandmarkDropdowns() {
+      const landmarks = (window.RealtimeBus && RealtimeBus.getLandmarks) ? RealtimeBus.getLandmarks() : (KODAD_DATA.landmarks || []);
       const selects = [document.getElementById('custLandmarkSelect'), document.getElementById('newCustLandmark'), document.getElementById('editLandmarkSelect')];
       selects.forEach(s => {
         if (!s) return;
-        s.innerHTML = KODAD_DATA.landmarks.map(l => `<option value="${l.name}">${l.name}</option>`).join('');
+        s.innerHTML = landmarks.map(l => `<option value="${RealtimeBus.escapeHtml(l.name)}">${RealtimeBus.escapeHtml(l.name)}</option>`).join('');
       });
 
       const modalList = document.getElementById('locationLandmarksList');
       if (modalList) {
-        modalList.innerHTML = KODAD_DATA.landmarks.map(l => `
-          <button onclick="selectLandmark('${l.name}')" class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-orange-500 hover:bg-orange-50/50 transition text-xs font-bold text-slate-800 flex items-center justify-between">
-            <span>📍 ${l.name}</span>
+        modalList.innerHTML = landmarks.map(l => `
+          <button onclick="selectLandmark('${RealtimeBus.escapeHtml(l.name).replace(/'/g, "\\'")}')" class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-orange-500 hover:bg-orange-50/50 transition text-xs font-bold text-slate-800 flex items-center justify-between">
+            <span>📍 ${RealtimeBus.escapeHtml(l.name)}</span>
             <span class="text-[10px] text-slate-400">Select</span>
           </button>
         `).join('');
@@ -3417,11 +3489,12 @@
 
     function renderQuickCouponPills() {
       const container = document.getElementById('quickCouponPills');
-      if (!container || !KODAD_DATA.coupons) return;
+      const coupons = (window.RealtimeBus && RealtimeBus.getCoupons) ? RealtimeBus.getCoupons() : (KODAD_DATA.coupons || []);
+      if (!container || !coupons) return;
 
-      container.innerHTML = KODAD_DATA.coupons.map(c => `
-        <button onclick="setCouponCode('${c.code}')" class="shrink-0 px-2 py-1 rounded-xl bg-orange-50 text-orange-800 border border-orange-200 text-[10px] font-black">
-          🏷️ ${c.code} (₹${c.discount} OFF)
+      container.innerHTML = coupons.map(c => `
+        <button onclick="setCouponCode('${RealtimeBus.escapeHtml(c.code)}')" class="shrink-0 px-2 py-1 rounded-xl bg-orange-50 text-orange-800 border border-orange-200 text-[10px] font-black">
+          🏷️ ${RealtimeBus.escapeHtml(c.code)} (₹${c.discount} OFF)
         </button>
       `).join('');
     }
@@ -3444,9 +3517,9 @@
         if (notice) notice.classList.add('hidden');
         activeCoupon = null;
       } else {
-        activeCoupon = res.coupon;
+        activeCoupon = res.coupon || { code, discount: res.discount };
         if (notice) {
-          notice.textContent = `✓ ${code} Applied (₹${res.coupon.discount} OFF)`;
+          notice.textContent = `✓ ${code} Applied (₹${activeCoupon.discount} OFF)`;
           notice.classList.remove('hidden');
         }
       }
@@ -3521,8 +3594,59 @@
           banner.classList.add('hidden');
         }
       }
+
+      const pausedBanner = document.getElementById('servicePausedBanner');
+      if (pausedBanner) {
+        pausedBanner.classList.toggle('hidden', settings.isServiceActive !== false);
+      }
+
+      const cleanHelp = String(settings.helplinePrimary || '9640103505').replace(/\D/g, '').slice(-10) || '9640103505';
+      const hLink = document.getElementById('headerHelplineLink');
+      const hText = document.getElementById('headerHelplineText');
+      if (hLink) hLink.href = `tel:${cleanHelp}`;
+      if (hText) hText.textContent = `Helpline: ${cleanHelp}`;
+
+      const waBadge = document.getElementById('whatsappCheckoutHelplineBadge');
+      if (waBadge) waBadge.textContent = cleanHelp;
+
+      const dCall = document.getElementById('drawerHelplineCallBtn');
+      const dWa = document.getElementById('drawerHelplineWaBtn');
+      if (dCall) { dCall.href = `tel:${cleanHelp}`; dCall.textContent = `📞 Call ${cleanHelp}`; }
+      if (dWa) dWa.href = `https://wa.me/91${cleanHelp}?text=Hi%20Eat.in,%20I%20need%20help%20with%20my%20order`;
+
+      if (typeof refreshDirectUpiPreview === 'function') refreshDirectUpiPreview();
       renderCartUI();
     }
+
+    async function reportCustomerIssuePrompt() {
+      const msg = prompt('Describe the delay, order issue, or app problem (Admin Siren will ring immediately):');
+      if (!msg || !msg.trim()) return;
+      const res = await RealtimeBus.reportSystemIssue({
+        source: 'Customer App',
+        severity: 'URGENT',
+        title: 'Customer Reported Issue / Delay',
+        message: msg.trim(),
+        orderId: activeOrderId || ''
+      });
+      if (res && res.success) {
+        alert('✅ Alert sent to Eat.in Kodad Admin Command Hub! Our team will resolve it right away.');
+      } else {
+        alert('Could not send live alert (please login or tap Call / WhatsApp Helpline).');
+      }
+    }
+
+    window.addEventListener('error', (ev) => {
+      try {
+        if (window.RealtimeBus && RealtimeBus.getAuthToken && RealtimeBus.getAuthToken('customer')) {
+          RealtimeBus.reportSystemIssue({
+            source: 'Customer App JS',
+            severity: 'BUG',
+            title: 'Runtime Error',
+            message: String(ev.message || 'Unknown error').slice(0, 200)
+          });
+        }
+      } catch (e) {}
+    });
 
     // 19. Realtime Listener & Proactive Event Dispatcher
     function initRealtimeListener() {
@@ -3586,10 +3710,15 @@
           showProactiveToast("🏪 Store Status Updated!", "Restaurant and dishes updated live.", "ℹ️");
         }
 
-        // Live Town Settings & Announcement Broadcast from Admin Portal
-        if (event.type === 'TOWN_SETTINGS_UPDATED') {
-          console.log('[Realtime] Admin updated town delivery settings / flash broadcast...');
+        // Live Town Settings & Dynamic CMS Config Broadcast from Admin Portal
+        if (event.type === 'TOWN_SETTINGS_UPDATED' || event.type === 'CONFIG_UPDATED') {
+          console.log('[Realtime] Admin updated settings / CMS design...');
           applyTownSettings();
+          renderPromoCarousel();
+          renderCravingsShowcase();
+          renderCategories();
+          populateLandmarkDropdowns();
+          renderQuickCouponPills();
         }
 
         if (event.type === 'ORDER_DELIVERED' || event.type === 'ORDER_CANCELLED' || event.type === 'ORDER_STATUS_CHANGED') {
