@@ -209,7 +209,8 @@ async function connectToMongo() {
   if (isMongoConnected) return true;
   if (!cachedMongoPromise) {
     cachedMongoPromise = mongoose.connect(MONGODB_URI, {
-      serverSelectionTimeoutMS: 6000
+      serverSelectionTimeoutMS: 4000,
+      connectTimeoutMS: 4000
     }).then(() => {
       isMongoConnected = true;
       console.log('✅ Connected to MongoDB Atlas Cloud Database successfully!');
@@ -241,18 +242,30 @@ app.use(cors());
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ limit: '25mb', extended: true }));
 
-// Serverless MongoDB Auto-Connect Middleware
+// Never block Admin Login, Health Check, or Static files waiting on MongoDB Atlas
 app.use(async (req, res, next) => {
-  if (MONGODB_URI && !isMongoConnected) {
+  const p = req.path || '';
+  if (
+    process.env.VERCEL &&
+    MONGODB_URI &&
+    !isMongoConnected &&
+    p.startsWith('/api/') &&
+    !p.startsWith('/api/admin/login') &&
+    !p.startsWith('/api/admin/verify-session') &&
+    !p.startsWith('/api/health')
+  ) {
     try {
-      await connectToMongo();
+      await Promise.race([
+        connectToMongo(),
+        new Promise(resolve => setTimeout(resolve, 2500))
+      ]);
     } catch (e) {}
   }
   next();
 });
 
 // Secret Admin Portal Route (Serve private/admin-portal.html ONLY at ADMIN_PORTAL_PATH)
-app.get(ADMIN_PORTAL_PATH, (req, res) => {
+app.get([ADMIN_PORTAL_PATH, ADMIN_PORTAL_PATH + '/'], (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const privateFile = path.join(__dirname, 'private', 'admin-portal.html');
@@ -286,7 +299,7 @@ const BLOCKED_EXACT_PATHS = new Set([
 
 app.use((req, res, next) => {
   const lowerPath = decodeURIComponent(req.path || '').toLowerCase();
-  if (req.path === ADMIN_PORTAL_PATH) return next();
+  if (req.path === ADMIN_PORTAL_PATH || req.path === ADMIN_PORTAL_PATH + '/') return next();
   if (
     BLOCKED_EXACT_PATHS.has(lowerPath) ||
     lowerPath.startsWith('/private') ||
@@ -308,32 +321,32 @@ app.use('/restaurant%20images', express.static(path.join(__dirname, 'restaurant 
 
 // Explicit Page Routes
 app.get('/', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 app.get('/captain', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.sendFile(path.join(__dirname, 'captain.html'));
 });
 app.get('/restaurant', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.sendFile(path.join(__dirname, 'restaurant.html'));
 });
 
 // Explicit Static Asset Routes
 app.get('/data.js', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.type('application/javascript').sendFile(path.join(__dirname, 'data.js'));
 });
 app.get('/realtime-sync.js', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.type('application/javascript').sendFile(path.join(__dirname, 'realtime-sync.js'));
 });
 app.get('/manifest.json', (req, res) => {
   res.type('application/json').sendFile(path.join(__dirname, 'manifest.json'));
 });
 app.get('/sw.js', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.type('application/javascript').sendFile(path.join(__dirname, 'sw.js'));
 });
 app.get('/icon.svg', (req, res) => {

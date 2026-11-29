@@ -3,7 +3,7 @@
  * Never caches /api/, /socket.io/, or private portals
  */
 
-const CACHE_NAME = 'kodadeats-v5';
+const CACHE_NAME = 'kodadeats-v6';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -36,7 +36,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = event.request.url || '';
-  if (url.includes('/api/') || url.includes('/socket.io/') || event.request.method !== 'GET') {
+  if (url.includes('/api/') || url.includes('/socket.io/') || url.includes('hq-kodad') || event.request.method !== 'GET') {
     return;
   }
   event.respondWith(

@@ -160,10 +160,18 @@ const RealtimeBus = (function() {
       if (token && !headers.Authorization) {
         headers.Authorization = `Bearer ${token}`;
       }
-      return fetch(getApiUrl(endpoint), { ...options, headers }).catch(err => {
-        console.warn('[Cloud API] Offline / fallback active:', err.message);
-        return null;
-      });
+      const timeoutMs = Number(options.timeoutMs) || 18000;
+      const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      const fetchOpts = { ...options, headers };
+      if (controller && !fetchOpts.signal) fetchOpts.signal = controller.signal;
+      return fetch(getApiUrl(endpoint), fetchOpts)
+        .then(r => { if (timer) clearTimeout(timer); return r; })
+        .catch(err => {
+          if (timer) clearTimeout(timer);
+          console.warn('[Cloud API] Offline / fallback active:', err.message);
+          return null;
+        });
     } catch (e) {
       return Promise.resolve(null);
     }
@@ -171,7 +179,13 @@ const RealtimeBus = (function() {
 
   async function apiJson(endpoint, options = {}, preferredRole) {
     const res = await sendApiRequest(endpoint, options, preferredRole);
-    if (!res) return { success: false, offline: true, message: 'Server unreachable / offline' };
+    if (!res) {
+      return {
+        success: false,
+        offline: true,
+        message: 'Server did not respond in time (waking up or offline). Wait 10 seconds and try again.'
+      };
+    }
     try {
       const data = await res.json();
       if (!res.ok) {
@@ -179,7 +193,7 @@ const RealtimeBus = (function() {
       }
       return data;
     } catch (e) {
-      return { success: false, status: res.status, message: `HTTP ${res.status}` };
+      return { success: false, status: res.status, message: `Server returned HTTP ${res.status}` };
     }
   }
 
@@ -779,7 +793,8 @@ const RealtimeBus = (function() {
     const res = await apiJson('/api/admin/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: cleanPhone, passcode: String(passcode || '') })
+      body: JSON.stringify({ phone: cleanPhone, passcode: String(passcode || '') }),
+      timeoutMs: 25000
     });
     if (res && res.success && res.token) {
       setAuthToken('admin', res.token);
@@ -787,9 +802,9 @@ const RealtimeBus = (function() {
         ...res.admin,
         loginTime: new Date().toISOString()
       });
-      emit('ADMIN_LOGGED_IN', res.admin);
-      syncCloudOrders();
-      syncCloudCatalog();
+      try { emit('ADMIN_LOGGED_IN', res.admin); } catch (e) {}
+      try { syncCloudOrders(); } catch (e) {}
+      try { syncCloudCatalog(); } catch (e) {}
     }
     return res;
   }
