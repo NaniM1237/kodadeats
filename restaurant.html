@@ -354,8 +354,8 @@
   </main>
 
   <!-- Scripts -->
-  <script src="data.js?v=5.0"></script>
-  <script src="realtime-sync.js?v=5.0"></script>
+  <script src="data.js?v=5.3"></script>
+  <script src="realtime-sync.js?v=5.3"></script>
   <script>
     let activeRestaurantId = '';
     let currentPeriod = 'today'; // 'today', 'week', 'month', 'entire'
@@ -960,7 +960,10 @@
     }
 
     // Siren & Alarm Management
+    const alertedKitchenOrderIds = new Set();
     function startKitchenSiren(order) {
+      if (!order || order.status !== 'PLACED' || alertedKitchenOrderIds.has(order.id)) return;
+      alertedKitchenOrderIds.add(order.id);
       const banner = document.getElementById('kitchenAlarmBanner');
       banner.classList.remove('hidden');
       document.getElementById('kitchenAlarmText').textContent = `Order #${order.id} from ${order.customer.name} (${order.customer.landmark})! Value: ₹${order.total}`;
@@ -1162,25 +1165,27 @@
       }
     }
 
+    let kitchenMenuSyncTimer = null;
+    function scheduleSilentKitchenRefresh() {
+      if (kitchenMenuSyncTimer) clearTimeout(kitchenMenuSyncTimer);
+      kitchenMenuSyncTimer = setTimeout(() => {
+        loadRestaurantDetails();
+        renderPartnerCards();
+        renderKitchenMenu();
+      }, 180);
+    }
+
     function initRestaurantRealtime() {
       RealtimeBus.on((event) => {
-        if (event.type === 'ORDER_PLACED' && event.payload && event.payload.restaurant && event.payload.restaurant.id === activeRestaurantId) {
+        if (event.type === 'ORDER_PLACED' && event.payload && event.payload.status === 'PLACED' && event.payload.restaurant && event.payload.restaurant.id === activeRestaurantId) {
           startKitchenSiren(event.payload);
         }
         if (event.type === 'CAPTAIN_ASSIGNED' || event.type === 'ORDER_PICKED_UP' || event.type === 'ORDER_DELIVERED' || event.type === 'ORDER_UPDATED' || event.type === 'ORDER_STATUS_CHANGED') {
           renderRestaurantOrders();
         }
-        // Live Restaurant Open / Closed status and details update from Admin
-        if (event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED') {
-          loadRestaurantDetails();
-          renderPartnerCards();
-          renderKitchenMenu();
-        }
-        // Live Menu updates & dynamic catalog sync from Admin
-        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED' || event.type === 'CATALOG_UPDATED' || event.type === 'CONFIG_UPDATED') {
-          loadRestaurantDetails();
-          renderRestaurantOrders();
-          renderKitchenMenu();
+        // Silent catalog/menu sync (zero alarm, zero order list blink!)
+        if (event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED' || event.type === 'CATALOG_UPDATED' || event.type === 'CONFIG_UPDATED') {
+          scheduleSilentKitchenRefresh();
         }
       });
     }

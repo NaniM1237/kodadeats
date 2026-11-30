@@ -316,40 +316,35 @@ const RealtimeBus = (function() {
   }
   const listeners = [];
 
-  function emit(eventType, payload) {
-    const message = { type: eventType, payload, timestamp: Date.now() };
-    if (broadcastChannel) {
-      try { broadcastChannel.postMessage(message); } catch (e) {}
-    }
-    writeJsonStorage('kodadeats_last_event', message);
+  function notifyLocalListeners(message) {
     listeners.forEach(fn => {
       try { fn(message); } catch (e) {}
     });
   }
 
+  function emit(eventType, payload) {
+    const message = { type: eventType, payload, timestamp: Date.now() };
+    if (broadcastChannel) {
+      try { broadcastChannel.postMessage(message); } catch (e) {}
+    } else {
+      writeJsonStorage('kodadeats_last_event', message);
+    }
+    notifyLocalListeners(message);
+  }
+
   if (broadcastChannel) {
     broadcastChannel.onmessage = (event) => {
-      listeners.forEach(fn => {
-        try { fn(event.data); } catch (e) {}
-      });
+      if (event && event.data) notifyLocalListeners(event.data);
     };
   }
 
-  if (typeof window !== 'undefined' && window.addEventListener) {
+  if (!broadcastChannel && typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('storage', (e) => {
       if (e.key === 'kodadeats_last_event' && e.newValue) {
         try {
           const msg = JSON.parse(e.newValue);
-          listeners.forEach(fn => fn(msg));
+          notifyLocalListeners(msg);
         } catch (err) {}
-      } else if (e.key === STORAGE_KEY_REST_OVERRIDES) {
-        emit('RESTAURANT_SAVED', { fromStorage: true });
-      } else if (e.key === STORAGE_KEY_PROD_OVERRIDES) {
-        emit('PRODUCT_SAVED', { fromStorage: true });
-      } else if (e.key === STORAGE_KEY_REST_STATUS) {
-        emit('RESTAURANT_STATUS_CHANGED', { fromStorage: true });
-      } else if (e.key === STORAGE_KEY_CMS_CONFIG || e.key === STORAGE_KEY_TOWN_SETTINGS) {
-        emit('CONFIG_UPDATED', { fromStorage: true });
       }
     });
   }
@@ -404,7 +399,7 @@ const RealtimeBus = (function() {
         if (!local.find(o => o.id === order.id)) {
           local.unshift(order);
           saveAllOrders(local);
-          emit('ORDER_PLACED', order);
+          notifyLocalListeners({ type: 'ORDER_PLACED', payload: order, timestamp: Date.now() });
         }
       });
 
@@ -414,18 +409,18 @@ const RealtimeBus = (function() {
         if (idx !== -1) local[idx] = order;
         else local.unshift(order);
         saveAllOrders(local);
-        emit('ORDER_UPDATED', order);
-        emit(order.status, order);
+        notifyLocalListeners({ type: 'ORDER_UPDATED', payload: order, timestamp: Date.now() });
+        notifyLocalListeners({ type: order.status, payload: order, timestamp: Date.now() });
       });
 
       socket.on('DELIVERED', (order) => {
-        emit('ORDER_DELIVERED', order);
+        notifyLocalListeners({ type: 'ORDER_DELIVERED', payload: order, timestamp: Date.now() });
       });
 
       socket.on('RESTAURANT_SAVED', (rest) => {
         if (!rest || !rest.id || isPendingWrite(`rest:${rest.id}`)) return;
         applyRestaurantOverrideLocally(rest);
-        emit('RESTAURANT_SAVED', rest);
+        notifyLocalListeners({ type: 'RESTAURANT_SAVED', payload: rest, timestamp: Date.now() });
       });
 
       socket.on('RESTAURANT_STATUS_CHANGED', (data) => {
@@ -433,31 +428,31 @@ const RealtimeBus = (function() {
         const map = readJsonStorage(STORAGE_KEY_REST_STATUS, {});
         map[data.restId] = !!data.isOpen;
         writeJsonStorage(STORAGE_KEY_REST_STATUS, map);
-        emit('RESTAURANT_STATUS_CHANGED', data);
+        notifyLocalListeners({ type: 'RESTAURANT_STATUS_CHANGED', payload: data, timestamp: Date.now() });
       });
 
       socket.on('RESTAURANT_DELETED', (data) => {
         if (!data || !data.id) return;
         applyRestaurantDeleteLocally(data.id);
-        emit('RESTAURANT_DELETED', data);
+        notifyLocalListeners({ type: 'RESTAURANT_DELETED', payload: data, timestamp: Date.now() });
       });
 
       socket.on('PRODUCT_SAVED', (prod) => {
         if (!prod || !prod.id || isPendingWrite(`prod:${prod.id}`)) return;
         applyProductOverrideLocally(prod);
-        emit('PRODUCT_SAVED', prod);
+        notifyLocalListeners({ type: 'PRODUCT_SAVED', payload: prod, timestamp: Date.now() });
       });
 
       socket.on('PRODUCT_DELETED', (data) => {
         if (!data || !data.id) return;
         applyProductDeleteLocally([data.id]);
-        emit('PRODUCT_DELETED', data);
+        notifyLocalListeners({ type: 'PRODUCT_DELETED', payload: data, timestamp: Date.now() });
       });
 
       socket.on('PRODUCTS_DELETED', (data) => {
         if (data && Array.isArray(data.ids)) {
           applyProductDeleteLocally(data.ids);
-          emit('PRODUCTS_DELETED', data);
+          notifyLocalListeners({ type: 'PRODUCTS_DELETED', payload: data, timestamp: Date.now() });
         }
       });
 
@@ -468,13 +463,13 @@ const RealtimeBus = (function() {
       socket.on('CAPTAINS_UPDATED', (caps) => {
         if (Array.isArray(caps)) {
           writeJsonStorage(STORAGE_KEY_CAPTAINS, caps);
-          emit('CAPTAINS_UPDATED', caps);
+          notifyLocalListeners({ type: 'CAPTAINS_UPDATED', payload: caps, timestamp: Date.now() });
         }
       });
 
       socket.on('ADMIN_INCIDENT_ALERT', (alertPayload) => {
         if (alertPayload) {
-          emit('ADMIN_INCIDENT_ALERT', alertPayload);
+          notifyLocalListeners({ type: 'ADMIN_INCIDENT_ALERT', payload: alertPayload, timestamp: Date.now() });
         }
       });
     } catch (e) {
@@ -1410,7 +1405,6 @@ const RealtimeBus = (function() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'ACCEPTED', prepTime: prepTimeMinutes })
     });
-    Sounds.playIncomingOrderSiren();
     emit('ORDER_ACCEPTED', order);
     return order;
   }
@@ -1611,7 +1605,12 @@ const RealtimeBus = (function() {
             if (idx === -1) {
               localOrders.unshift(cloudOrder);
               changed = true;
-              emit('ORDER_PLACED', cloudOrder);
+              const ageMs = cloudOrder.createdAt ? (Date.now() - new Date(cloudOrder.createdAt).getTime()) : 0;
+              if (cloudOrder.status === 'PLACED' && ageMs < 30 * 60 * 1000) {
+                emit('ORDER_PLACED', cloudOrder);
+              } else {
+                emit('ORDER_UPDATED', cloudOrder);
+              }
             } else if (
               localOrders[idx].status !== cloudOrder.status ||
               JSON.stringify(localOrders[idx].captain) !== JSON.stringify(cloudOrder.captain) ||
@@ -1647,11 +1646,38 @@ const RealtimeBus = (function() {
       .catch(() => {});
   }
 
+  function canonicalStringify(val) {
+    if (val === null || typeof val !== 'object') return JSON.stringify(val);
+    if (Array.isArray(val)) return '[' + val.map(canonicalStringify).join(',') + ']';
+    const keys = Object.keys(val)
+      .filter(k => k !== '_id' && k !== '__v' && k !== 'updatedAt' && k !== 'partnerPin' && val[k] !== undefined)
+      .sort();
+    return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalStringify(val[k])).join(',') + '}';
+  }
+
+  let lastCatalogSyncSignature = '';
+
   function syncCloudCatalog() {
     sendApiRequest('/api/catalog-sync')
       .then(res => (res && res.ok && res.json) ? res.json() : null)
       .then(data => {
         if (!data || !data.success) return;
+        const sig = canonicalStringify({
+          restaurants: data.restaurants,
+          products: data.products,
+          deletedRestaurantIds: data.deletedRestaurantIds,
+          deletedProductIds: data.deletedProductIds,
+          restaurantStatus: data.restaurantStatus,
+          townSettings: data.townSettings,
+          banners: data.banners,
+          cravingsShowcase: data.cravingsShowcase,
+          categories: data.categories,
+          landmarks: data.landmarks,
+          coupons: data.coupons
+        });
+        if (sig === lastCatalogSyncSignature) return;
+        lastCatalogSyncSignature = sig;
+
         let restChanged = false;
         let prodChanged = false;
         let configChanged = false;
@@ -1659,7 +1685,7 @@ const RealtimeBus = (function() {
         // 1. Deleted Restaurant IDs
         if (Array.isArray(data.deletedRestaurantIds)) {
           const localDelR = readJsonStorage(STORAGE_KEY_DELETED_REST_IDS, []);
-          if (JSON.stringify(localDelR) !== JSON.stringify(data.deletedRestaurantIds)) {
+          if (canonicalStringify(localDelR) !== canonicalStringify(data.deletedRestaurantIds)) {
             writeJsonStorage(STORAGE_KEY_DELETED_REST_IDS, data.deletedRestaurantIds);
             restChanged = true;
           }
@@ -1668,13 +1694,13 @@ const RealtimeBus = (function() {
         // 2. Deleted Product IDs
         if (Array.isArray(data.deletedProductIds)) {
           const localDelP = readJsonStorage(STORAGE_KEY_DELETED_PRODUCT_IDS, []);
-          if (JSON.stringify(localDelP) !== JSON.stringify(data.deletedProductIds)) {
+          if (canonicalStringify(localDelP) !== canonicalStringify(data.deletedProductIds)) {
             writeJsonStorage(STORAGE_KEY_DELETED_PRODUCT_IDS, data.deletedProductIds);
             prodChanged = true;
           }
         }
 
-        // 3. Restaurant Overrides (Full Field + Timestamp Merge)
+        // 3. Restaurant Overrides (Canonical Diff + Timestamp Merge)
         if (Array.isArray(data.restaurants)) {
           const overrides = readJsonStorage(STORAGE_KEY_REST_OVERRIDES, {});
           const delRestSet = getDeletedRestIds();
@@ -1684,8 +1710,8 @@ const RealtimeBus = (function() {
             const localOvr = overrides[cloudRest.id];
             const cloudTs = Number(cloudRest.updatedAt) || 0;
             const localTs = Number(localOvr?.updatedAt) || 0;
-            if (!localOvr || cloudTs > localTs || (cloudTs === localTs && JSON.stringify({ ...localOvr, updatedAt: 0 }) !== JSON.stringify({ ...cloudRest, updatedAt: 0 }))) {
-              overrides[cloudRest.id] = { ...(localOvr || {}), ...cloudRest };
+            if (!localOvr || cloudTs > localTs || (cloudTs === localTs && canonicalStringify(localOvr) !== canonicalStringify(cloudRest))) {
+              overrides[cloudRest.id] = { ...cloudRest };
               restChanged = true;
             }
           });
@@ -1694,7 +1720,7 @@ const RealtimeBus = (function() {
           }
         }
 
-        // 4. Product Overrides (Full Field + Timestamp Merge)
+        // 4. Product Overrides (Canonical Diff + Timestamp Merge)
         if (Array.isArray(data.products)) {
           const overrides = readJsonStorage(STORAGE_KEY_PROD_OVERRIDES, {});
           const delProdSet = getDeletedProductIds();
@@ -1704,8 +1730,8 @@ const RealtimeBus = (function() {
             const localOvr = overrides[cloudProd.id];
             const cloudTs = Number(cloudProd.updatedAt) || 0;
             const localTs = Number(localOvr?.updatedAt) || 0;
-            if (!localOvr || cloudTs > localTs || (cloudTs === localTs && JSON.stringify({ ...localOvr, updatedAt: 0 }) !== JSON.stringify({ ...cloudProd, updatedAt: 0 }))) {
-              overrides[cloudProd.id] = { ...(localOvr || {}), ...cloudProd };
+            if (!localOvr || cloudTs > localTs || (cloudTs === localTs && canonicalStringify(localOvr) !== canonicalStringify(cloudProd))) {
+              overrides[cloudProd.id] = { ...cloudProd };
               prodChanged = true;
             }
           });
@@ -1727,19 +1753,19 @@ const RealtimeBus = (function() {
           });
           if (statusChanged) {
             writeJsonStorage(STORAGE_KEY_REST_STATUS, localStatus);
-            emit('RESTAURANT_STATUS_CHANGED', { multiple: true });
+            notifyLocalListeners({ type: 'RESTAURANT_STATUS_CHANGED', payload: { multiple: true }, timestamp: Date.now() });
           }
         }
 
         // 6. Town Settings & UPI / Helpline Config
         if (data.townSettings && !isPendingWrite('config:townSettings')) {
           const localSettings = readJsonStorage(STORAGE_KEY_TOWN_SETTINGS, {});
-          if (JSON.stringify(localSettings) !== JSON.stringify(data.townSettings)) {
+          if (canonicalStringify(localSettings) !== canonicalStringify(data.townSettings)) {
             writeJsonStorage(STORAGE_KEY_TOWN_SETTINGS, data.townSettings);
             if (typeof KODAD_DATA !== 'undefined' && data.townSettings.upiConfig) {
               KODAD_DATA.upiConfig = data.townSettings.upiConfig;
             }
-            emit('TOWN_SETTINGS_UPDATED', data.townSettings);
+            notifyLocalListeners({ type: 'TOWN_SETTINGS_UPDATED', payload: data.townSettings, timestamp: Date.now() });
             configChanged = true;
           }
         }
@@ -1748,7 +1774,7 @@ const RealtimeBus = (function() {
         ['banners', 'cravingsShowcase', 'categories', 'landmarks', 'coupons'].forEach(k => {
           if (Array.isArray(data[k]) && !isPendingWrite(`config:${k}`)) {
             const cfg = getCmsConfig();
-            if (JSON.stringify(cfg[k]) !== JSON.stringify(data[k])) {
+            if (canonicalStringify(cfg[k]) !== canonicalStringify(data[k])) {
               updateCmsConfigLocal(k, data[k]);
               if (typeof KODAD_DATA !== 'undefined') KODAD_DATA[k] = data[k];
               configChanged = true;
@@ -1756,9 +1782,9 @@ const RealtimeBus = (function() {
           }
         });
 
-        if (restChanged) emit('RESTAURANT_SAVED', { multiple: true });
-        if (prodChanged) emit('PRODUCT_SAVED', { multiple: true });
-        if (configChanged) emit('CONFIG_UPDATED', { synced: true });
+        if (restChanged) notifyLocalListeners({ type: 'RESTAURANT_SAVED', payload: { multiple: true }, timestamp: Date.now() });
+        if (prodChanged) notifyLocalListeners({ type: 'PRODUCT_SAVED', payload: { multiple: true }, timestamp: Date.now() });
+        if (configChanged) notifyLocalListeners({ type: 'CONFIG_UPDATED', payload: { synced: true }, timestamp: Date.now() });
       })
       .catch(() => {});
   }

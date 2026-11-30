@@ -1456,8 +1456,8 @@
   </div>
 
   <!-- Realtime Bus & Data Script Dependencies -->
-  <script src="data.js?v=5.0"></script>
-  <script src="realtime-sync.js?v=5.0"></script>
+  <script src="data.js?v=5.3"></script>
+  <script src="realtime-sync.js?v=5.3"></script>
 
   <!-- ================= MAIN APP SCRIPT ================= -->
   <script>
@@ -1886,7 +1886,7 @@
               <span class="absolute top-2.5 left-2.5 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1 ${
                 isOpen ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
               }">
-                <span class="w-1.5 h-1.5 rounded-full bg-white ${isOpen ? 'animate-pulse' : ''}"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
                 <span>${isOpen ? 'OPEN NOW' : 'CURRENTLY CLOSED'}</span>
               </span>
 
@@ -2025,7 +2025,7 @@
               <span class="text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1 ${
                 isOpen ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
               }">
-                <span class="w-1.5 h-1.5 rounded-full bg-white ${isOpen ? 'animate-pulse' : ''}"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
                 <span>${isOpen ? 'OPEN NOW' : 'CURRENTLY CLOSED'}</span>
               </span>
             </div>
@@ -3635,8 +3635,13 @@
       }
     }
 
+    let lastErrorAlertAt = 0;
     window.addEventListener('error', (ev) => {
       try {
+        if (!ev || !ev.error) return;
+        const now = Date.now();
+        if (now - lastErrorAlertAt < 60000) return;
+        lastErrorAlertAt = now;
         if (window.RealtimeBus && RealtimeBus.getAuthToken && RealtimeBus.getAuthToken('customer')) {
           RealtimeBus.reportSystemIssue({
             source: 'Customer App JS',
@@ -3647,6 +3652,29 @@
         }
       } catch (e) {}
     });
+
+    let silentRefreshTimer = null;
+    let lastCarouselSig = '';
+    function scheduleSilentCatalogRefresh(includeConfig = false) {
+      if (silentRefreshTimer) clearTimeout(silentRefreshTimer);
+      silentRefreshTimer = setTimeout(() => {
+        if (selectedRestaurantId) renderStoreHeroBanner(selectedRestaurantId);
+        renderRestaurants();
+        applyFilters();
+        renderCravingsShowcase();
+        if (includeConfig) {
+          applyTownSettings();
+          const bJson = JSON.stringify((window.RealtimeBus && RealtimeBus.getBanners) ? RealtimeBus.getBanners() : []);
+          if (bJson !== lastCarouselSig) {
+            lastCarouselSig = bJson;
+            renderPromoCarousel();
+          }
+          renderCategories();
+          populateLandmarkDropdowns();
+          renderQuickCouponPills();
+        }
+      }, 180);
+    }
 
     // 19. Realtime Listener & Proactive Event Dispatcher
     function initRealtimeListener() {
@@ -3660,12 +3688,11 @@
       RealtimeBus.on((event) => {
         if (!activeOrderId) activeOrderId = RealtimeBus.getActiveOrderId();
         
-        // When active order changes, trigger proactive alerts
-        if (event.payload && event.payload.id === activeOrderId) {
+        // Only customer's own active order status updates trigger sound/toast
+        if (event.payload && event.payload.id === activeOrderId && (event.type === 'ORDER_UPDATED' || event.type === 'ACCEPTED' || event.type === 'CAPTAIN_ASSIGNED' || event.type === 'ASSIGNED' || event.type === 'PICKED_UP' || event.type === 'ARRIVED' || event.type === 'ORDER_DELIVERED' || event.type === 'DELIVERED' || event.type === 'ORDER_CANCELLED' || event.type === 'CANCELLED')) {
           checkActiveOrder();
           if (leafletMap) initTrackingMap(event.payload);
 
-          // Proactive Toast and Audio Alerts for Customer
           const restName = event.payload.restaurant?.name || 'Restaurant';
           const riderName = event.payload.captain?.name || 'Rider';
 
@@ -3687,38 +3714,13 @@
           }
         }
 
-        // Live Menu & Dishes synchronization from Admin Portal
-        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED') {
-          console.log('[Realtime] Admin updated menu/dishes. Live re-rendering...');
-          if (selectedRestaurantId) {
-            renderStoreHeroBanner(selectedRestaurantId);
-          }
-          applyFilters();
-          renderCravingsShowcase();
-          showProactiveToast("🍽️ Menu Updated!", "Dishes, prices and photos updated live by Admin.", "ℹ️");
+        // Silent background catalog & config updates (zero bell, zero popup, zero blink!)
+        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'MENU_UPDATED' || event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANT_STATUS_CHANGED') {
+          scheduleSilentCatalogRefresh(false);
         }
 
-        // Live Restaurant Open/Closed status synchronization from Admin Portal
-        if (event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANT_STATUS_CHANGED') {
-          console.log('[Realtime] Admin updated restaurant status. Live re-rendering...');
-          if (selectedRestaurantId) {
-            renderStoreHeroBanner(selectedRestaurantId);
-          }
-          renderRestaurants();
-          applyFilters();
-          renderCravingsShowcase();
-          showProactiveToast("🏪 Store Status Updated!", "Restaurant and dishes updated live.", "ℹ️");
-        }
-
-        // Live Town Settings & Dynamic CMS Config Broadcast from Admin Portal
         if (event.type === 'TOWN_SETTINGS_UPDATED' || event.type === 'CONFIG_UPDATED') {
-          console.log('[Realtime] Admin updated settings / CMS design...');
-          applyTownSettings();
-          renderPromoCarousel();
-          renderCravingsShowcase();
-          renderCategories();
-          populateLandmarkDropdowns();
-          renderQuickCouponPills();
+          scheduleSilentCatalogRefresh(true);
         }
 
         if (event.type === 'ORDER_DELIVERED' || event.type === 'ORDER_CANCELLED' || event.type === 'ORDER_STATUS_CHANGED') {

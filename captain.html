@@ -340,8 +340,8 @@
   </div>
 
   <!-- Scripts -->
-  <script src="data.js?v=5.0"></script>
-  <script src="realtime-sync.js?v=5.0"></script>
+  <script src="data.js?v=5.3"></script>
+  <script src="realtime-sync.js?v=5.3"></script>
   <script>
     let captainMap = null;
     let currentCaptain = null;
@@ -734,7 +734,7 @@
       const itemsList = order.items.map(i => `${i.quantity}x ${i.name}`).join(', ');
 
       container.innerHTML = `
-        <div class="bg-gradient-to-br from-blue-950 via-slate-900 to-indigo-950 border-2 border-amber-400 rounded-3xl p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
+        <div class="bg-gradient-to-br from-blue-950 via-slate-900 to-indigo-950 border-2 border-amber-400 rounded-3xl p-5 shadow-2xl space-y-4">
           
           <div class="flex items-center justify-between pb-3 border-b border-slate-700/80">
             <div class="flex items-center gap-2">
@@ -825,7 +825,7 @@
       const googleMapsDeliveryUrl = `https://www.google.com/maps/dir/?api=1&origin=${rest.lat},${rest.lng}&destination=${custLat},${custLng}&travelmode=two_wheeler`;
 
       container.innerHTML = `
-        <div class="bg-slate-800 border-2 ${isPickedUp ? 'border-emerald-500' : 'border-blue-500'} rounded-3xl p-4 md:p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
+        <div class="bg-slate-800 border-2 ${isPickedUp ? 'border-emerald-500' : 'border-blue-500'} rounded-3xl p-4 md:p-5 shadow-2xl space-y-4">
           
           <div class="flex items-center justify-between pb-3 border-b border-slate-700">
             <div>
@@ -1164,11 +1164,14 @@
       }
     }
 
+    const alertedCapOrderIds = new Set();
+
     function initCaptainRealtime() {
       renderHistory();
       RealtimeBus.on((event) => {
-        if (event.type === 'ORDER_PLACED') {
-          if (isOnDuty) {
+        if (event.type === 'ORDER_PLACED' && event.payload && event.payload.status === 'PLACED') {
+          if (isOnDuty && !alertedCapOrderIds.has(event.payload.id)) {
+            alertedCapOrderIds.add(event.payload.id);
             RealtimeBus.Sounds.playRiderAlert();
             if (navigator.vibrate) navigator.vibrate([300, 200, 300]);
             checkAssignedDeliveries();
@@ -1188,13 +1191,8 @@
           renderHistory();
           renderModalFleetList();
         }
-        if (event.type === 'TOWN_SETTINGS_UPDATED') {
-          renderCaptainProfile();
-          renderHistory();
-        }
-        if (event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANTS_RESET' || event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'CATALOG_UPDATED' || event.type === 'CONFIG_UPDATED') {
-          checkAssignedDeliveries();
-          renderHistory();
+        // Silent catalog/config updates (zero sound, zero vibration, zero map/task card blink!)
+        if (event.type === 'TOWN_SETTINGS_UPDATED' || event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANTS_RESET' || event.type === 'RESTAURANT_STATUS_CHANGED' || event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'CATALOG_UPDATED' || event.type === 'CONFIG_UPDATED') {
           renderCaptainProfile();
         }
       });
