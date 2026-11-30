@@ -1,1 +1,2595 @@
-temp.
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eat.in Pro Admin - Central Command Hub (Kodad)</title>
+  <meta name="robots" content="noindex, nofollow">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/socket.io/socket.io.js" onerror="window.__noSocket=true;"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    @keyframes alertFlash {
+      0%, 100% { background-color: #2563eb; }
+      50% { background-color: #1d4ed8; }
+    }
+    .siren-active { animation: alertFlash 1s infinite; }
+    @keyframes incidentFlash {
+      0%, 100% { background-color: #dc2626; box-shadow: 0 0 25px rgba(220, 38, 38, 0.85); }
+      50% { background-color: #991b1b; box-shadow: 0 0 10px rgba(153, 27, 27, 0.5); }
+    }
+    .incident-siren-active { animation: incidentFlash 0.8s infinite; }
+    #adminLiveMap { height: 260px; width: 100%; border-radius: 1.25rem; z-index: 10; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen antialiased select-none pb-14">
+
+  <!-- ================= PRO ADMIN OWNER AUTHENTICATION GATE ================= -->
+  <div id="adminLockModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md">
+    <form onsubmit="verifyAdminGate(event)" class="bg-slate-900 border border-amber-500/40 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 text-white text-center">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center text-3xl mx-auto shadow-lg shadow-amber-400/20 font-black">
+        🔐
+      </div>
+      <div>
+        <h3 class="text-xl font-black text-white">Eat.in HQ Command</h3>
+        <p class="text-xs text-slate-400 mt-1">Server-Verified Owner Access Only</p>
+      </div>
+
+      <div class="space-y-3 pt-2 text-left">
+        <div>
+          <label class="text-[11px] font-bold text-slate-300 block mb-1">Owner Mobile Number:</label>
+          <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 focus-within:border-amber-400 transition">
+            <span class="text-xs font-black text-slate-400 pr-2 border-r border-slate-700">+91</span>
+            <input id="adminGatePhoneInput" required type="tel" maxlength="10" autocomplete="username" placeholder="Enter owner mobile" class="w-full pl-2 text-xs font-bold text-white bg-transparent focus:outline-none font-mono">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-300 block mb-1">Admin Security Passcode:</label>
+          <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 focus-within:border-amber-400 transition">
+            <span class="text-xs font-black text-slate-400 pr-2">🔑</span>
+            <input id="adminGatePasscodeInput" required type="password" autocomplete="current-password" placeholder="Enter admin security passcode" class="w-full text-xs font-bold text-white bg-transparent focus:outline-none">
+            <button type="button" onclick="const inp=document.getElementById('adminGatePasscodeInput'); inp.type = inp.type === 'password' ? 'text' : 'password';" class="text-[11px] text-slate-400 hover:text-white px-1.5 font-bold">👁️</button>
+          </div>
+        </div>
+
+        <div id="adminGateError" class="hidden p-2.5 bg-red-950 border border-red-500 text-red-200 rounded-xl text-xs font-bold text-center">
+          ⛔ Access Denied! Invalid Owner Number or Security Passcode.
+        </div>
+
+        <button id="adminLoginBtn" type="submit" class="w-full bg-amber-400 hover:bg-amber-500 text-slate-950 font-black py-3 rounded-xl text-xs transition shadow-md">
+          Verify Credentials & Unlock ➔
+        </button>
+      </div>
+
+      <div class="pt-2 border-t border-slate-800">
+        <a href="/" class="text-xs text-blue-400 hover:underline font-bold">
+          ← Back to Public App
+        </a>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= TOAST STATUS NOTIFICATION ================= -->
+  <div id="adminSyncToast" class="hidden fixed bottom-5 right-5 z-[110] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-2.5 text-xs font-bold max-w-sm">
+    <span id="adminSyncToastIcon" class="text-base">✅</span>
+    <span id="adminSyncToastMsg">Saved & synced across all portals!</span>
+  </div>
+
+  <!-- ================= AUTONOMOUS INCIDENT & DELAY ALERT BANNER ================= -->
+  <div id="incidentAlertBanner" class="hidden incident-siren-active text-white p-4 shadow-2xl flex flex-wrap items-center justify-between gap-3 sticky top-0 z-[60] border-b-4 border-red-950">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-white/20 text-white flex items-center justify-center text-2xl shadow-inner shrink-0 animate-bounce">
+        🚨
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-black uppercase tracking-wider text-white">OPERATIONAL BOTTLENECK / DELAY WATCHDOG</h3>
+          <span id="incidentSeverityBadge" class="bg-black/50 text-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">SLA Breached</span>
+        </div>
+        <p id="incidentBannerText" class="text-xs text-red-100 font-medium">Order delayed! Kitchen or Rider SLA breached in Kodad.</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="stopIncidentSiren()" class="bg-white text-red-900 hover:bg-slate-100 font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5">
+        <span>🔕</span><span>Mute Siren</span>
+      </button>
+      <button onclick="resolveCurrentIncident()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs px-3.5 py-2 rounded-xl transition shadow-md">
+        ✓ Clear Alert
+      </button>
+      <button onclick="scrollToDelayedOrder()" class="bg-black/40 hover:bg-black/60 text-white font-black text-xs px-4 py-2 rounded-xl transition border border-white/20">
+        Fix Order ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= INCOMING ORDER LOUD ALERT BANNER ================= -->
+  <div id="incomingOrderAlertBanner" class="hidden siren-active text-white p-4 shadow-xl flex flex-wrap items-center justify-between gap-3 sticky top-0 z-50">
+    <div class="flex items-center gap-3">
+      <span class="text-3xl animate-bounce">🔔</span>
+      <div>
+        <h3 class="text-base font-black uppercase tracking-wide">NEW ORDER PLACED IN KODAD!</h3>
+        <p id="alertBannerText" class="text-xs text-blue-100">Order received. Loud siren ringing!</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="stopSirenAudio()" class="bg-white text-blue-900 hover:bg-slate-100 font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition">
+        🔕 Mute Siren
+      </button>
+      <button onclick="scrollToIncomingOrder()" class="bg-black/30 hover:bg-black/50 text-white font-black text-xs px-4 py-2 rounded-xl transition border border-white/20">
+        View Order ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= DELIVERED ORDER NOTIFICATION BANNER ================= -->
+  <div id="deliveredOrderAlertBanner" class="hidden bg-emerald-600 text-white p-4 shadow-xl flex flex-wrap items-center justify-between gap-3 sticky top-0 z-50">
+    <div class="flex items-center gap-3">
+      <span class="text-3xl">🎉</span>
+      <div>
+        <h3 class="text-base font-black uppercase tracking-wide">ORDER DELIVERED SUCCESSFULLY!</h3>
+        <p id="deliveredAlertText" class="text-xs text-emerald-100">Order delivered to customer in Kodad. Rider commission credited!</p>
+      </div>
+    </div>
+    <button onclick="document.getElementById('deliveredOrderAlertBanner').classList.add('hidden')" class="bg-white text-emerald-900 hover:bg-slate-100 font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition">
+      Dismiss ✕
+    </button>
+  </div>
+
+  <!-- ================= ADMIN HEADER ================= -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xl font-black shadow-md shadow-blue-600/30">
+          ⚡
+        </div>
+        <div>
+          <h1 class="text-lg md:text-xl font-black text-slate-900 flex items-center gap-2 flex-wrap">
+            <span>Eat<span class="text-blue-600">.in</span></span>
+            <span class="text-xs bg-blue-100 text-blue-800 font-extrabold px-2.5 py-0.5 rounded-full">Pro Admin Hub</span>
+            <span id="adminCloudBadge" class="text-[10px] bg-emerald-100 text-emerald-800 font-black px-2 py-0.5 rounded-full border border-emerald-200">🔐 Cloud Secured</span>
+          </h1>
+          <p class="text-[11px] text-slate-500 font-semibold">Central Realtime Controller — All Portals Update Live</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="testOrderSiren()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 flex items-center gap-1.5 transition">
+          <span>🔊</span><span class="hidden sm:inline">Order Siren</span>
+        </button>
+        <button onclick="testIncidentSiren()" class="bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold px-3 py-2 rounded-xl border border-rose-300 flex items-center gap-1.5 transition">
+          <span>🚨</span><span class="hidden sm:inline">Incident Siren</span>
+        </button>
+        <button onclick="generateSampleOrder()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2 rounded-xl shadow-md shadow-blue-600/25 flex items-center gap-1.5 transition">
+          <span>+</span><span>Simulate Order</span>
+        </button>
+        <button onclick="adminLogout()" class="bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 transition">
+          Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN OPERATIONS CONTAINER ================= -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- KPI Metrics Row -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Installs & Users</span>
+          <h3 id="statTotalInstalls" class="text-2xl font-black text-slate-900 mt-1">1</h3>
+          <span id="statInstallsSub" class="text-[11px] text-blue-600 font-semibold">↑ Customers & downloads</span>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl font-bold">📲</div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Orders Done Today</span>
+          <h3 id="statTodayOrders" class="text-2xl font-black text-blue-600 mt-1">0</h3>
+          <span id="statTotalOrdersSub" class="text-[11px] text-slate-500 font-semibold">0 all-time orders</span>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl font-bold">📦</div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Today's Revenue (INR)</span>
+          <h3 id="statTodayRevenue" class="text-2xl font-black text-emerald-600 mt-1">₹0</h3>
+          <span id="statTotalRevenueSub" class="text-[11px] text-emerald-600 font-semibold">All-time summary</span>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl font-bold">₹</div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Kodad Captains Fleet</span>
+          <h3 id="statCaptainsCount" class="text-2xl font-black text-slate-900 mt-1">0</h3>
+          <span id="statActiveDeliveriesText" class="text-[11px] text-amber-600 font-semibold">0 active deliveries</span>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl font-bold">🛵</div>
+      </div>
+    </div>
+
+    <!-- Live Map Overview -->
+    <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">🗺️</span>
+          <h3 class="font-black text-base text-slate-900">Live Kodad Town Operations Radar</h3>
+        </div>
+        <span id="mapRadarSubtitle" class="text-xs text-slate-500 font-semibold">Live stores, riders & deliveries</span>
+      </div>
+      <div id="adminLiveMap"></div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="flex border-b border-slate-200 gap-6 text-sm font-extrabold overflow-x-auto">
+      <button onclick="switchTab('orders')" id="tab-orders" class="pb-3 text-blue-600 border-b-2 border-blue-600 transition flex items-center gap-1.5 shrink-0">
+        <span>⚡ Live Orders</span>
+        <span id="tabOrderCountBadge" class="bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full font-black">0</span>
+      </button>
+      <button onclick="switchTab('menu')" id="tab-menu" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
+        <span>🍽️ Stores & Dishes CMS</span>
+      </button>
+      <button onclick="switchTab('cms')" id="tab-cms" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
+        <span>🎨 Banners, Cravings & Coupons</span>
+      </button>
+      <button onclick="switchTab('captains')" id="tab-captains" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
+        <span>🛵 Captains Fleet</span>
+        <span id="tabFleetCountBadge" class="bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+      </button>
+      <button onclick="switchTab('customers')" id="tab-customers" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
+        <span>👥 Customers</span>
+      </button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="pb-3 text-slate-500 hover:text-slate-900 transition flex items-center gap-1.5 shrink-0">
+        <span>⚙️ Ops, UPI, Security & Backup</span>
+      </button>
+    </div>
+
+    <!-- ================= TAB 1: LIVE ORDERS ================= -->
+    <div id="view-orders" class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-lg text-slate-900">Incoming & Active Orders</h3>
+        <button onclick="RealtimeBus.syncOrders()" class="text-xs font-bold text-blue-600 hover:underline">🔄 Sync Orders</button>
+      </div>
+      <div id="ordersContainer" class="space-y-3"></div>
+    </div>
+
+    <!-- ================= TAB 2: PARTNERS & DISHES CMS ================= -->
+    <div id="view-menu" class="hidden space-y-6">
+      <!-- Restaurants & Stores Section -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h3 class="font-black text-base text-slate-900 flex items-center gap-2">
+              <span>🏪</span>
+              <span>Kodad Partner Kitchens, Dhabas & Stores</span>
+            </h3>
+            <p class="text-xs text-slate-500">Edit ANY store name, category, photo, phone, Partner PIN, timings & GPS — syncs live everywhere!</p>
+          </div>
+          <button onclick="openAddPartnerModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-4 py-2.5 rounded-2xl shadow-sm transition flex items-center gap-1.5 self-start sm:self-auto">
+            <span>+</span><span>Add Restaurant / Store</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+          <div class="relative flex-1">
+            <span class="absolute left-3 top-2.5 text-xs text-slate-400">🔍</span>
+            <input id="adminPartnerSearchInput" type="text" oninput="renderAdminPartners(this.value)" placeholder="Search store by name, cuisine, category, phone, or location..." class="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-8 py-2 text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs">
+            <button type="button" onclick="document.getElementById('adminPartnerSearchInput').value=''; renderAdminPartners();" class="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold">✕</button>
+          </div>
+          <span id="adminPartnerCountBadge" class="text-[11px] font-bold text-slate-500 self-center px-1 shrink-0">0 stores</span>
+        </div>
+
+        <div id="adminPartnersList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Dishes & Menu Section -->
+      <div id="section-dishes" class="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h3 class="font-black text-base text-slate-900 flex items-center gap-2">
+              <span>🍲</span>
+              <span>Dishes & Live Menu Items</span>
+              <span id="adminDishCountBadge" class="bg-blue-50 text-blue-700 text-[11px] font-bold px-2 py-0.5 rounded-full border border-blue-200">0 items</span>
+            </h3>
+            <p class="text-xs text-slate-500">Upload photos to Cloud DB, update prices, categories & stock in real time</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="openTizolaImportModal()" class="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black px-4 py-2.5 rounded-2xl shadow-sm transition flex items-center gap-1.5">
+              <span>⚡</span><span>Bulk Import Menu</span>
+            </button>
+            <button onclick="openAddDishModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-4 py-2.5 rounded-2xl shadow-sm transition flex items-center gap-1.5">
+              <span>+</span><span>Add New Dish</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-[10px] font-black text-slate-600 uppercase tracking-wider flex items-center gap-1">
+              <span>🏪</span><span>Filter by Store:</span>
+            </label>
+          </div>
+          <div id="adminDishRestPills" class="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+          <div>
+            <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">🔍 Search Dish Name</label>
+            <input id="adminDishSearchInput" type="text" oninput="renderAdminDishes()" placeholder="Search Biryani, Kebab, Paneer..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 shadow-xs">
+          </div>
+          <div>
+            <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">🏪 Store Dropdown</label>
+            <select id="adminDishRestFilter" onchange="selectDishRestFilter(this.value)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 shadow-xs">
+              <option value="ALL">All Stores</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">📂 Category Filter</label>
+            <select id="adminDishCategoryFilter" onchange="renderAdminDishes()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 shadow-xs">
+              <option value="ALL">All Categories</option>
+              <option value="biryani">🍚 Biryani & Pulao</option>
+              <option value="curries">🍲 Veg Curries</option>
+              <option value="chinese">🍜 Chinese (Noodles & Rice)</option>
+              <option value="starters">🍗 Starters & Kebabs</option>
+              <option value="fastfood">🍔 Fast Food</option>
+              <option value="dhabas">🫓 Dhaba Specials</option>
+              <option value="tiffins">🥞 Tiffins</option>
+              <option value="meals">🍱 Meals & Thali</option>
+              <option value="bakery">🍰 Bakery & Ice Creams</option>
+              <option value="fruits">🍎 Fruits & Juices</option>
+              <option value="chickenshop">🍗 Chicken Shop</option>
+              <option value="meat">🥩 Meat & Mutton</option>
+              <option value="medicine">💊 Pharmacy</option>
+              <option value="grocery">🥛 Daily Essentials</option>
+              <option value="beverages">☕ Beverages</option>
+              <option value="restaurants">🍽️ General Specialties</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider block mb-1">🥗 Veg / Non-Veg</label>
+            <select id="adminDishVegFilter" onchange="renderAdminDishes()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-500 shadow-xs">
+              <option value="ALL">All Food Items</option>
+              <option value="VEG">🟢 Pure Veg Only</option>
+              <option value="NONVEG">🔴 Non-Veg Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-200 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-700 select-none">
+            <input id="selectAllDishesCb" type="checkbox" onchange="toggleSelectAllDishes(this.checked)" class="accent-blue-600 w-4 h-4 rounded cursor-pointer">
+            <span>Select All Displayed (<span id="adminDishSelectableCount">0</span> items)</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <span id="selectedDishesLabel" class="text-xs font-bold text-slate-500">0 selected</span>
+            <button id="btnDeleteSelectedDishes" onclick="deleteSelectedDishes()" disabled class="bg-rose-600 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed hover:bg-rose-700 text-white font-black px-3.5 py-1.5 rounded-xl shadow-xs transition flex items-center gap-1.5">
+              <span>🗑️</span><span>Delete Selected (<span id="deleteSelectedBtnCount">0</span>)</span>
+            </button>
+            <button onclick="clearDishSelection()" class="bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold px-2.5 py-1.5 rounded-xl transition">Clear</button>
+          </div>
+        </div>
+
+        <div id="adminMenuList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 3: DYNAMIC CMS (BANNERS, CRAVINGS, COUPONS, LANDMARKS) ================= -->
+    <div id="view-cms" class="hidden space-y-6">
+      <!-- Promo Banners Carousel Manager -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-4">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="font-black text-base text-slate-900">🎯 Homepage Promo Banners Carousel</h3>
+            <p class="text-xs text-slate-500">Update customer hero slides & promotional offers anytime</p>
+          </div>
+          <button onclick="openCmsBannerModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-4 py-2 rounded-xl shadow-xs">+ Add Banner</button>
+        </div>
+        <div id="adminCmsBannersList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Cravings Showcase Manager -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-4">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="font-black text-base text-slate-900">🔥 "What's on your mind?" Cravings Circles</h3>
+            <p class="text-xs text-slate-500">Customize top visual food categories & upload custom images</p>
+          </div>
+          <button onclick="openCmsCravingModal()" class="bg-orange-600 hover:bg-orange-700 text-white text-xs font-black px-4 py-2 rounded-xl shadow-xs">+ Add Craving Tile</button>
+        </div>
+        <div id="adminCmsCravingsList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Coupons & Landmarks -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="font-black text-sm text-slate-900">🎟️ Promo Coupons (Server-Validated)</h3>
+            <button onclick="addCmsCouponPrompt()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-3 py-1.5 rounded-xl">+ Add Coupon</button>
+          </div>
+          <div id="adminCmsCouponsList" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="font-black text-sm text-slate-900">📍 Kodad Delivery Landmarks</h3>
+            <button onclick="addCmsLandmarkPrompt()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black px-3 py-1.5 rounded-xl">+ Add Landmark</button>
+          </div>
+          <div id="adminCmsLandmarksList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Categories Strip -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="font-black text-base text-slate-900">📂 Top Food Categories Strip</h3>
+            <p class="text-xs text-slate-500">Add, edit or remove home categories shown above partner stores & menus</p>
+          </div>
+          <button onclick="addCmsCategoryPrompt()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-black px-4 py-2 rounded-xl shadow-xs">+ Add Category</button>
+        </div>
+        <div id="adminCmsCategoriesList" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 4: CAPTAINS FLEET ================= -->
+    <div id="view-captains" class="hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="font-black text-lg text-slate-900">Kodad Delivery Fleet (Captains)</h3>
+          <span class="text-xs text-slate-500">Syncs live across MongoDB & Rider phones</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="adminFleetSearch" type="text" oninput="renderCaptainsFleet(this.value)" placeholder="🔍 Search Rider..." class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-500 shadow-xs">
+          <button onclick="openAddCaptainModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2 rounded-xl transition shadow-sm flex items-center gap-1.5 shrink-0">
+            <span>+</span><span>Add Captain</span>
+          </button>
+        </div>
+      </div>
+      <div id="captainsFleetContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </div>
+
+    <!-- ================= TAB 5: CUSTOMER CRM ================= -->
+    <div id="view-customers" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-lg text-slate-900">Registered Kodad Customers</h3>
+        <button onclick="loadServerCustomers()" class="text-xs font-bold text-blue-600 hover:underline">🔄 Refresh From Server</button>
+      </div>
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase">
+              <tr>
+                <th class="p-3.5">Customer Name</th>
+                <th class="p-3.5">Mobile Number</th>
+                <th class="p-3.5">Delivery Address</th>
+                <th class="p-3.5">Landmark</th>
+                <th class="p-3.5">Orders / Spent</th>
+                <th class="p-3.5">Action</th>
+              </tr>
+            </thead>
+            <tbody id="customersTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 6: TOWN OPS, UPI, SECURITY & BACKUP ================= -->
+    <div id="view-settings" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-200 shadow-xs">
+        <div>
+          <h3 class="font-black text-lg text-slate-900 flex items-center gap-2">
+            <span>⚙️</span><span>Town Ops, UPI QR, Security & Backup Center</span>
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">Everything saved here persists to MongoDB Cloud and syncs immediately.</p>
+        </div>
+        <button onclick="saveAndBroadcastSettings()" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center gap-1.5 shrink-0">
+          <span>⚡</span><span>Save & Broadcast Settings</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Fees & Payouts -->
+        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3 text-xs">
+          <h4 class="font-black text-sm text-slate-900 border-b border-slate-100 pb-2">💰 Town Delivery & Payout Fees</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Delivery Fee (₹):</label>
+              <input id="settingDeliveryFee" type="number" min="0" value="25" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Platform Fee (₹):</label>
+              <input id="settingPlatformFee" type="number" min="0" value="5" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Captain Payout (₹):</label>
+              <input id="settingCaptainPayout" type="number" min="10" value="30" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Min Order Value (₹):</label>
+              <input id="settingMinOrderValue" type="number" min="0" value="99" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+            </div>
+          </div>
+
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Town Operating Status:</label>
+            <select id="settingServiceActive" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+              <option value="true">🟢 Town Service Open (Taking Live Orders)</option>
+              <option value="false">🔴 Town Service Paused (Weather / Night Pause)</option>
+            </select>
+          </div>
+
+          <label class="flex items-center gap-2 cursor-pointer font-black text-slate-800 pt-1">
+            <input id="settingAnnouncementEnabled" type="checkbox" class="accent-blue-600 w-4 h-4 rounded">
+            <span>Show Flash Announcement Banner on Customer App</span>
+          </label>
+          <textarea id="settingAnnouncementText" rows="2" placeholder="Special announcement text..." class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-semibold"></textarea>
+        </div>
+
+        <!-- UPI Payment & Helpline Config -->
+        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3 text-xs">
+          <h4 class="font-black text-sm text-slate-900 border-b border-slate-100 pb-2">💳 UPI Payment, QR Codes & Helplines</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Official UPI ID:</label>
+              <input id="settingUpiId" type="text" placeholder="manda.nani07-2@okaxis" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Merchant Name:</label>
+              <input id="settingMerchantName" type="text" placeholder="Nani Manda (Eat.in)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Primary Helpline:</label>
+              <input id="settingHelpline1" type="tel" maxlength="10" placeholder="9640103505" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold font-mono">
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Secondary Helpline:</label>
+              <input id="settingHelpline2" type="tel" maxlength="10" placeholder="9182348241" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold font-mono">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200 space-y-1.5">
+              <span class="font-black text-[10px] uppercase text-slate-600 block">GPay QR Image</span>
+              <div class="flex items-center gap-2">
+                <img id="settingGpayPreview" src="upi-gpay-qr.jpg" class="w-10 h-10 rounded-lg object-cover border">
+                <input type="file" accept="image/*" onchange="handleImageFileSelect(event, 'settingGpayPreview', 'settingGpayUrl')" class="text-[10px] w-full">
+              </div>
+              <input id="settingGpayUrl" type="text" placeholder="upi-gpay-qr.jpg" class="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px]">
+            </div>
+
+            <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200 space-y-1.5">
+              <span class="font-black text-[10px] uppercase text-slate-600 block">PhonePe QR Image</span>
+              <div class="flex items-center gap-2">
+                <img id="settingPhonepePreview" src="upi-phonepe-qr.jpg" class="w-10 h-10 rounded-lg object-cover border">
+                <input type="file" accept="image/*" onchange="handleImageFileSelect(event, 'settingPhonepePreview', 'settingPhonepeUrl')" class="text-[10px] w-full">
+              </div>
+              <input id="settingPhonepeUrl" type="text" placeholder="upi-phonepe-qr.jpg" class="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px]">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Security Status, Live OTP Helpdesk & Cloud Backup -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="bg-slate-900 text-white p-5 rounded-3xl border border-slate-700 space-y-3 text-xs">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h4 class="font-black text-sm flex items-center gap-1.5"><span>🛡️</span><span>Security Monitor & Live OTP Desk</span></h4>
+            <button onclick="loadSecurityStatus()" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg font-bold text-[11px]">🔄 Refresh</button>
+          </div>
+          <div id="adminSecurityInfo" class="space-y-2 text-slate-300">Loading security diagnostics...</div>
+          <div class="pt-2 border-t border-slate-800 space-y-2">
+            <span class="text-[10px] font-black uppercase text-emerald-400 block">📲 Test Paid SMS Gateway Live (Fast2SMS / Twilio)</span>
+            <div class="flex gap-2">
+              <input id="adminTestSmsPhone" type="tel" maxlength="10" placeholder="Enter 10-digit number" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white">
+              <button onclick="sendAdminTestSms()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-3.5 py-2 rounded-xl text-[11px] shrink-0">Send Test SMS</button>
+            </div>
+            <p id="adminTestSmsResult" class="hidden text-[11px] font-mono bg-slate-950 p-2 rounded-lg border border-slate-800"></p>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3 text-xs">
+          <h4 class="font-black text-sm text-slate-900 border-b border-slate-100 pb-2">💾 Full Database Backup & Restore</h4>
+          <p class="text-slate-500">Download a complete backup of all stores, menus, prices, settings, and orders, or restore anytime.</p>
+          <div class="flex flex-wrap gap-2.5 pt-1">
+            <button onclick="downloadFullBackup()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-4 py-2.5 rounded-xl shadow-xs">⬇ Export Full Backup (.json)</button>
+            <label class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-black px-4 py-2.5 rounded-xl cursor-pointer">
+              ⬆ Restore Backup (.json)
+              <input type="file" accept=".json,application/json" onchange="handleImportBackupFile(event)" class="hidden">
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= ADD CAPTAIN MODAL ================= -->
+  <div id="addCaptainModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h4 class="font-black text-base text-slate-900">🛵 Register Delivery Captain</h4>
+        <button onclick="closeAddCaptainModal()" class="text-slate-400 font-bold">✕</button>
+      </div>
+      <form onsubmit="submitAddCaptain(event)" class="space-y-3 text-xs">
+        <input id="captainFormId" type="hidden">
+        <div>
+          <label class="font-black text-slate-700 uppercase block mb-1">Rider Full Name *</label>
+          <input id="captainFormName" required type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-black text-slate-700 uppercase block mb-1">Mobile Number *</label>
+            <input id="captainFormPhone" required type="tel" maxlength="10" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold font-mono">
+          </div>
+          <div>
+            <label class="font-black text-slate-700 uppercase block mb-1">Partner Login PIN</label>
+            <input id="captainFormPin" type="text" maxlength="8" placeholder="Optional 4-digit PIN" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold font-mono">
+          </div>
+        </div>
+        <div>
+          <label class="font-black text-slate-700 uppercase block mb-1">Bike / Vehicle Details</label>
+          <input id="captainFormVehicle" type="text" placeholder="Hero Splendor (TS-05-...)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold">
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeAddCaptainModal()" class="flex-1 bg-slate-100 py-2.5 rounded-xl font-bold">Cancel</button>
+          <button type="submit" class="flex-1 bg-blue-600 text-white py-2.5 rounded-xl font-black">Save Captain ➔</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= UNIFIED ADD / EDIT PARTNER MODAL ================= -->
+  <div id="partnerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h4 id="partnerModalTitle" class="font-black text-base text-slate-900">🏪 Add / Edit Restaurant</h4>
+        <button onclick="closePartnerModal()" class="text-slate-400 font-bold hover:text-slate-600">✕</button>
+      </div>
+
+      <form onsubmit="submitPartnerForm(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editPartnerId">
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Store Name *</label>
+            <input id="editPartnerName" required type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Store Category *</label>
+            <select id="editPartnerCategory" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+              <option value="restaurants">🍽️ Restaurants</option>
+              <option value="dhabas">🫓 Highway Dhabas</option>
+              <option value="tiffins">🥞 Tiffin Centres</option>
+              <option value="fastfood">🍜 Fast Food Centres</option>
+              <option value="chickenshop">🍗 Chicken Shop</option>
+              <option value="meat">🥩 Meat & Mutton</option>
+              <option value="bakery">🍰 Bakery & Ice Creams</option>
+              <option value="fruits">🍎 Fruits & Juices</option>
+              <option value="medicine">💊 Medicine & Pharmacy</option>
+              <option value="grocery">🥛 Daily Essentials</option>
+              <option value="beverages">☕ Tea & Beverages</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Cuisine / Specialties *</label>
+          <input id="editPartnerCuisine" required type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Owner Mobile *</label>
+            <input id="editPartnerPhone" required type="tel" maxlength="10" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold font-mono">
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Owner Name</label>
+            <input id="editPartnerOwner" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Kitchen PIN</label>
+            <input id="editPartnerPin" type="text" maxlength="8" placeholder="4-digit PIN" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold font-mono">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Location / Address *</label>
+          <input id="editPartnerLocation" required type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Delivery Time</label>
+            <input id="editPartnerTime" type="text" placeholder="20-25 mins" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Opening Timings</label>
+            <input id="editPartnerTimings" type="text" placeholder="10 AM - 11 PM" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Rating</label>
+            <input id="editPartnerRating" type="number" step="0.1" min="1" max="5" value="4.8" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Badge</label>
+            <input id="editPartnerBadge" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Distance</label>
+            <input id="editPartnerDistance" type="text" placeholder="1.0 km" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div class="flex flex-col justify-end gap-1.5 pb-1">
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer">
+              <input id="editPartnerIsOpen" type="checkbox" checked class="accent-emerald-600 w-4 h-4">
+              <span>Open Now</span>
+            </label>
+            <label class="flex items-center gap-1.5 font-bold cursor-pointer">
+              <input id="editPartnerIsVeg" type="checkbox" class="accent-emerald-600 w-4 h-4">
+              <span>Pure Veg Store</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">GPS Latitude</label>
+            <input id="editPartnerLat" type="number" step="0.0001" placeholder="16.9978" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-mono">
+          </div>
+          <div>
+            <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">GPS Longitude</label>
+            <input id="editPartnerLng" type="number" step="0.0001" placeholder="79.9682" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-mono">
+          </div>
+        </div>
+
+        <!-- Cloud Image Upload + Live URL -->
+        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-black text-slate-700 uppercase">Storefront Photo (Cloud Upload or URL)</label>
+            <span id="partnerUploadStatus" class="text-[10px] font-bold text-slate-400"></span>
+          </div>
+          <div class="flex items-center gap-3">
+            <img id="editPartnerPreview" src="icon-192.png" alt="Preview" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 bg-white">
+            <div class="flex-1 space-y-1.5">
+              <input type="file" accept="image/*" onchange="handleImageFileSelect(event, 'editPartnerPreview', 'editPartnerImageUrl', 'partnerUploadStatus', 'partnerSubmitBtn')" class="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-blue-50 file:text-blue-700 cursor-pointer w-full">
+              <input id="editPartnerImageUrl" type="text" oninput="updateImagePreview(this.value, 'editPartnerPreview')" placeholder="Image URL / filename" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closePartnerModal()" class="px-4 py-2 font-bold text-slate-600">Cancel</button>
+          <button id="partnerSubmitBtn" type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-black px-5 py-2.5 rounded-xl shadow-md transition">
+            Save & Sync Live ➔
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= UNIFIED ADD / EDIT DISH MODAL ================= -->
+  <div id="dishModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h4 id="dishModalTitle" class="font-black text-base text-slate-900">🍲 Add / Edit Dish</h4>
+        <button onclick="closeDishModal()" class="text-slate-400 font-bold hover:text-slate-600">✕</button>
+      </div>
+
+      <form onsubmit="submitDishForm(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editDishId">
+
+        <div>
+          <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Restaurant / Store *</label>
+          <select id="editDishFormRestId" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold"></select>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Dish Name *</label>
+          <input id="editDishFormName" required type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Price (₹) *</label>
+            <input id="editDishFormPrice" required type="number" min="1" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Original Price</label>
+            <input id="editDishFormOriginalPrice" type="number" min="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Rating</label>
+            <input id="editDishFormRating" type="number" step="0.1" min="1" max="5" value="4.8" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Category *</label>
+            <select id="editDishFormCategory" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+              <option value="biryani">🍚 Biryani & Pulao</option>
+              <option value="curries">🍲 Veg Curries & Gravies</option>
+              <option value="chinese">🍜 Chinese (Noodles & Fried Rice)</option>
+              <option value="starters">🍗 Starters, Kebabs & Tandoori</option>
+              <option value="dhabas">🫓 Dhaba Specials</option>
+              <option value="tiffins">🥞 Morning & Night Tiffins</option>
+              <option value="meals">🍱 Meals & Thali</option>
+              <option value="fastfood">🍔 Fast Food & Rolls</option>
+              <option value="bakery">🍰 Bakery, Cakes & Ice Creams</option>
+              <option value="fruits">🍎 Fruits & Juices</option>
+              <option value="chickenshop">🍗 Chicken Cuts</option>
+              <option value="meat">🥩 Meat & Mutton</option>
+              <option value="medicine">💊 Pharmacy / Medicine</option>
+              <option value="grocery">🥛 Daily Essentials</option>
+              <option value="beverages">☕ Tea & Beverages</option>
+              <option value="restaurants">🍽️ Restaurant Specialties</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Custom Badge</label>
+            <input id="editDishFormBadge" type="text" placeholder="e.g. Signature Bestseller" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 py-1">
+          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-700">
+            <input id="editDishFormIsVeg" type="checkbox" class="accent-emerald-600 w-4 h-4">
+            <span>🟢 Pure Veg</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-700">
+            <input id="editDishFormInStock" type="checkbox" checked class="accent-blue-600 w-4 h-4">
+            <span>In Stock</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-700">
+            <input id="editDishFormTrending" type="checkbox" class="accent-amber-500 w-4 h-4">
+            <span>🔥 Frequently Ordered</span>
+          </label>
+        </div>
+
+        <!-- Dish Photo Cloud Upload -->
+        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-black text-slate-700 uppercase">Dish Photo (Cloud Upload or URL)</label>
+            <span id="dishUploadStatus" class="text-[10px] font-bold text-slate-400"></span>
+          </div>
+          <div class="flex items-center gap-3">
+            <img id="editDishPreview" src="chicken-dum-biryani.jpg" alt="Preview" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 bg-white">
+            <div class="flex-1 space-y-1.5">
+              <input type="file" accept="image/*" onchange="handleImageFileSelect(event, 'editDishPreview', 'editDishFormImageUrl', 'dishUploadStatus', 'dishSubmitBtn')" class="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-blue-50 file:text-blue-700 cursor-pointer w-full">
+              <input id="editDishFormImageUrl" type="text" oninput="updateImagePreview(this.value, 'editDishPreview')" placeholder="Image URL / filename" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-black text-slate-700 uppercase block mb-1">Description</label>
+          <input id="editDishFormDesc" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium">
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeDishModal()" class="px-4 py-2 font-bold text-slate-600">Cancel</button>
+          <button id="dishSubmitBtn" type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-black px-5 py-2.5 rounded-xl shadow-md transition">
+            Save & Sync Live ➔
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= CMS BANNER MODAL ================= -->
+  <div id="cmsBannerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h4 id="cmsBannerModalTitle" class="font-black text-sm">🎯 Add / Edit Promo Banner</h4>
+        <button onclick="document.getElementById('cmsBannerModal').classList.add('hidden')" class="font-bold text-slate-400">✕</button>
+      </div>
+      <form onsubmit="submitCmsBanner(event)" class="space-y-3 text-xs">
+        <input id="cmsBannerIndex" type="hidden">
+        <input id="cmsBannerBadge" required placeholder="Badge (e.g. FLAT ₹50 OFF)" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+        <input id="cmsBannerTitle" required placeholder="Headline (e.g. Raja Hamsa Biryani Fest)" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+        <input id="cmsBannerSubtitle" required placeholder="Subtitle..." class="w-full bg-slate-50 border rounded-xl px-3 py-2">
+        <input id="cmsBannerBtnText" required placeholder="Button Text (e.g. Order Now)" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+        <select id="cmsBannerActionType" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+          <option value="category">Filter Category</option>
+          <option value="store">Open Specific Restaurant</option>
+          <option value="call">Call Helpline</option>
+          <option value="coupons">Open Cart / Coupons</option>
+        </select>
+        <input id="cmsBannerTargetId" placeholder="Target storeId (e.g. rest-rajahamsa) or category (all/biryani)" value="all" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-mono">
+        <select id="cmsBannerGradient" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+          <option value="from-red-600 via-orange-600 to-amber-700">🔥 Fiery Red-Orange</option>
+          <option value="from-emerald-600 via-teal-600 to-cyan-700">🌿 Fresh Emerald-Teal</option>
+          <option value="from-blue-600 via-indigo-600 to-purple-700">⚡ Electric Blue-Indigo</option>
+          <option value="from-slate-800 via-slate-900 to-black">🖤 Midnight Pro</option>
+        </select>
+        <div class="bg-slate-50 p-3 rounded-xl border space-y-1.5">
+          <span class="text-[10px] font-black text-slate-600 uppercase block">Optional Background Photo (Cloud Upload or URL)</span>
+          <div class="flex items-center gap-2">
+            <img id="cmsBannerPreview" src="icon-192.png" class="w-12 h-12 rounded-xl object-cover border">
+            <input type="file" accept="image/*" onchange="handleImageFileSelect(event, 'cmsBannerPreview', 'cmsBannerImageUrl', 'cmsBannerUploadStatus', 'cmsBannerSubmitBtn')" class="text-xs w-full">
+          </div>
+          <span id="cmsBannerUploadStatus" class="text-[10px] font-bold text-slate-500 block"></span>
+          <input id="cmsBannerImageUrl" type="text" placeholder="Optional banner photo URL" class="w-full bg-white border rounded-lg px-2 py-1.5">
+        </div>
+        <button id="cmsBannerSubmitBtn" type="submit" class="w-full bg-blue-600 text-white font-black py-2.5 rounded-xl">Publish Banner Live ➔</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= CMS CRAVING MODAL ================= -->
+  <div id="cmsCravingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h4 id="cmsCravingModalTitle" class="font-black text-sm">🔥 Add / Edit Craving Circle</h4>
+        <button onclick="document.getElementById('cmsCravingModal').classList.add('hidden')" class="font-bold text-slate-400">✕</button>
+      </div>
+      <form onsubmit="submitCmsCraving(event)" class="space-y-3 text-xs">
+        <input id="cmsCravingIndex" type="hidden">
+        <input id="cmsCravName" required placeholder="Label (e.g. Chicken Biryanis)" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+        <input id="cmsCravQuery" required placeholder="Search keyword (e.g. chicken biryani)" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+        <div class="grid grid-cols-2 gap-2">
+          <input id="cmsCravTime" value="15-20 min" placeholder="Time tag" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+          <input id="cmsCravTag" value="Popular" placeholder="Sub-tag" class="w-full bg-slate-50 border rounded-xl px-3 py-2 font-bold">
+        </div>
+        <div class="bg-slate-50 p-3 rounded-xl border space-y-1.5">
+          <div class="flex items-center gap-2">
+            <img id="cmsCravPreview" src="chicken-dum-biryani.jpg" class="w-12 h-12 rounded-full object-cover border">
+            <input type="file" accept="image/*" onchange="handleImageFileSelect(event, 'cmsCravPreview', 'cmsCravImgUrl', 'cmsCravUploadStatus', 'cmsCravBtn')" class="text-xs w-full">
+          </div>
+          <span id="cmsCravUploadStatus" class="text-[10px] font-bold text-slate-500 block"></span>
+          <input id="cmsCravImgUrl" placeholder="Or enter Image URL" class="w-full bg-white border rounded-lg px-2 py-1.5">
+        </div>
+        <button id="cmsCravBtn" type="submit" class="w-full bg-orange-600 text-white font-black py-2.5 rounded-xl">Publish Craving Tile ➔</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= BULK TIZOLA MENU IMPORTER MODAL ================= -->
+  <div id="tizolaImportModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h4 class="font-black text-base text-slate-900">⚡ Bulk Menu Importer</h4>
+        <button onclick="document.getElementById('tizolaImportModal').classList.add('hidden')" class="text-slate-400 font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <select id="tizolaImportRestSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold"></select>
+        <textarea id="tizolaImportText" rows="7" placeholder="Chicken Dum Biryani - 249&#10;Paneer Butter Masala - 239 (Veg)" class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 font-mono"></textarea>
+        <button onclick="executeTizolaBulkImport()" class="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black py-3 rounded-2xl shadow-md">
+          🚀 Import All Dishes Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ASSIGN CAPTAIN MODAL ================= -->
+  <div id="assignCaptainModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h4 class="font-black text-base text-slate-900">Dispatch Kodad Captain</h4>
+        <button onclick="closeAssignCaptainModal()" class="text-slate-400 font-bold">✕</button>
+      </div>
+      <p id="assignModalOrderInfo" class="text-xs text-slate-600 font-semibold"></p>
+      <div id="assignCaptainModalList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script src="/data.js?v=5.2" onerror="window.__dataErr=true"></script>
+  <script src="/realtime-sync.js?v=5.2" onerror="window.__busErr=true"></script>
+  <script>
+    const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(s) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    let currentAssignOrderId = null;
+    let sirenInterval = null;
+    let incidentSirenInterval = null;
+    let activeIncidents = [];
+    let currentIncidentOrderId = null;
+    let mutedIncidentOrderIds = new Set();
+    let adminMap = null;
+    let selectedDishIds = new Set();
+    let currentlyFilteredDishIds = [];
+    let serverCustomersCache = [];
+
+    function showToast(msg, icon = '✅') {
+      const el = document.getElementById('adminSyncToast');
+      const mEl = document.getElementById('adminSyncToastMsg');
+      const iEl = document.getElementById('adminSyncToastIcon');
+      if (!el || !mEl) return;
+      if (iEl) iEl.textContent = icon;
+      mEl.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    async function clearStaleCachesForAdmin() {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (e) {}
+    }
+
+    async function ensureRealtimeBusLoaded() {
+      if (window.RealtimeBus && typeof RealtimeBus.adminLogin === 'function') return true;
+      if (window.location.protocol === 'file:') return false;
+      await clearStaleCachesForAdmin();
+      const loadScript = (src) => new Promise(resolve => {
+        const s = document.createElement('script');
+        s.src = src + '?cb=' + Date.now();
+        s.onload = () => resolve(true);
+        s.onerror = () => resolve(false);
+        document.body.appendChild(s);
+      });
+      if (typeof KODAD_DATA === 'undefined') await loadScript('/data.js');
+      await loadScript('/realtime-sync.js');
+      return !!(window.RealtimeBus && typeof RealtimeBus.adminLogin === 'function');
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await ensureRealtimeBusLoaded();
+      await checkAdminAccess();
+      if (!window.RealtimeBus) return;
+      renderOrders();
+      renderCaptainsFleet();
+      renderCustomerCRM();
+      renderMenuControl();
+      renderCmsManager();
+      renderTownSettingsControl();
+      updateKPICounters();
+      initAdminRealtime();
+      initAdminLiveMap();
+      runOperationsWatchdog();
+      setInterval(runOperationsWatchdog, 12000);
+    });
+
+    async function checkAdminAccess() {
+      const modal = document.getElementById('adminLockModal');
+      if (!window.RealtimeBus || typeof RealtimeBus.verifyAdminSession !== 'function') {
+        modal.classList.remove('hidden');
+        return;
+      }
+      const res = await RealtimeBus.verifyAdminSession();
+      if (res && res.success) {
+        modal.classList.add('hidden');
+        RealtimeBus.syncOrders();
+        RealtimeBus.syncCatalog();
+        RealtimeBus.syncCaptains();
+        loadServerCustomers();
+        loadSecurityStatus();
+      } else {
+        modal.classList.remove('hidden');
+      }
+    }
+
+    async function directAdminLoginFallback(cleanPhone, passcode) {
+      const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
+      try {
+        const resp = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: cleanPhone, passcode }),
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        if (resp.status === 404) {
+          return {
+            success: false,
+            message: `Login API (/api/admin/login) returned 404 on ${window.location.origin}. Re-deploy the latest server.js to Render/GitHub or open your Node server URL (port 3000), not Live Server.`
+          };
+        }
+        const data = await resp.json().catch(() => null);
+        if (resp.ok && data && data.success && data.token) {
+          localStorage.setItem('kodadeats_admin_token', data.token);
+          localStorage.setItem('kodadeats_admin_auth', JSON.stringify({ ...(data.admin || {}), loginTime: new Date().toISOString() }));
+          return data;
+        }
+        return data || { success: false, message: `Server returned HTTP ${resp.status}` };
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+        return { success: false, message: 'Server unreachable / timed out: ' + (err?.message || 'network error') };
+      }
+    }
+
+    async function verifyAdminGate(e) {
+      if (e) e.preventDefault();
+      const phoneInput = document.getElementById('adminGatePhoneInput');
+      const passInput = document.getElementById('adminGatePasscodeInput');
+      const err = document.getElementById('adminGateError');
+      const btn = document.getElementById('adminLoginBtn');
+      const cleanPhone = (phoneInput.value || '').replace(/\D/g, '').slice(-10);
+      const passcode = (passInput.value || '').trim();
+
+      if (err) { err.classList.add('hidden'); err.textContent = ''; }
+      if (window.location.protocol === 'file:') {
+        if (err) {
+          err.textContent = '⛔ You opened this page directly from File Explorer (file://). Open your live Render URL instead (e.g. https://your-app.onrender.com/hq-kodad-9640-ops).';
+          err.classList.remove('hidden');
+        }
+        return;
+      }
+      if (!cleanPhone || cleanPhone.length < 10) {
+        if (err) { err.textContent = '⛔ Enter your 10-digit Owner mobile number (e.g. 9640103505 or 9182348241).'; err.classList.remove('hidden'); }
+        return;
+      }
+      if (!passcode) {
+        if (err) { err.textContent = '⛔ Enter your Admin Security Passcode.'; err.classList.remove('hidden'); }
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Verifying with Server...'; }
+      let res = null;
+      try {
+        const busOk = await ensureRealtimeBusLoaded();
+        if (busOk) {
+          res = await RealtimeBus.adminLogin(cleanPhone, passcode);
+        } else {
+          res = await directAdminLoginFallback(cleanPhone, passcode);
+        }
+      } catch (loginErr) {
+        res = { success: false, message: 'Connection error: ' + (loginErr?.message || 'Unable to reach /api/admin/login') };
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Verify Credentials & Unlock ➔'; }
+      }
+
+      if (!res || !res.success) {
+        if (err) {
+          err.textContent = '⛔ ' + (res?.message || 'Access Denied! Invalid Owner Number or Security Passcode.');
+          err.classList.remove('hidden');
+        }
+        try { if (window.RealtimeBus) RealtimeBus.Sounds.playIncomingOrderSiren(); } catch (sErr) {}
+        return;
+      }
+
+      if (err) err.classList.add('hidden');
+      passInput.value = '';
+      if (!window.RealtimeBus || typeof RealtimeBus.verifyAdminSession !== 'function') {
+        let diag = 'missing or outdated on server';
+        try {
+          const probe = await fetch('/realtime-sync.js?cb=' + Date.now());
+          if (!probe.ok) {
+            diag = `returned HTTP ${probe.status}`;
+          } else {
+            const txt = await probe.text();
+            diag = txt.includes('adminLogin') ? 'failed to execute in browser' : 'is an OLD version without adminLogin (re-upload realtime-sync.js to GitHub/Render)';
+          }
+        } catch (pErr) {
+          diag = pErr.message;
+        }
+        if (err) {
+          err.textContent = `✅ Credentials verified, but /realtime-sync.js ${diag}. Re-upload realtime-sync.js & data.js to your server and refresh.`;
+          err.classList.remove('hidden');
+        }
+        return;
+      }
+      document.getElementById('adminLockModal').classList.add('hidden');
+      try {
+        RealtimeBus.syncOrders();
+        RealtimeBus.syncCatalog();
+        RealtimeBus.syncCaptains();
+        renderOrders();
+        renderMenuControl();
+        renderCmsManager();
+        renderTownSettingsControl();
+        updateKPICounters();
+        initAdminRealtime();
+        initAdminLiveMap();
+        loadServerCustomers();
+        loadSecurityStatus();
+      } catch (uiErr) {
+        console.warn('Post-login UI refresh warning:', uiErr);
+      }
+      showToast('Authenticated securely as Admin!', '👑');
+    }
+
+    function adminLogout() {
+      RealtimeBus.logoutAdmin();
+      document.getElementById('adminLockModal').classList.remove('hidden');
+    }
+
+    // ================= CLOUD IMAGE UPLOAD & COMPRESSION =================
+    function handleImageFileSelect(event, previewId, inputId, statusId, submitBtnId) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const statusEl = statusId ? document.getElementById(statusId) : null;
+      const submitBtn = submitBtnId ? document.getElementById(submitBtnId) : null;
+      if (statusEl) { statusEl.textContent = '⏳ Optimizing & uploading to Cloud...'; statusEl.className = 'text-[10px] font-bold text-blue-600'; }
+      if (submitBtn) submitBtn.disabled = true;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const rawUrl = e.target.result;
+        const img = new Image();
+        img.onload = async function() {
+          const maxDim = 640;
+          let width = img.width;
+          let height = img.height;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.80);
+
+          const preview = document.getElementById(previewId);
+          if (preview) preview.src = compressedDataUrl;
+
+          const uploadRes = await RealtimeBus.uploadImageToCloud(compressedDataUrl);
+          const input = document.getElementById(inputId);
+          if (input) input.value = uploadRes.url || compressedDataUrl;
+
+          if (statusEl) {
+            if (uploadRes.success && !uploadRes.offlineFallback) {
+              statusEl.textContent = '✓ Saved in Cloud DB!';
+              statusEl.className = 'text-[10px] font-bold text-emerald-600';
+            } else {
+              statusEl.textContent = '⚠ Local mode image';
+              statusEl.className = 'text-[10px] font-bold text-amber-600';
+            }
+          }
+          if (submitBtn) submitBtn.disabled = false;
+        };
+        img.onerror = function() {
+          if (statusEl) statusEl.textContent = '❌ Could not read image';
+          if (submitBtn) submitBtn.disabled = false;
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateImagePreview(url, previewId) {
+      const preview = document.getElementById(previewId);
+      if (!preview) return;
+      preview.src = (url && url.trim()) ? url.trim() : 'icon-192.png';
+    }
+
+    // ================= TAB NAVIGATION =================
+    function switchTab(tabName) {
+      ['orders', 'menu', 'cms', 'captains', 'customers', 'settings'].forEach(t => {
+        const el = document.getElementById(`view-${t}`);
+        if (el) el.classList.add('hidden');
+        const tabEl = document.getElementById(`tab-${t}`);
+        if (tabEl) {
+          tabEl.classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
+          tabEl.classList.add('text-slate-500');
+        }
+      });
+      const activeView = document.getElementById(`view-${tabName}`);
+      if (activeView) activeView.classList.remove('hidden');
+      const activeTab = document.getElementById(`tab-${tabName}`);
+      if (activeTab) {
+        activeTab.classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+        activeTab.classList.remove('text-slate-500');
+      }
+      if (tabName === 'menu') renderMenuControl();
+      else if (tabName === 'cms') renderCmsManager();
+      else if (tabName === 'orders') renderOrders();
+      else if (tabName === 'captains') renderCaptainsFleet();
+      else if (tabName === 'customers') { loadServerCustomers(); renderCustomerCRM(); }
+      else if (tabName === 'settings') { renderTownSettingsControl(); loadSecurityStatus(); }
+    }
+
+    // ================= PARTNER STORES CRUD =================
+    function renderMenuControl() {
+      populateDishRestFilter();
+      renderAdminPartners();
+      renderAdminDishes();
+    }
+
+    function populateDishRestFilter() {
+      const select = document.getElementById('adminDishRestFilter');
+      const pillsContainer = document.getElementById('adminDishRestPills');
+      const rests = RealtimeBus.getRestaurants();
+      const products = RealtimeBus.getProducts();
+      const countMap = new Map();
+      products.forEach(p => countMap.set(p.restId, (countMap.get(p.restId) || 0) + 1));
+      const currentVal = select ? (select.value || 'ALL') : 'ALL';
+
+      if (select) {
+        select.innerHTML = `<option value="ALL">All Stores (${products.length} dishes)</option>` +
+          rests.map(r => `<option value="${esc(r.id)}" ${r.id === currentVal ? 'selected' : ''}>${esc(r.name)} (${countMap.get(r.id) || 0})</option>`).join('');
+        select.value = currentVal;
+      }
+
+      if (pillsContainer) {
+        let pillsHtml = `
+          <button type="button" onclick="selectDishRestFilter('ALL')" data-rest-id="ALL" class="pill-rest-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition ${currentVal === 'ALL' ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">
+            🌟 All Stores (${products.length})
+          </button>`;
+        pillsHtml += rests.map(r => {
+          const c = countMap.get(r.id) || 0;
+          const isActive = (currentVal === r.id);
+          return `
+            <button type="button" onclick="selectDishRestFilter('${esc(r.id)}')" data-rest-id="${esc(r.id)}" class="pill-rest-btn px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition ${isActive ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">
+              ${esc(r.name)} (${c})
+            </button>`;
+        }).join('');
+        pillsContainer.innerHTML = pillsHtml;
+      }
+    }
+
+    function selectDishRestFilter(restId) {
+      const select = document.getElementById('adminDishRestFilter');
+      if (select) select.value = restId;
+      populateDishRestFilter();
+      renderAdminDishes();
+    }
+
+    function filterDishesByRestaurant(restId) {
+      selectDishRestFilter(restId);
+      const sec = document.getElementById('section-dishes');
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderAdminPartners(searchQuery) {
+      const list = document.getElementById('adminPartnersList');
+      if (!list) return;
+      const q = (typeof searchQuery === 'string' ? searchQuery : (document.getElementById('adminPartnerSearchInput')?.value || '')).toLowerCase().trim();
+      const rests = RealtimeBus.getRestaurants();
+      const products = RealtimeBus.getProducts();
+      const countMap = new Map();
+      products.forEach(p => countMap.set(p.restId, (countMap.get(p.restId) || 0) + 1));
+
+      const filtered = q ? rests.filter(r =>
+        (r.name || '').toLowerCase().includes(q) ||
+        (r.cuisine || '').toLowerCase().includes(q) ||
+        (r.category || '').toLowerCase().includes(q) ||
+        (r.location || '').toLowerCase().includes(q) ||
+        (r.phone || '').includes(q)
+      ) : rests;
+
+      const countBadge = document.getElementById('adminPartnerCountBadge');
+      if (countBadge) countBadge.textContent = `${filtered.length} of ${rests.length} stores`;
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-slate-500">No stores found matching "${esc(q)}"</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(r => {
+        const isOpen = r.isOpen !== false;
+        const img = r.image || 'icon-192.png';
+        const dishCount = countMap.get(r.id) || 0;
+        return `
+          <div class="bg-white p-3.5 rounded-2xl border ${isOpen ? 'border-slate-200' : 'border-rose-200 bg-rose-50/30'} shadow-xs flex flex-col justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <img src="${esc(img)}" alt="${esc(r.name)}" class="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-100" onerror="this.src='icon-192.png'">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <h5 class="font-black text-xs text-slate-900 truncate" title="${esc(r.name)}">${esc(r.name)}</h5>
+                  <button onclick="toggleAdminRestStatus('${esc(r.id)}')" class="text-[9px] font-black px-2 py-0.5 rounded-full shrink-0 ${isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                    ${isOpen ? '🟢 OPEN' : '🔴 CLOSED'}
+                  </button>
+                </div>
+                <p class="text-[10px] text-slate-500 truncate mt-0.5">[${esc(r.category || 'restaurants')}] ${esc(r.cuisine || '')}</p>
+                <p class="text-[10px] text-blue-600 font-bold mt-0.5">📞 ${esc(r.phone || '--')} • ⏰ ${esc(r.timings || '')}</p>
+              </div>
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-slate-100">
+              <button onclick="filterDishesByRestaurant('${esc(r.id)}')" class="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold py-1.5 rounded-xl border border-blue-200">
+                🍲 Filter Dishes (${dishCount} items)
+              </button>
+              <div class="flex items-center gap-2">
+                <button onclick="openEditPartnerModal('${esc(r.id)}')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold py-1.5 rounded-xl">
+                  ✏️ Edit All Details & Photo
+                </button>
+                <button onclick="deleteAdminPartner('${esc(r.id)}', '${esc(r.name).replace(/'/g, "\\'")}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold px-2.5 py-1.5 rounded-xl">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function toggleAdminRestStatus(restId) {
+      const next = !RealtimeBus.getRestaurantStatus(restId);
+      await RealtimeBus.setRestaurantStatus(restId, next);
+      renderAdminPartners();
+      initAdminLiveMap();
+      showToast(`Store marked ${next ? 'OPEN' : 'CLOSED'} live!`);
+    }
+
+    function openAddPartnerModal() {
+      document.getElementById('partnerModalTitle').textContent = '🏪 Add New Restaurant / Store';
+      document.getElementById('editPartnerId').value = '';
+      document.getElementById('editPartnerName').value = '';
+      document.getElementById('editPartnerCategory').value = 'restaurants';
+      document.getElementById('editPartnerCuisine').value = '';
+      document.getElementById('editPartnerPhone').value = '';
+      document.getElementById('editPartnerOwner').value = '';
+      document.getElementById('editPartnerPin').value = '';
+      document.getElementById('editPartnerLocation').value = 'Kodad';
+      document.getElementById('editPartnerTime').value = '20-25 mins';
+      document.getElementById('editPartnerTimings').value = '10:00 AM - 10:30 PM';
+      document.getElementById('editPartnerRating').value = '4.8';
+      document.getElementById('editPartnerBadge').value = 'Verified Kodad Partner';
+      document.getElementById('editPartnerDistance').value = '1.0 km';
+      document.getElementById('editPartnerIsOpen').checked = true;
+      document.getElementById('editPartnerIsVeg').checked = false;
+      document.getElementById('editPartnerLat').value = '16.9978';
+      document.getElementById('editPartnerLng').value = '79.9682';
+      document.getElementById('editPartnerImageUrl').value = '';
+      document.getElementById('editPartnerPreview').src = 'icon-192.png';
+      document.getElementById('partnerUploadStatus').textContent = '';
+      document.getElementById('partnerModal').classList.remove('hidden');
+    }
+
+    function openEditPartnerModal(partnerId) {
+      const r = RealtimeBus.getRestaurants().find(x => x.id === partnerId);
+      if (!r) return;
+      document.getElementById('partnerModalTitle').textContent = `✏️ Edit: ${r.name}`;
+      document.getElementById('editPartnerId').value = r.id;
+      document.getElementById('editPartnerName').value = r.name || '';
+      document.getElementById('editPartnerCategory').value = r.category || 'restaurants';
+      document.getElementById('editPartnerCuisine').value = r.cuisine || '';
+      document.getElementById('editPartnerPhone').value = r.phone || '';
+      document.getElementById('editPartnerOwner').value = r.ownerName || '';
+      document.getElementById('editPartnerPin').value = (r.partnerPin && r.partnerPin !== '••••') ? r.partnerPin : '';
+      document.getElementById('editPartnerLocation').value = r.location || '';
+      document.getElementById('editPartnerTime').value = r.deliveryTime || '20-25 mins';
+      document.getElementById('editPartnerTimings').value = r.timings || '10:00 AM - 10:30 PM';
+      document.getElementById('editPartnerRating').value = r.rating || 4.8;
+      document.getElementById('editPartnerBadge').value = r.badge || '';
+      document.getElementById('editPartnerDistance').value = r.distance || '1.0 km';
+      document.getElementById('editPartnerIsOpen').checked = r.isOpen !== false;
+      document.getElementById('editPartnerIsVeg').checked = !!r.isVeg;
+      document.getElementById('editPartnerLat').value = r.lat || 16.9978;
+      document.getElementById('editPartnerLng').value = r.lng || 79.9682;
+      document.getElementById('editPartnerImageUrl').value = r.image || '';
+      document.getElementById('editPartnerPreview').src = r.image || 'icon-192.png';
+      document.getElementById('partnerUploadStatus').textContent = '';
+      document.getElementById('partnerModal').classList.remove('hidden');
+    }
+
+    function closePartnerModal() {
+      document.getElementById('partnerModal').classList.add('hidden');
+    }
+
+    async function submitPartnerForm(e) {
+      e.preventDefault();
+      const btn = document.getElementById('partnerSubmitBtn');
+      const id = document.getElementById('editPartnerId').value || ('rest-kodad-' + Date.now());
+      const payload = {
+        id,
+        name: document.getElementById('editPartnerName').value.trim(),
+        category: document.getElementById('editPartnerCategory').value,
+        cuisine: document.getElementById('editPartnerCuisine').value.trim(),
+        phone: document.getElementById('editPartnerPhone').value.replace(/\D/g, '').slice(-10),
+        ownerName: document.getElementById('editPartnerOwner').value.trim() || 'Partner Owner',
+        location: document.getElementById('editPartnerLocation').value.trim(),
+        deliveryTime: document.getElementById('editPartnerTime').value.trim(),
+        timings: document.getElementById('editPartnerTimings').value.trim(),
+        rating: parseFloat(document.getElementById('editPartnerRating').value) || 4.8,
+        badge: document.getElementById('editPartnerBadge').value.trim(),
+        distance: document.getElementById('editPartnerDistance').value.trim() || '1.0 km',
+        isOpen: document.getElementById('editPartnerIsOpen').checked,
+        isVeg: document.getElementById('editPartnerIsVeg').checked,
+        lat: parseFloat(document.getElementById('editPartnerLat').value) || 16.9978,
+        lng: parseFloat(document.getElementById('editPartnerLng').value) || 79.9682,
+        image: document.getElementById('editPartnerImageUrl').value.trim()
+      };
+      const pinVal = document.getElementById('editPartnerPin').value.trim();
+      if (pinVal) payload.partnerPin = pinVal;
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving to Cloud...'; }
+      const { cloud } = await RealtimeBus.saveRestaurantAsync(payload);
+      if (btn) { btn.disabled = false; btn.textContent = 'Save & Sync Live ➔'; }
+
+      closePartnerModal();
+      renderMenuControl();
+      initAdminLiveMap();
+      if (cloud && cloud.success) {
+        showToast(`"${payload.name}" saved to Cloud & synced live!`);
+      } else {
+        showToast(`Saved locally (${cloud?.message || 'offline mode'})`, '⚠️');
+      }
+    }
+
+    async function deleteAdminPartner(partnerId, partnerName) {
+      if (!confirm(`Delete "${partnerName}"?`)) return;
+      await RealtimeBus.deleteRestaurant(partnerId);
+      renderMenuControl();
+      initAdminLiveMap();
+      showToast(`Deleted "${partnerName}"`);
+    }
+
+    // ================= DISHES CRUD & BULK ACTIONS =================
+    function updateBulkActionBar() {
+      const selectableCount = document.getElementById('adminDishSelectableCount');
+      const selectedLabel = document.getElementById('selectedDishesLabel');
+      const btnDelete = document.getElementById('btnDeleteSelectedDishes');
+      const btnCount = document.getElementById('deleteSelectedBtnCount');
+      const selectAllCb = document.getElementById('selectAllDishesCb');
+      if (selectableCount) selectableCount.textContent = currentlyFilteredDishIds.length;
+      if (selectedLabel) selectedLabel.textContent = `${selectedDishIds.size} selected`;
+      if (btnCount) btnCount.textContent = selectedDishIds.size;
+      if (btnDelete) btnDelete.disabled = selectedDishIds.size === 0;
+      if (selectAllCb) {
+        selectAllCb.checked = currentlyFilteredDishIds.length > 0 && currentlyFilteredDishIds.every(id => selectedDishIds.has(id));
+      }
+    }
+
+    function toggleDishSelection(dishId, isChecked) {
+      if (isChecked) selectedDishIds.add(dishId);
+      else selectedDishIds.delete(dishId);
+      updateBulkActionBar();
+    }
+
+    function toggleSelectAllDishes(isChecked) {
+      if (isChecked) currentlyFilteredDishIds.forEach(id => selectedDishIds.add(id));
+      else currentlyFilteredDishIds.forEach(id => selectedDishIds.delete(id));
+      renderAdminDishes();
+    }
+
+    function clearDishSelection() {
+      selectedDishIds.clear();
+      renderAdminDishes();
+    }
+
+    async function deleteSelectedDishes() {
+      const count = selectedDishIds.size;
+      if (count === 0) return;
+      if (!confirm(`Permanently delete ${count} selected dishes?`)) return;
+      await RealtimeBus.deleteProducts(Array.from(selectedDishIds));
+      selectedDishIds.clear();
+      renderMenuControl();
+      showToast(`Deleted ${count} dishes cleanly!`);
+    }
+
+    function renderAdminDishes() {
+      const list = document.getElementById('adminMenuList');
+      if (!list) return;
+      const rests = RealtimeBus.getRestaurants();
+      const restMap = new Map(rests.map(r => [r.id, r.name]));
+      const products = RealtimeBus.getProducts();
+      const searchVal = (document.getElementById('adminDishSearchInput')?.value || '').toLowerCase().trim();
+      const restFilter = document.getElementById('adminDishRestFilter')?.value || 'ALL';
+      const vegFilter = document.getElementById('adminDishVegFilter')?.value || 'ALL';
+      const catFilter = document.getElementById('adminDishCategoryFilter')?.value || 'ALL';
+
+      const filtered = products.filter(p => {
+        if (restFilter !== 'ALL' && p.restId !== restFilter) return false;
+        if (vegFilter === 'VEG' && !p.isVeg) return false;
+        if (vegFilter === 'NONVEG' && p.isVeg) return false;
+        if (catFilter !== 'ALL' && p.category !== catFilter) return false;
+        if (searchVal) {
+          const rName = restMap.get(p.restId) || p.restName || '';
+          const h = `${p.name || ''} ${rName} ${p.category || ''} ${p.badge || ''}`.toLowerCase();
+          if (!h.includes(searchVal)) return false;
+        }
+        return true;
+      });
+
+      currentlyFilteredDishIds = filtered.map(p => p.id);
+      const countBadge = document.getElementById('adminDishCountBadge');
+      if (countBadge) countBadge.textContent = `${filtered.length} items`;
+      updateBulkActionBar();
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed">No dishes match your filter.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(p => {
+        const inStock = p.inStock !== false;
+        const isSelected = selectedDishIds.has(p.id);
+        const img = p.image || 'chicken-dum-biryani.jpg';
+        const dishRestName = restMap.get(p.restId) || p.restName || 'Partner Kitchen';
+        return `
+          <div class="bg-white p-3.5 rounded-3xl border ${isSelected ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200'} shadow-xs flex flex-col justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleDishSelection('${esc(p.id)}', this.checked)" class="accent-blue-600 w-4 h-4 mt-1 shrink-0">
+              <div class="relative group shrink-0">
+                <img src="${esc(img)}" alt="${esc(p.name)}" class="w-16 h-16 rounded-2xl object-cover border border-slate-100" onerror="this.src='chicken-dum-biryani.jpg'">
+                <button onclick="openEditDishModal('${esc(p.id)}')" class="absolute inset-0 bg-slate-900/40 rounded-2xl opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold">📷</button>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs shrink-0">${p.isVeg ? '🟢' : '🔴'}</span>
+                  <h5 class="font-bold text-xs text-slate-900 truncate" title="${esc(p.name)}">${esc(p.name)}</h5>
+                </div>
+                <p class="text-[11px] font-bold text-slate-700 truncate mt-0.5">🏪 ${esc(dishRestName)} • [${esc(p.category)}]</p>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="text-xs text-blue-600 font-black">₹${p.price}</span>
+                  ${p.originalPrice ? `<span class="text-[10px] text-slate-400 line-through">₹${p.originalPrice}</span>` : ''}
+                  ${p.badge ? `<span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border border-amber-200 truncate">${esc(p.badge)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <label class="flex items-center gap-1.5 cursor-pointer text-xs font-semibold">
+                <input type="checkbox" ${inStock ? 'checked' : ''} onchange="toggleDishStock('${esc(p.id)}', this.checked)" class="accent-emerald-600 w-4 h-4">
+                <span class="${inStock ? 'text-emerald-600' : 'text-slate-400'} text-[11px] font-bold">${inStock ? 'In Stock' : 'Out'}</span>
+              </label>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openEditDishModal('${esc(p.id)}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold px-2.5 py-1 rounded-xl">✏️ Edit / Photo</button>
+                <button onclick="deleteAdminDish('${esc(p.id)}', '${esc(p.name).replace(/'/g, "\\'")}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold px-2 py-1 rounded-xl">🗑️</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function toggleDishStock(dishId, isChecked) {
+      const prod = RealtimeBus.getProducts().find(p => p.id === dishId);
+      if (!prod) return;
+      prod.inStock = !!isChecked;
+      await RealtimeBus.saveProductAsync(prod);
+      showToast(`${prod.name} marked ${isChecked ? 'In Stock' : 'Sold Out'}`);
+    }
+
+    function populateEditDishRests(selectedId) {
+      const rests = RealtimeBus.getRestaurants();
+      const sel = document.getElementById('editDishFormRestId');
+      sel.innerHTML = rests.map(r => `<option value="${esc(r.id)}" ${r.id === selectedId ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+    }
+
+    function openAddDishModal() {
+      const rests = RealtimeBus.getRestaurants();
+      if (rests.length === 0) { alert('Add a restaurant first!'); openAddPartnerModal(); return; }
+      const defaultRestId = document.getElementById('adminDishRestFilter')?.value !== 'ALL' ? document.getElementById('adminDishRestFilter').value : rests[0].id;
+      populateEditDishRests(defaultRestId);
+      document.getElementById('dishModalTitle').textContent = '🍲 Add New Dish';
+      document.getElementById('editDishId').value = '';
+      document.getElementById('editDishFormName').value = '';
+      document.getElementById('editDishFormPrice').value = '';
+      document.getElementById('editDishFormOriginalPrice').value = '';
+      document.getElementById('editDishFormRating').value = '4.8';
+      document.getElementById('editDishFormCategory').value = 'biryani';
+      document.getElementById('editDishFormBadge').value = '';
+      document.getElementById('editDishFormIsVeg').checked = false;
+      document.getElementById('editDishFormInStock').checked = true;
+      document.getElementById('editDishFormTrending').checked = false;
+      document.getElementById('editDishFormDesc').value = '';
+      document.getElementById('editDishFormImageUrl').value = '';
+      document.getElementById('editDishPreview').src = 'chicken-dum-biryani.jpg';
+      document.getElementById('dishUploadStatus').textContent = '';
+      document.getElementById('dishModal').classList.remove('hidden');
+    }
+
+    function openEditDishModal(dishId) {
+      const p = RealtimeBus.getProducts().find(x => x.id === dishId);
+      if (!p) return;
+      populateEditDishRests(p.restId);
+      document.getElementById('dishModalTitle').textContent = `✏️ Edit: ${p.name}`;
+      document.getElementById('editDishId').value = p.id;
+      document.getElementById('editDishFormName').value = p.name || '';
+      document.getElementById('editDishFormPrice').value = p.price || 0;
+      document.getElementById('editDishFormOriginalPrice').value = p.originalPrice || '';
+      document.getElementById('editDishFormRating').value = p.rating || 4.8;
+      const catSel = document.getElementById('editDishFormCategory');
+      catSel.value = p.category || 'biryani';
+      if (!catSel.value) {
+        const opt = document.createElement('option');
+        opt.value = p.category;
+        opt.textContent = p.category;
+        catSel.appendChild(opt);
+        catSel.value = p.category;
+      }
+      document.getElementById('editDishFormBadge').value = p.badge || '';
+      document.getElementById('editDishFormIsVeg').checked = !!p.isVeg;
+      document.getElementById('editDishFormInStock').checked = p.inStock !== false;
+      document.getElementById('editDishFormTrending').checked = !!p.isFrequentlyOrdered;
+      document.getElementById('editDishFormDesc').value = p.description || '';
+      document.getElementById('editDishFormImageUrl').value = p.image || '';
+      document.getElementById('editDishPreview').src = p.image || 'chicken-dum-biryani.jpg';
+      document.getElementById('dishUploadStatus').textContent = '';
+      document.getElementById('dishModal').classList.remove('hidden');
+    }
+
+    function closeDishModal() {
+      document.getElementById('dishModal').classList.add('hidden');
+    }
+
+    async function submitDishForm(e) {
+      e.preventDefault();
+      const btn = document.getElementById('dishSubmitBtn');
+      const id = document.getElementById('editDishId').value || ('dish-kodad-' + Date.now());
+      const restId = document.getElementById('editDishFormRestId').value;
+      const rest = RealtimeBus.getRestaurants().find(r => r.id === restId);
+      const isVeg = document.getElementById('editDishFormIsVeg').checked;
+      const price = parseInt(document.getElementById('editDishFormPrice').value, 10) || 100;
+      const origRaw = document.getElementById('editDishFormOriginalPrice').value;
+
+      const payload = {
+        id,
+        restId,
+        restName: rest ? rest.name : 'Partner Kitchen',
+        name: document.getElementById('editDishFormName').value.trim(),
+        price,
+        originalPrice: origRaw ? parseInt(origRaw, 10) : null,
+        rating: parseFloat(document.getElementById('editDishFormRating').value) || 4.8,
+        category: document.getElementById('editDishFormCategory').value,
+        badge: document.getElementById('editDishFormBadge').value.trim(),
+        isVeg,
+        inStock: document.getElementById('editDishFormInStock').checked,
+        isFrequentlyOrdered: document.getElementById('editDishFormTrending').checked,
+        description: document.getElementById('editDishFormDesc').value.trim() || 'Freshly prepared hot & delicious.',
+        image: document.getElementById('editDishFormImageUrl').value.trim() || 'chicken-dum-biryani.jpg'
+      };
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving to Cloud...'; }
+      const { cloud } = await RealtimeBus.saveProductAsync(payload);
+      if (btn) { btn.disabled = false; btn.textContent = 'Save & Sync Live ➔'; }
+
+      closeDishModal();
+      renderMenuControl();
+      if (cloud && cloud.success) {
+        showToast(`Dish "${payload.name}" synced live across all screens!`);
+      } else {
+        showToast(`Saved locally (${cloud?.message || 'check login/server'})`, '⚠️');
+      }
+    }
+
+    async function deleteAdminDish(dishId, dishName) {
+      if (!confirm(`Delete "${dishName}"?`)) return;
+      await RealtimeBus.deleteProduct(dishId);
+      renderMenuControl();
+      showToast(`Deleted "${dishName}"`);
+    }
+
+    function openTizolaImportModal() {
+      const rests = RealtimeBus.getRestaurants();
+      if (rests.length === 0) return;
+      document.getElementById('tizolaImportRestSelect').innerHTML = rests.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+      document.getElementById('tizolaImportModal').classList.remove('hidden');
+    }
+
+    async function executeTizolaBulkImport() {
+      const restId = document.getElementById('tizolaImportRestSelect').value;
+      const text = document.getElementById('tizolaImportText').value.trim();
+      if (!text) return;
+      const rest = RealtimeBus.getRestaurants().find(r => r.id === restId) || { name: 'Restaurant', category: 'restaurants' };
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      let count = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const priceMatch = line.match(/(?:₹|Rs\.?|-|:)?\s*(\d{2,4})\b/);
+        const price = priceMatch ? parseInt(priceMatch[1], 10) : 150;
+        const name = line.replace(/(?:₹|Rs\.?|-|:)?\s*\d{2,4}\b/, '').replace(/\(.*?\)/g, '').trim() || `Item ${i + 1}`;
+        const lower = line.toLowerCase();
+        const isVeg = !(lower.includes('chicken') || lower.includes('mutton') || lower.includes('fish') || lower.includes('prawn') || lower.includes('egg'));
+        await RealtimeBus.saveProductAsync({
+          id: 'item-bulk-' + Date.now().toString(36) + '-' + i,
+          restId: rest.id,
+          restName: rest.name,
+          category: rest.category || 'restaurants',
+          name,
+          price,
+          isVeg,
+          inStock: true
+        });
+        count++;
+      }
+      document.getElementById('tizolaImportModal').classList.add('hidden');
+      document.getElementById('tizolaImportText').value = '';
+      renderMenuControl();
+      showToast(`Imported ${count} items to ${rest.name}!`);
+    }
+
+    // ================= DYNAMIC CMS (BANNERS, CRAVINGS, COUPONS, LANDMARKS, CATEGORIES) =================
+    function syncCategoryDropdowns() {
+      const customCats = RealtimeBus.getCategories().filter(c => c && c.id && c.id !== 'all');
+      const filterSel = document.getElementById('adminDishCategoryFilter');
+      const dishSel = document.getElementById('editDishFormCategory');
+      const restSel = document.getElementById('editPartnerCategory');
+      [filterSel, dishSel, restSel].forEach(sel => {
+        if (!sel) return;
+        const existingVals = new Set(Array.from(sel.options).map(o => o.value));
+        customCats.forEach(c => {
+          if (!existingVals.has(c.id)) {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = `${c.icon || '🍴'} ${c.name}`;
+            sel.appendChild(opt);
+          }
+        });
+      });
+    }
+
+    function renderCmsManager() {
+      syncCategoryDropdowns();
+      // Banners
+      const bList = document.getElementById('adminCmsBannersList');
+      if (bList) {
+        const banners = RealtimeBus.getBanners();
+        bList.innerHTML = banners.map((b, i) => `
+          <div class="p-4 rounded-2xl bg-gradient-to-r ${esc(b.bgGradient || 'from-orange-600 to-amber-600')} text-white flex items-start justify-between gap-3 shadow-xs">
+            <div class="min-w-0">
+              <span class="text-[10px] font-black bg-white/20 px-2 py-0.5 rounded-full">${esc(b.badge)}</span>
+              <h5 class="font-black text-sm mt-1 truncate">${esc(b.title)}</h5>
+              <p class="text-[11px] text-white/90 line-clamp-2">${esc(b.subtitle)}</p>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button onclick="openEditCmsBannerModal(${i})" class="bg-white/25 hover:bg-white/40 text-white px-2.5 py-1 rounded-xl text-xs font-bold">✏️</button>
+              <button onclick="deleteCmsBanner(${i})" class="bg-black/30 hover:bg-black/50 text-white px-2.5 py-1 rounded-xl text-xs font-bold">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Cravings
+      const cList = document.getElementById('adminCmsCravingsList');
+      if (cList) {
+        const cravings = RealtimeBus.getCravings();
+        cList.innerHTML = cravings.map((c, i) => `
+          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="${esc(c.image)}" onerror="this.src='icon-192.png'" class="w-10 h-10 rounded-full object-cover border shrink-0">
+              <div class="min-w-0">
+                <p class="font-black text-xs text-slate-900 truncate">${esc(c.name)}</p>
+                <p class="text-[10px] text-slate-500 truncate">query: ${esc(c.query)}</p>
+              </div>
+            </div>
+            <div class="flex gap-1 shrink-0">
+              <button onclick="openEditCmsCravingModal(${i})" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded-lg text-xs">✏️</button>
+              <button onclick="deleteCmsCraving(${i})" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg text-xs">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Coupons
+      const cpList = document.getElementById('adminCmsCouponsList');
+      if (cpList) {
+        const coupons = RealtimeBus.getCoupons();
+        cpList.innerHTML = coupons.map((c, i) => `
+          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+            <div>
+              <span class="font-black text-orange-600">${esc(c.code)}</span> — <b>₹${c.discount} OFF</b> (Min ₹${c.minOrder}, Orders >= ${c.requiredOrders || 0})
+            </div>
+            <div class="flex gap-1 shrink-0">
+              <button onclick="editCmsCouponPrompt(${i})" class="text-blue-600 font-bold px-2">✏️</button>
+              <button onclick="deleteCmsCoupon(${i})" class="text-rose-600 font-bold px-2">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Landmarks
+      const lmList = document.getElementById('adminCmsLandmarksList');
+      if (lmList) {
+        const landmarks = RealtimeBus.getLandmarks();
+        lmList.innerHTML = landmarks.map((l, i) => `
+          <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-800">📍 ${esc(l.name)} <span class="text-[10px] text-slate-400">(${l.lat}, ${l.lng})</span></span>
+            <div class="flex gap-1 shrink-0">
+              <button onclick="editCmsLandmarkPrompt(${i})" class="text-blue-600 font-bold px-2">✏️</button>
+              <button onclick="deleteCmsLandmark(${i})" class="text-rose-600 font-bold px-2">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Categories
+      const catList = document.getElementById('adminCmsCategoriesList');
+      if (catList) {
+        const cats = RealtimeBus.getCategories();
+        catList.innerHTML = cats.map((c, i) => `
+          <div class="p-2.5 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-black text-slate-900 truncate">${esc(c.icon || '🍽️')} ${esc(c.name)}</div>
+              <div class="text-[10px] text-slate-400 font-mono truncate">${esc(c.id)}</div>
+            </div>
+            ${c.id === 'all' ? '' : `<div class="flex gap-0.5 shrink-0"><button onclick="editCmsCategoryPrompt(${i})" class="text-blue-600 font-bold px-1.5">✏️</button><button onclick="deleteCmsCategory(${i})" class="text-rose-600 font-bold px-1.5">🗑️</button></div>`}
+          </div>
+        `).join('');
+      }
+    }
+
+    function openCmsBannerModal() {
+      document.getElementById('cmsBannerModalTitle').textContent = '🎯 Add Promo Banner';
+      document.getElementById('cmsBannerIndex').value = '';
+      document.getElementById('cmsBannerBadge').value = '';
+      document.getElementById('cmsBannerTitle').value = '';
+      document.getElementById('cmsBannerSubtitle').value = '';
+      document.getElementById('cmsBannerBtnText').value = 'Order Now';
+      document.getElementById('cmsBannerActionType').value = 'category';
+      document.getElementById('cmsBannerTargetId').value = 'all';
+      document.getElementById('cmsBannerImageUrl').value = '';
+      document.getElementById('cmsBannerPreview').src = 'icon-192.png';
+      document.getElementById('cmsBannerUploadStatus').textContent = '';
+      document.getElementById('cmsBannerModal').classList.remove('hidden');
+    }
+    function openEditCmsBannerModal(idx) {
+      const b = RealtimeBus.getBanners()[idx];
+      if (!b) return;
+      document.getElementById('cmsBannerModalTitle').textContent = '✏️ Edit Promo Banner';
+      document.getElementById('cmsBannerIndex').value = String(idx);
+      document.getElementById('cmsBannerBadge').value = b.badge || '';
+      document.getElementById('cmsBannerTitle').value = b.title || '';
+      document.getElementById('cmsBannerSubtitle').value = b.subtitle || '';
+      document.getElementById('cmsBannerBtnText').value = b.actionText || 'Order Now';
+      document.getElementById('cmsBannerActionType').value = b.actionType || 'category';
+      document.getElementById('cmsBannerTargetId').value = b.storeId || b.categoryId || 'all';
+      document.getElementById('cmsBannerGradient').value = b.bgGradient || 'from-red-600 via-orange-600 to-amber-700';
+      document.getElementById('cmsBannerImageUrl').value = b.image || '';
+      document.getElementById('cmsBannerPreview').src = b.image || 'icon-192.png';
+      document.getElementById('cmsBannerUploadStatus').textContent = '';
+      document.getElementById('cmsBannerModal').classList.remove('hidden');
+    }
+    async function submitCmsBanner(e) {
+      e.preventDefault();
+      const banners = [...RealtimeBus.getBanners()];
+      const idxRaw = document.getElementById('cmsBannerIndex').value;
+      const actionType = document.getElementById('cmsBannerActionType').value;
+      const targetVal = document.getElementById('cmsBannerTargetId').value.trim() || 'all';
+      const imgUrl = document.getElementById('cmsBannerImageUrl').value.trim();
+      const existing = idxRaw !== '' ? banners[parseInt(idxRaw, 10)] : null;
+      const entry = {
+        id: existing?.id || ('banner-' + Date.now()),
+        badge: document.getElementById('cmsBannerBadge').value.trim(),
+        title: document.getElementById('cmsBannerTitle').value.trim(),
+        subtitle: document.getElementById('cmsBannerSubtitle').value.trim(),
+        actionText: document.getElementById('cmsBannerBtnText').value.trim(),
+        actionType,
+        storeId: actionType === 'store' ? targetVal : undefined,
+        categoryId: actionType === 'category' ? targetVal : undefined,
+        bgGradient: document.getElementById('cmsBannerGradient').value,
+        image: imgUrl || undefined
+      };
+      if (idxRaw !== '' && banners[parseInt(idxRaw, 10)]) {
+        banners[parseInt(idxRaw, 10)] = entry;
+      } else {
+        banners.unshift(entry);
+      }
+      await RealtimeBus.saveBanners(banners);
+      document.getElementById('cmsBannerModal').classList.add('hidden');
+      renderCmsManager();
+      showToast('Promo Banner published live!');
+    }
+    async function deleteCmsBanner(idx) {
+      const banners = [...RealtimeBus.getBanners()];
+      banners.splice(idx, 1);
+      await RealtimeBus.saveBanners(banners);
+      renderCmsManager();
+      showToast('Banner deleted');
+    }
+
+    function openCmsCravingModal() {
+      document.getElementById('cmsCravingModalTitle').textContent = '🔥 Add Craving Circle';
+      document.getElementById('cmsCravingIndex').value = '';
+      document.getElementById('cmsCravName').value = '';
+      document.getElementById('cmsCravQuery').value = '';
+      document.getElementById('cmsCravTime').value = '15-20 min';
+      document.getElementById('cmsCravTag').value = 'Popular';
+      document.getElementById('cmsCravImgUrl').value = '';
+      document.getElementById('cmsCravPreview').src = 'chicken-dum-biryani.jpg';
+      document.getElementById('cmsCravUploadStatus').textContent = '';
+      document.getElementById('cmsCravingModal').classList.remove('hidden');
+    }
+    function openEditCmsCravingModal(idx) {
+      const c = RealtimeBus.getCravings()[idx];
+      if (!c) return;
+      document.getElementById('cmsCravingModalTitle').textContent = '✏️ Edit Craving Circle';
+      document.getElementById('cmsCravingIndex').value = String(idx);
+      document.getElementById('cmsCravName').value = c.name || '';
+      document.getElementById('cmsCravQuery').value = c.query || '';
+      document.getElementById('cmsCravTime').value = c.time || '15-20 min';
+      document.getElementById('cmsCravTag').value = c.tag || 'Popular';
+      document.getElementById('cmsCravImgUrl').value = c.image || '';
+      document.getElementById('cmsCravPreview').src = c.image || 'chicken-dum-biryani.jpg';
+      document.getElementById('cmsCravUploadStatus').textContent = '';
+      document.getElementById('cmsCravingModal').classList.remove('hidden');
+    }
+    async function submitCmsCraving(e) {
+      e.preventDefault();
+      const list = [...RealtimeBus.getCravings()];
+      const idxRaw = document.getElementById('cmsCravingIndex').value;
+      const existing = idxRaw !== '' ? list[parseInt(idxRaw, 10)] : null;
+      const entry = {
+        id: existing?.id || ('crav-' + Date.now()),
+        name: document.getElementById('cmsCravName').value.trim(),
+        query: document.getElementById('cmsCravQuery').value.trim(),
+        time: document.getElementById('cmsCravTime').value.trim() || '15-20 min',
+        tag: document.getElementById('cmsCravTag').value.trim() || 'Popular',
+        image: document.getElementById('cmsCravImgUrl').value.trim() || 'chicken-dum-biryani.jpg'
+      };
+      if (idxRaw !== '' && list[parseInt(idxRaw, 10)]) {
+        list[parseInt(idxRaw, 10)] = entry;
+      } else {
+        list.unshift(entry);
+      }
+      await RealtimeBus.saveCravings(list);
+      document.getElementById('cmsCravingModal').classList.add('hidden');
+      renderCmsManager();
+      showToast('Craving circle saved live!');
+    }
+    async function deleteCmsCraving(idx) {
+      const list = [...RealtimeBus.getCravings()];
+      list.splice(idx, 1);
+      await RealtimeBus.saveCravings(list);
+      renderCmsManager();
+      showToast('Craving removed');
+    }
+
+    async function addCmsCouponPrompt() {
+      const code = prompt('Coupon Code (e.g. KODAD150):');
+      if (!code) return;
+      const discount = parseInt(prompt('Discount Amount in ₹ (e.g. 100):', '50'), 10) || 50;
+      const minOrder = parseInt(prompt('Minimum Order Bill ₹ (e.g. 299):', '299'), 10) || 0;
+      const reqOrders = parseInt(prompt('Required Completed Orders (0 = available to all customers!):', '0'), 10) || 0;
+      const list = [...RealtimeBus.getCoupons()];
+      list.push({ code: code.toUpperCase().trim(), discount, minOrder, requiredOrders: reqOrders, description: `₹${discount} OFF on min ₹${minOrder}` });
+      await RealtimeBus.saveCoupons(list);
+      renderCmsManager();
+      showToast(`Coupon ${code.toUpperCase()} added live!`);
+    }
+    async function editCmsCouponPrompt(idx) {
+      const list = [...RealtimeBus.getCoupons()];
+      const c = list[idx];
+      if (!c) return;
+      const code = prompt('Coupon Code:', c.code);
+      if (!code) return;
+      const discount = parseInt(prompt('Discount Amount in ₹:', String(c.discount)), 10) || c.discount;
+      const minOrder = parseInt(prompt('Minimum Order Bill ₹:', String(c.minOrder || 0)), 10);
+      const reqOrders = parseInt(prompt('Required Completed Orders (0 = all customers):', String(c.requiredOrders ?? 0)), 10);
+      list[idx] = { code: code.toUpperCase().trim(), discount, minOrder: isNaN(minOrder) ? 0 : minOrder, requiredOrders: isNaN(reqOrders) ? 0 : reqOrders, description: `₹${discount} OFF on min ₹${isNaN(minOrder) ? 0 : minOrder}` };
+      await RealtimeBus.saveCoupons(list);
+      renderCmsManager();
+      showToast(`Coupon ${list[idx].code} updated!`);
+    }
+    async function deleteCmsCoupon(idx) {
+      const list = [...RealtimeBus.getCoupons()];
+      list.splice(idx, 1);
+      await RealtimeBus.saveCoupons(list);
+      renderCmsManager();
+    }
+
+    async function addCmsLandmarkPrompt() {
+      const name = prompt('Landmark Name (e.g. Surya Plaza, Kodad):');
+      if (!name) return;
+      const lat = parseFloat(prompt('Latitude (optional):', '16.9980')) || 16.9980;
+      const lng = parseFloat(prompt('Longitude (optional):', '79.9685')) || 79.9685;
+      const list = [...RealtimeBus.getLandmarks()];
+      list.push({ name: name.trim(), lat, lng });
+      await RealtimeBus.saveLandmarks(list);
+      renderCmsManager();
+      showToast(`Landmark "${name}" added live!`);
+    }
+    async function editCmsLandmarkPrompt(idx) {
+      const list = [...RealtimeBus.getLandmarks()];
+      const l = list[idx];
+      if (!l) return;
+      const name = prompt('Landmark Name:', l.name);
+      if (!name) return;
+      const lat = parseFloat(prompt('Latitude:', String(l.lat || 16.9980))) || l.lat;
+      const lng = parseFloat(prompt('Longitude:', String(l.lng || 79.9685))) || l.lng;
+      list[idx] = { ...l, name: name.trim(), lat, lng };
+      await RealtimeBus.saveLandmarks(list);
+      renderCmsManager();
+      showToast(`Landmark "${name}" updated!`);
+    }
+    async function deleteCmsLandmark(idx) {
+      const list = [...RealtimeBus.getLandmarks()];
+      list.splice(idx, 1);
+      await RealtimeBus.saveLandmarks(list);
+      renderCmsManager();
+    }
+
+    async function addCmsCategoryPrompt() {
+      const name = prompt('Category Name (e.g. Milkshakes):');
+      if (!name) return;
+      const slug = prompt('Category ID / Slug (lowercase, e.g. milkshakes):', name.toLowerCase().replace(/[^a-z0-9]+/g, ''));
+      if (!slug) return;
+      const icon = prompt('Emoji Icon (e.g. 🥤):', '🍴') || '🍴';
+      const list = [...RealtimeBus.getCategories()];
+      list.push({ id: slug.trim(), name: name.trim(), icon: icon.trim() });
+      await RealtimeBus.saveCategories(list);
+      renderCmsManager();
+      showToast(`Category "${name}" added live!`);
+    }
+    async function editCmsCategoryPrompt(idx) {
+      const list = [...RealtimeBus.getCategories()];
+      const c = list[idx];
+      if (!c) return;
+      const name = prompt('Category Name:', c.name);
+      if (!name) return;
+      const icon = prompt('Emoji Icon:', c.icon || '🍴') || c.icon || '🍴';
+      list[idx] = { ...c, name: name.trim(), icon: icon.trim() };
+      await RealtimeBus.saveCategories(list);
+      renderCmsManager();
+      showToast(`Category "${name}" updated!`);
+    }
+    async function deleteCmsCategory(idx) {
+      const list = [...RealtimeBus.getCategories()];
+      list.splice(idx, 1);
+      await RealtimeBus.saveCategories(list);
+      renderCmsManager();
+    }
+
+    // ================= CAPTAINS, CUSTOMERS & SETTINGS =================
+    function renderCaptainsFleet(searchQuery = '') {
+      const fleet = RealtimeBus.getCaptains();
+      const container = document.getElementById('captainsFleetContainer');
+      const badge = document.getElementById('tabFleetCountBadge');
+      if (badge) badge.textContent = fleet.length;
+      if (!container) return;
+
+      const q = (searchQuery || '').toLowerCase().trim();
+      const filtered = fleet.filter(c => !q || (c.name || '').toLowerCase().includes(q) || (c.id || '').toLowerCase().includes(q) || (c.phone || '').includes(q));
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white rounded-3xl p-8 text-center border text-slate-400 text-xs">No captains found. Add one above!</div>`;
+        return;
+      }
+
+      const payout = RealtimeBus.getTownSettings().captainPayout || 30;
+      container.innerHTML = filtered.map(c => `
+        <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-xs space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="font-black text-sm text-slate-900">${esc(c.name)} <span class="text-[10px] font-mono text-blue-700">(${esc(c.id)})</span></h4>
+              <span class="text-[11px] text-slate-500">${esc(c.vehicle || 'Bike')}</span>
+            </div>
+            <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${c.isOnDuty === false ? 'bg-slate-100 text-slate-600' : 'bg-emerald-100 text-emerald-700'}">
+              ● ${c.isOnDuty === false ? 'OFFLINE' : 'ON DUTY'}
+            </span>
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded-2xl space-y-1">
+            <div class="flex justify-between"><span>Phone:</span><a href="tel:${esc(c.phone)}" class="font-bold text-emerald-600">+91 ${esc(c.phone)}</a></div>
+            <div class="flex justify-between"><span>Trips:</span><b>${c.ordersCompleted || 0}</b></div>
+            <div class="flex justify-between"><span>Earnings:</span><b class="text-blue-600">₹${c.earningsTotal !== undefined ? c.earningsTotal : (c.ordersCompleted || 0) * payout}</b></div>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button onclick="openEditCaptainModal('${esc(c.id)}')" class="flex-1 bg-blue-50 text-blue-700 font-bold py-1.5 rounded-xl">✏️ Edit</button>
+            <button onclick="toggleAdminCaptainDuty('${esc(c.id)}')" class="flex-1 bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl">${c.isOnDuty === false ? 'Set Online' : 'Set Offline'}</button>
+            <button onclick="deleteAdminCaptain('${esc(c.id)}', '${esc(c.name).replace(/'/g, "\\'")}')" class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1.5 rounded-xl">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openAddCaptainModal() {
+      document.getElementById('captainFormId').value = '';
+      document.getElementById('captainFormName').value = '';
+      document.getElementById('captainFormPhone').value = '';
+      document.getElementById('captainFormPin').value = '';
+      document.getElementById('captainFormVehicle').value = '';
+      document.getElementById('addCaptainModal').classList.remove('hidden');
+    }
+    function openEditCaptainModal(id) {
+      const cap = RealtimeBus.getCaptainById(id);
+      if (!cap) return;
+      document.getElementById('captainFormId').value = cap.id;
+      document.getElementById('captainFormName').value = cap.name || '';
+      document.getElementById('captainFormPhone').value = cap.phone || '';
+      document.getElementById('captainFormPin').value = cap.partnerPin || '';
+      document.getElementById('captainFormVehicle').value = cap.vehicle || '';
+      document.getElementById('addCaptainModal').classList.remove('hidden');
+    }
+    function closeAddCaptainModal() { document.getElementById('addCaptainModal').classList.add('hidden'); }
+    async function submitAddCaptain(e) {
+      e.preventDefault();
+      await RealtimeBus.registerCaptain({
+        id: document.getElementById('captainFormId').value || undefined,
+        name: document.getElementById('captainFormName').value.trim(),
+        phone: document.getElementById('captainFormPhone').value.replace(/\D/g, '').slice(-10),
+        partnerPin: document.getElementById('captainFormPin').value.trim(),
+        vehicle: document.getElementById('captainFormVehicle').value.trim() || 'Hero Splendor (Kodad)'
+      });
+      closeAddCaptainModal();
+      renderCaptainsFleet();
+      showToast('Captain saved & synced!');
+    }
+    async function toggleAdminCaptainDuty(id) {
+      const cap = RealtimeBus.getCaptainById(id);
+      if (cap) { await RealtimeBus.setCaptainDutyStatus(id, cap.isOnDuty === false); renderCaptainsFleet(); }
+    }
+    async function deleteAdminCaptain(id, name) {
+      if (confirm(`Remove Captain "${name}"?`)) { await RealtimeBus.deleteCaptain(id); renderCaptainsFleet(); }
+    }
+
+    async function loadServerCustomers() {
+      const res = await RealtimeBus.apiJson('/api/customers', {}, 'admin');
+      if (res && res.success && Array.isArray(res.data)) {
+        serverCustomersCache = res.data;
+        renderCustomerCRM();
+      }
+    }
+
+    function renderCustomerCRM() {
+      const orders = RealtimeBus.getAllOrders();
+      const registered = [...serverCustomersCache, ...RealtimeBus.getRegisteredCustomers()];
+      const unique = {};
+      registered.forEach(rc => {
+        if (!rc.phone) return;
+        unique[rc.phone] = {
+          name: rc.name,
+          phone: rc.phone,
+          address: rc.address || 'Kodad',
+          landmark: rc.landmark || 'Kodad',
+          orderCount: rc.orderCount || 0,
+          totalSpent: rc.totalSpent || 0
+        };
+      });
+      orders.forEach(o => {
+        const phone = o.customer?.phone;
+        if (!phone) return;
+        if (!unique[phone]) {
+          unique[phone] = { name: o.customer.name, phone, address: o.customer.address, landmark: o.customer.landmark, orderCount: 1, totalSpent: o.total || 0 };
+        }
+      });
+      const tbody = document.getElementById('customersTableBody');
+      const list = Object.values(unique);
+      if (!tbody) return;
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">No customers yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3.5 font-bold">${esc(c.name)}</td>
+          <td class="p-3.5 text-emerald-600 font-bold font-mono">${esc(c.phone)}</td>
+          <td class="p-3.5 text-slate-600">${esc(c.address)}</td>
+          <td class="p-3.5 font-semibold">${esc(c.landmark)}</td>
+          <td class="p-3.5 font-black text-blue-600">${c.orderCount} orders (₹${c.totalSpent})</td>
+          <td class="p-3.5 flex gap-1.5">
+            <a href="tel:${esc(c.phone)}" class="bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-xl font-bold">Call</a>
+            <a href="https://wa.me/91${esc(c.phone)}" target="_blank" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1.5 rounded-xl font-bold">WA</a>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderTownSettingsControl() {
+      const s = RealtimeBus.getTownSettings();
+      const upi = s.upiConfig || {};
+      document.getElementById('settingDeliveryFee').value = s.deliveryFee ?? 25;
+      document.getElementById('settingPlatformFee').value = s.platformFee ?? 5;
+      document.getElementById('settingCaptainPayout').value = s.captainPayout ?? 30;
+      document.getElementById('settingMinOrderValue').value = s.minOrderValue ?? 99;
+      document.getElementById('settingServiceActive').value = s.isServiceActive !== false ? 'true' : 'false';
+      document.getElementById('settingAnnouncementEnabled').checked = !!(s.announcement && s.announcement.enabled);
+      document.getElementById('settingAnnouncementText').value = s.announcement?.text || '';
+      document.getElementById('settingUpiId').value = upi.upiId || '';
+      document.getElementById('settingMerchantName').value = upi.merchantName || '';
+      document.getElementById('settingHelpline1').value = s.helplinePrimary || '9640103505';
+      document.getElementById('settingHelpline2').value = s.helplineSecondary || '9182348241';
+      document.getElementById('settingGpayUrl').value = upi.gpayQrImage || 'upi-gpay-qr.jpg';
+      document.getElementById('settingGpayPreview').src = upi.gpayQrImage || 'upi-gpay-qr.jpg';
+      document.getElementById('settingPhonepeUrl').value = upi.phonePeQrImage || 'upi-phonepe-qr.jpg';
+      document.getElementById('settingPhonepePreview').src = upi.phonePeQrImage || 'upi-phonepe-qr.jpg';
+    }
+
+    async function saveAndBroadcastSettings() {
+      const res = await RealtimeBus.saveTownSettings({
+        deliveryFee: Number(document.getElementById('settingDeliveryFee').value) || 0,
+        platformFee: Number(document.getElementById('settingPlatformFee').value) || 0,
+        captainPayout: Number(document.getElementById('settingCaptainPayout').value) || 30,
+        minOrderValue: Number(document.getElementById('settingMinOrderValue').value) || 0,
+        isServiceActive: document.getElementById('settingServiceActive').value === 'true',
+        helplinePrimary: document.getElementById('settingHelpline1').value.trim(),
+        helplineSecondary: document.getElementById('settingHelpline2').value.trim(),
+        announcement: {
+          enabled: document.getElementById('settingAnnouncementEnabled').checked,
+          text: document.getElementById('settingAnnouncementText').value.trim()
+        },
+        upiConfig: {
+          upiId: document.getElementById('settingUpiId').value.trim(),
+          merchantName: document.getElementById('settingMerchantName').value.trim(),
+          gpayQrImage: document.getElementById('settingGpayUrl').value.trim(),
+          phonePeQrImage: document.getElementById('settingPhonepeUrl').value.trim()
+        }
+      });
+      if (res && res.success) showToast('Town Ops, UPI QR & Helplines synced live!');
+      else showToast(`Saved locally (${res?.message || 'offline'})`, '⚠️');
+    }
+
+    async function loadSecurityStatus() {
+      const box = document.getElementById('adminSecurityInfo');
+      if (!box) return;
+      const res = await RealtimeBus.apiJson('/api/admin/security-status', {}, 'admin');
+      if (!res || !res.success) {
+        box.innerHTML = `<span class="text-amber-300">Verify login to view server security diagnostics.</span>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div class="bg-slate-800 p-2 rounded-xl">MongoDB Cloud: <b class="${res.mongoConnected ? 'text-emerald-400' : 'text-amber-400'}">${res.mongoConnected ? 'CONNECTED' : 'LOCAL FALLBACK'}</b></div>
+          <div class="bg-slate-800 p-2 rounded-xl">Fast2SMS OTP: <b class="${res.fast2smsConfigured ? 'text-emerald-400' : 'text-amber-400'}">${res.fast2smsConfigured ? 'ACTIVE' : 'NOT SET IN ENV'}</b></div>
+          <div class="bg-slate-800 p-2 rounded-xl">Twilio SMS: <b class="${res.twilioConfigured ? 'text-emerald-400' : 'text-slate-400'}">${res.twilioConfigured ? 'ACTIVE' : 'OFF'}</b></div>
+          <div class="bg-slate-800 p-2 rounded-xl">Secret Route: <b class="text-blue-400 font-mono">${esc(res.adminPortalPath)}</b></div>
+        </div>
+        <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1.5 mt-2">
+          <span class="text-[10px] font-black uppercase text-amber-400 block">Live Pending OTP Support Desk (Admin View Only)</span>
+          ${(!res.activeOtps || res.activeOtps.length === 0) ? '<p class="text-slate-400 text-[11px]">No pending OTPs currently active.</p>' : res.activeOtps.map(o => `
+            <div class="flex justify-between text-[11px] font-mono bg-slate-900 px-2.5 py-1 rounded-lg">
+              <span>+91 ${esc(o.phone)}</span>
+              <span class="text-amber-300 font-black">${esc(o.code)} (${o.expiresInSec}s)</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    async function sendAdminTestSms() {
+      const phone = (document.getElementById('adminTestSmsPhone')?.value || '').replace(/\D/g, '').slice(-10);
+      const out = document.getElementById('adminTestSmsResult');
+      if (!out) return;
+      if (phone.length !== 10) {
+        out.className = 'text-[11px] font-mono bg-slate-950 p-2 rounded-lg border border-rose-700 text-rose-300';
+        out.textContent = 'Enter a valid 10-digit mobile number.';
+        return;
+      }
+      out.className = 'text-[11px] font-mono bg-slate-950 p-2 rounded-lg border border-slate-700 text-amber-300';
+      out.textContent = 'Sending live test SMS...';
+      const res = await RealtimeBus.apiJson('/api/admin/test-sms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone })
+      }, 'admin');
+      if (res && res.success) {
+        out.className = 'text-[11px] font-mono bg-emerald-950 p-2 rounded-lg border border-emerald-700 text-emerald-300';
+        out.textContent = `✅ SMS DELIVERED to +91 ${phone} (Test Code: ${res.testCode})`;
+      } else {
+        out.className = 'text-[11px] font-mono bg-rose-950 p-2 rounded-lg border border-rose-700 text-rose-300';
+        out.textContent = `❌ SMS Failed: ${JSON.stringify(res?.result || res?.message || 'Check FAST2SMS_API_KEY in Render')}`;
+      }
+    }
+
+    async function downloadFullBackup() {
+      const res = await RealtimeBus.apiJson('/api/admin/export-backup', {}, 'admin');
+      if (!res || !res.success) return alert('Export failed: ' + (res?.message || 'Unauthorized'));
+      const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `eatin-kodad-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Full backup downloaded!');
+    }
+
+    function handleImportBackupFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const res = await RealtimeBus.apiJson('/api/admin/import-backup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(parsed)
+          }, 'admin');
+          if (res && res.success) {
+            RealtimeBus.syncCatalog();
+            renderMenuControl();
+            renderCmsManager();
+            showToast('Backup restored across Cloud & portals!');
+          } else {
+            alert('Restore failed: ' + (res?.message || 'Invalid file'));
+          }
+        } catch (err) {
+          alert('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ================= LIVE ORDERS, MAP & WATCHDOG =================
+    function renderOrders() {
+      const orders = RealtimeBus.getAllOrders();
+      const container = document.getElementById('ordersContainer');
+      const badge = document.getElementById('tabOrderCountBadge');
+      if (badge) badge.textContent = orders.length;
+      if (!container) return;
+
+      if (orders.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-3xl p-10 text-center border text-slate-400 text-xs">No active orders yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = orders.map(order => {
+        const isNew = order.status === 'PLACED';
+        const isAccepted = order.status === 'ACCEPTED';
+        const isDelivered = order.status === 'DELIVERED';
+        return `
+          <div id="order-card-${esc(order.id)}" class="bg-white rounded-3xl p-4 md:p-5 border ${isNew ? 'border-red-400 ring-1 ring-red-400' : 'border-slate-200'} shadow-xs space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="font-black text-base">#${esc(order.id)}</span>
+                <span class="text-slate-500">• ${esc(order.timeFormatted || '')}</span>
+                <span class="font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">🏪 ${esc(order.restaurant?.name || 'Kitchen')}</span>
+                ${order.deliveryOtp ? `<span class="font-mono font-black bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">OTP: ${esc(order.deliveryOtp)}</span>` : ''}
+              </div>
+              <span class="px-3 py-1 rounded-full font-black ${isDelivered ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">● ${esc(order.status)}</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="bg-slate-50 p-3 rounded-2xl border space-y-1">
+                <div class="font-bold">👤 ${esc(order.customer?.name)} (<a href="tel:${esc(order.customer?.phone)}" class="text-emerald-600">${esc(order.customer?.phone)}</a>)</div>
+                <div>📍 ${esc(order.customer?.address)}, <b>${esc(order.customer?.landmark)}</b></div>
+                <div>💳 ${esc(order.paymentMethod)} • <b>${esc(order.paymentStatus)}</b></div>
+              </div>
+              <div class="bg-slate-50 p-3 rounded-2xl border space-y-1">
+                ${(order.items || []).map(i => `<div class="flex justify-between"><span>${i.quantity}x ${esc(i.name)}</span><b>₹${i.price * i.quantity}</b></div>`).join('')}
+                <div class="pt-1 border-t flex justify-between font-black text-sm"><span>Total:</span><span class="text-blue-600">₹${order.total}</span></div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
+              <select onchange="adminForceOrderStatus('${esc(order.id)}', this.value)" class="bg-slate-50 border rounded-xl px-2.5 py-1.5 font-black">
+                ${['PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'CAPTAIN_ASSIGNED', 'PICKED_UP', 'DELIVERED', 'CANCELLED'].map(st => `<option value="${st}" ${order.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+              <div class="flex flex-wrap gap-2">
+                <a href="${RealtimeBus.getWhatsAppUrl(order)}" target="_blank" class="bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl">💬 WhatsApp</a>
+                ${isNew ? `<button onclick="RealtimeBus.acceptOrder('${esc(order.id)}', 20); renderOrders();" class="bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl">✓ Accept</button>` : ''}
+                ${(isAccepted || isNew) && !order.captain ? `<button onclick="openAssignCaptainModal('${esc(order.id)}')" class="bg-blue-600 text-white font-bold px-3 py-1.5 rounded-xl">🛵 Assign Captain</button>` : ''}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      initAdminLiveMap();
+    }
+
+    function openAssignCaptainModal(orderId) {
+      currentAssignOrderId = orderId;
+      document.getElementById('assignModalOrderInfo').textContent = `Assign rider for order #${orderId}`;
+      const listContainer = document.getElementById('assignCaptainModalList');
+      const captains = RealtimeBus.getCaptains();
+      listContainer.innerHTML = captains.length === 0
+        ? '<p class="text-xs text-slate-500 text-center py-4">No captains registered yet.</p>'
+        : captains.map(c => `
+          <button onclick="RealtimeBus.assignCaptain('${esc(orderId)}', '${esc(c.id)}'); closeAssignCaptainModal(); renderOrders();" class="w-full flex items-center justify-between p-3 rounded-2xl border hover:border-blue-500 text-left text-xs">
+            <div><b>${esc(c.name)}</b> <span class="text-slate-400">(${esc(c.phone)})</span></div>
+            <span class="bg-blue-600 text-white font-bold px-2.5 py-1 rounded-xl">Dispatch ➔</span>
+          </button>`).join('');
+      document.getElementById('assignCaptainModal').classList.remove('hidden');
+    }
+    function closeAssignCaptainModal() { document.getElementById('assignCaptainModal').classList.add('hidden'); }
+    function adminForceOrderStatus(orderId, newStatus) {
+      RealtimeBus.updateOrderStatus(orderId, newStatus);
+      renderOrders();
+      updateKPICounters();
+    }
+
+    function updateKPICounters() {
+      const orders = RealtimeBus.getAllOrders();
+      const metrics = RealtimeBus.getTodayMetrics();
+      document.getElementById('statTotalInstalls').textContent = RealtimeBus.getTotalInstalls();
+      document.getElementById('statTodayOrders').textContent = `${metrics.todayCount} Today`;
+      document.getElementById('statTodayRevenue').textContent = `₹${metrics.todayRevenue.toLocaleString('en-IN')}`;
+      document.getElementById('statCaptainsCount').textContent = RealtimeBus.getCaptains().length;
+    }
+
+    function initAdminLiveMap() {
+      if (typeof L === 'undefined') return;
+      if (!adminMap) {
+        adminMap = L.map('adminLiveMap').setView([KODAD_DATA.center.lat, KODAD_DATA.center.lng], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(adminMap);
+      } else {
+        adminMap.eachLayer(layer => { if (layer instanceof L.Marker || layer instanceof L.Polyline) adminMap.removeLayer(layer); });
+      }
+      const allRests = RealtimeBus.getRestaurants();
+      allRests.forEach(r => {
+        if (!r.lat || !r.lng) return;
+        const icon = L.divIcon({ html: '<div style="background:#2563eb;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;font-size:12px;">🏪</div>', iconSize: [24, 24] });
+        L.marker([r.lat, r.lng], { icon }).addTo(adminMap).bindPopup(`<b>${esc(r.name)}</b>`);
+      });
+    }
+
+    function startSirenAudio(order) {
+      document.getElementById('incomingOrderAlertBanner').classList.remove('hidden');
+      document.getElementById('alertBannerText').textContent = `Order #${order.id} placed by ${order.customer?.name}!`;
+      RealtimeBus.Sounds.playIncomingOrderSiren();
+      if (sirenInterval) clearInterval(sirenInterval);
+      sirenInterval = setInterval(() => RealtimeBus.Sounds.playIncomingOrderSiren(), 3500);
+    }
+    function stopSirenAudio() {
+      if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
+      document.getElementById('incomingOrderAlertBanner').classList.add('hidden');
+    }
+    function testOrderSiren() { RealtimeBus.Sounds.playIncomingOrderSiren(); }
+    function scrollToIncomingOrder() { stopSirenAudio(); switchTab('orders'); }
+
+    function showDeliveredNotification(order) {
+      RealtimeBus.Sounds.playSuccessChime();
+      const b = document.getElementById('deliveredOrderAlertBanner');
+      if (b) {
+        document.getElementById('deliveredAlertText').textContent = `Order #${order.id} delivered!`;
+        b.classList.remove('hidden');
+        setTimeout(() => b.classList.add('hidden'), 6000);
+      }
+    }
+
+    function runOperationsWatchdog() {
+      const orders = RealtimeBus.getAllOrders();
+      const now = Date.now();
+      const detected = [];
+      orders.forEach(o => {
+        if (o.status === 'DELIVERED' || o.status === 'CANCELLED') return;
+        const mins = Math.floor((now - (o.createdAt ? new Date(o.createdAt).getTime() : now)) / 60000);
+        if ((o.status === 'PLACED' || o.status === 'ACCEPTED') && mins >= 15) {
+          detected.push({ orderId: o.id, severity: 'PREP DELAY', message: `Order #${o.id} waiting ${mins} mins` });
+        }
+      });
+      activeIncidents = detected;
+      const unmuted = activeIncidents.filter(i => !mutedIncidentOrderIds.has(i.orderId));
+      if (unmuted.length > 0 && !incidentSirenInterval) {
+        currentIncidentOrderId = unmuted[0].orderId;
+        document.getElementById('incidentAlertBanner').classList.remove('hidden');
+        document.getElementById('incidentBannerText').textContent = unmuted[0].message;
+        RealtimeBus.Sounds.playIncidentAlertSiren();
+        incidentSirenInterval = setInterval(() => RealtimeBus.Sounds.playIncidentAlertSiren(), 3200);
+      }
+    }
+    function stopIncidentSiren() {
+      if (incidentSirenInterval) { clearInterval(incidentSirenInterval); incidentSirenInterval = null; }
+      if (currentIncidentOrderId) mutedIncidentOrderIds.add(currentIncidentOrderId);
+    }
+    function resolveCurrentIncident() {
+      stopIncidentSiren();
+      document.getElementById('incidentAlertBanner').classList.add('hidden');
+      currentIncidentOrderId = null;
+    }
+    function scrollToDelayedOrder() { stopIncidentSiren(); switchTab('orders'); }
+    function testIncidentSiren() {
+      RealtimeBus.Sounds.playIncidentAlertSiren();
+      document.getElementById('incidentAlertBanner').classList.remove('hidden');
+    }
+    function generateSampleOrder() {
+      const rests = RealtimeBus.getRestaurants();
+      const r = rests[0] || { id: 'rest-rajahamsa', name: 'Raja Hamsa Hotel' };
+      const p = RealtimeBus.getProducts().find(x => x.restId === r.id) || RealtimeBus.getProducts()[0];
+      if (!p) return;
+      RealtimeBus.placeOrder({
+        customer: { name: 'Test Customer', phone: '9848012345', address: 'Kodad', landmark: 'Bus Stand Circle, Kodad' },
+        restaurant: { id: r.id, name: r.name },
+        items: [{ ...p, quantity: 1 }],
+        subtotal: p.price,
+        deliveryFee: 25,
+        total: p.price + 25,
+        paymentMethod: 'Cash on Delivery (COD)'
+      });
+    }
+
+    function initAdminRealtime() {
+      RealtimeBus.on((event) => {
+        if (event.type === 'ORDER_PLACED') startSirenAudio(event.payload);
+        if (event.type === 'ORDER_DELIVERED') showDeliveredNotification(event.payload);
+        if (event.type === 'ADMIN_INCIDENT_ALERT' && event.payload) {
+          document.getElementById('incidentAlertBanner').classList.remove('hidden');
+          document.getElementById('incidentBannerText').textContent = `[${event.payload.severity || 'ALERT'}] ${event.payload.source}: ${event.payload.message}`;
+          RealtimeBus.Sounds.playIncidentAlertSiren();
+          if (incidentSirenInterval) clearInterval(incidentSirenInterval);
+          incidentSirenInterval = setInterval(() => RealtimeBus.Sounds.playIncidentAlertSiren(), 3000);
+        }
+        if (event.type === 'PRODUCT_SAVED' || event.type === 'PRODUCT_DELETED' || event.type === 'PRODUCTS_DELETED' || event.type === 'RESTAURANT_SAVED' || event.type === 'RESTAURANT_DELETED' || event.type === 'RESTAURANT_STATUS_CHANGED') {
+          renderMenuControl();
+        }
+        if (event.type === 'CONFIG_UPDATED') {
+          renderCmsManager();
+          renderTownSettingsControl();
+        }
+        renderOrders();
+        renderCaptainsFleet();
+        renderCustomerCRM();
+        updateKPICounters();
+      });
+    }
+  </script>
+</body>
+</html>
