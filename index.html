@@ -106,6 +106,10 @@
     }
 
     #trackingMap { height: 210px; width: 100%; border-radius: 1rem; z-index: 10; }
+    #kodadExplorerMap { height: 300px; width: 100%; border-radius: 1rem; z-index: 10; }
+    @media (min-width: 640px) {
+      #kodadExplorerMap { height: 370px; }
+    }
   </style>
 </head>
 <body class="bg-[#F8F9FA] text-slate-900 pb-28 md:pb-16 antialiased select-none">
@@ -325,7 +329,9 @@
         
         <!-- Live Location Pin & Landmark Dropdown -->
         <button onclick="openLocationModal()" class="flex items-center gap-1.5 text-slate-700 hover:text-slate-900 transition min-w-0">
-          <span class="text-orange-600 font-bold text-sm">📍</span>
+          <svg class="w-4 h-4 text-[#E23744] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M11.54 22.351l.07.04.028.016a.76.76 0 00.723 0l.028-.015.071-.041a16.975 16.975 0 001.144-.742 19.58 19.58 0 002.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 00-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 002.682 2.282 16.975 16.975 0 001.145.742zM12 13.5a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+          </svg>
           <span class="font-bold truncate max-w-[170px] sm:max-w-xs" id="currentLocationText">Bus Stand Circle, Kodad</span>
           <span class="text-[10px] text-slate-400">▼</span>
           <span id="headerGpsBadge" class="hidden text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md shrink-0">GPS Locked</span>
@@ -370,24 +376,64 @@
           </div>
         </a>
 
-        <!-- Desktop & Tablet Search Bar with Voice Search (Requirement 1) -->
-        <div class="hidden sm:flex flex-1 max-w-xl mx-2">
-          <div class="relative w-full">
-            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
-            <input 
-              id="mainSearchInput"
-              type="text" 
-              placeholder="Search restaurants, dhabas, dishes, bakery, meat, medicine..." 
-              oninput="handleSearch(this.value)"
-              class="w-full bg-slate-100/90 text-slate-900 text-xs pl-9 pr-14 py-2.5 rounded-2xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-orange-500/30 border border-slate-200 transition font-semibold placeholder:text-slate-400 shadow-inner"
-            >
-            <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-              <button id="clearSearchBtn" onclick="clearSearchInput()" class="hidden text-slate-400 hover:text-slate-600 text-xs px-1 font-bold">✕</button>
-              <button id="voiceSearchBtn" onclick="startVoiceSearch()" title="Voice Search (Speak now)" class="w-7 h-7 rounded-xl text-slate-500 hover:text-orange-600 hover:bg-orange-50 flex items-center justify-center transition text-sm">
-                🎙️
+        <!-- Desktop & Tablet Zomato-Style Split Search Bar with Location Pin, Live Dropdown & Map Symbol -->
+        <div id="desktopSearchWrapper" class="hidden sm:flex flex-1 max-w-2xl mx-2 relative">
+          <div class="w-full bg-white border border-slate-200/90 rounded-2xl shadow-md hover:shadow-lg focus-within:ring-2 focus-within:ring-[#E23744]/20 focus-within:border-[#E23744]/60 transition flex items-center pl-3 pr-1.5 py-1.5 gap-2">
+            <!-- Left: Zomato Coral Map Pin + Location Selector -->
+            <button type="button" onclick="openLocationModal()" title="Change Delivery Location" class="flex items-center gap-1.5 text-slate-800 hover:text-[#E23744] transition shrink-0 max-w-[165px] pr-1">
+              <svg class="w-4 h-4 text-[#E23744] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M11.54 22.351l.07.04.028.016a.76.76 0 00.723 0l.028-.015.071-.041a16.975 16.975 0 001.144-.742 19.58 19.58 0 002.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 00-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 002.682 2.282 16.975 16.975 0 001.145.742zM12 13.5a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+              </svg>
+              <span id="zomatoBarLocationText" class="text-xs font-extrabold truncate">Bus Stand Circle, Kodad</span>
+              <svg class="w-3 h-3 text-slate-400 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+              </svg>
+            </button>
+
+            <span class="w-px h-6 bg-slate-200 shrink-0"></span>
+
+            <!-- Middle: Search Magnifier + Live Input -->
+            <div class="relative flex-1 min-w-0 flex items-center">
+              <svg class="w-4 h-4 text-[#E23744] shrink-0 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                id="mainSearchInput"
+                type="text"
+                autocomplete="off"
+                placeholder="Search for restaurant, cuisine or a dish..."
+                onfocus="openSearchSuggestions('desktop')"
+                oninput="handleSearch(this.value, 'desktop')"
+                onkeydown="handleSearchKeydown(event)"
+                class="w-full bg-transparent text-slate-900 text-xs py-1.5 focus:outline-none font-semibold placeholder:text-slate-400"
+              >
+            </div>
+
+            <!-- Right Controls: Clear, Voice Mic & Map Symbol -->
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="clearSearchBtn" type="button" onclick="clearSearchInput()" title="Clear search" class="hidden w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 text-[11px] flex items-center justify-center font-black transition">✕</button>
+              <button id="voiceSearchBtn" type="button" onclick="startVoiceSearch()" title="Voice Search (Speak now)" class="w-8 h-8 rounded-xl text-slate-500 hover:text-[#E23744] hover:bg-rose-50 flex items-center justify-center transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                  <line x1="12" y1="19" x2="12" y2="23"></line>
+                  <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+              </button>
+              <button type="button" onclick="openKodadMapModal()" title="Explore Kodad Restaurants & Pin Location on Map" class="h-8 px-2.5 rounded-xl bg-rose-50 hover:bg-[#E23744] text-[#E23744] hover:text-white border border-rose-200/80 flex items-center gap-1 text-[11px] font-black transition shadow-2xs active:scale-95">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+                  <line x1="9" y1="3" x2="9" y2="18"></line>
+                  <line x1="15" y1="6" x2="15" y2="21"></line>
+                </svg>
+                <span>Map</span>
               </button>
             </div>
           </div>
+
+          <!-- Desktop Floating Zomato-Style Suggestions Dropdown -->
+          <div id="searchSuggestionsDropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 max-h-[72vh] overflow-y-auto divide-y divide-slate-100"></div>
         </div>
 
         <!-- Right: Cart Button -->
@@ -401,23 +447,44 @@
 
       </div>
 
-      <!-- Mobile Search Bar with Voice Search Button (Requirement 1) -->
-      <div class="px-4 pb-2.5 sm:hidden">
-        <div class="relative w-full">
-          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
-          <input 
+      <!-- Mobile Zomato-Style Search Bar with Live Dropdown, Voice Mic & Map Symbol -->
+      <div id="mobileSearchWrapper" class="px-4 pb-2.5 sm:hidden relative">
+        <div class="w-full bg-white border border-slate-200/90 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-[#E23744]/20 focus-within:border-[#E23744]/60 transition flex items-center pl-3 pr-1.5 py-1.5 gap-1.5">
+          <svg class="w-4 h-4 text-[#E23744] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
             id="mobileSearchInput"
-            type="text" 
-            placeholder="Search restaurants, dhabas, dishes, meat, bakery..." 
-            oninput="handleSearch(this.value)"
-            class="w-full bg-slate-100/90 text-slate-900 text-xs pl-8 pr-12 py-2.5 rounded-2xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-orange-500/30 border border-slate-200 transition font-semibold placeholder:text-slate-400 shadow-inner"
+            type="text"
+            autocomplete="off"
+            placeholder="Search for restaurant, cuisine or a dish..."
+            onfocus="openSearchSuggestions('mobile')"
+            oninput="handleSearch(this.value, 'mobile')"
+            onkeydown="handleSearchKeydown(event)"
+            class="flex-1 min-w-0 bg-transparent text-slate-900 text-xs py-1 focus:outline-none font-semibold placeholder:text-slate-400"
           >
-          <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-            <button id="mobileVoiceBtn" onclick="startVoiceSearch()" title="Voice Search" class="w-7 h-7 rounded-xl text-slate-500 hover:text-orange-600 flex items-center justify-center transition text-sm">
-              🎙️
-            </button>
-          </div>
+          <button id="mobileClearSearchBtn" type="button" onclick="clearSearchInput()" title="Clear search" class="hidden w-6 h-6 rounded-full bg-slate-100 text-slate-500 text-[11px] flex items-center justify-center font-black shrink-0">✕</button>
+          <button id="mobileVoiceBtn" type="button" onclick="startVoiceSearch()" title="Voice Search" class="w-7 h-7 rounded-xl text-slate-500 hover:text-[#E23744] hover:bg-rose-50 flex items-center justify-center transition shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+              <line x1="8" y1="23" x2="16" y2="23"></line>
+            </svg>
+          </button>
+          <button type="button" onclick="openKodadMapModal()" title="Open Kodad Map" class="h-7 px-2 rounded-xl bg-rose-50 hover:bg-[#E23744] text-[#E23744] hover:text-white border border-rose-200/80 flex items-center gap-1 text-[10px] font-black transition shrink-0 active:scale-95">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+              <line x1="9" y1="3" x2="9" y2="18"></line>
+              <line x1="15" y1="6" x2="15" y2="21"></line>
+            </svg>
+            <span>Map</span>
+          </button>
         </div>
+
+        <!-- Mobile Floating Zomato-Style Suggestions Dropdown -->
+        <div id="mobileSearchSuggestionsDropdown" class="hidden absolute left-4 right-4 top-full mt-1 bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 max-h-[68vh] overflow-y-auto divide-y divide-slate-100"></div>
       </div>
 
     </header>
@@ -1413,13 +1480,67 @@
         <button onclick="closeLocationModal()" class="text-slate-400 font-bold hover:text-slate-600">✕</button>
       </div>
 
-      <button onclick="captureCustomerLiveGPS(false); closeLocationModal();" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
-        <span>📍</span>
-        <span>Use My Live GPS (Automatic)</span>
-      </button>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="captureCustomerLiveGPS(false); closeLocationModal();" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-2.5 px-3 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+          <span>📍</span>
+          <span>Live GPS</span>
+        </button>
+        <button onclick="closeLocationModal(); openKodadMapModal();" class="bg-[#E23744] hover:bg-[#c92d39] text-white font-black text-xs py-2.5 px-3 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+          <span>🗺️</span>
+          <span>Pick on Map</span>
+        </button>
+      </div>
 
       <div class="space-y-1.5 max-h-60 overflow-y-auto" id="locationLandmarksList">
         <!-- Injected via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 16B. INTERACTIVE KODAD MAP EXPLORER & PIN PICKER MODAL ================= -->
+  <div id="kodadMapModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-2xl rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+        <div>
+          <h4 class="font-black text-sm sm:text-base text-slate-900 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-[#E23744] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+              <line x1="9" y1="3" x2="9" y2="18"></line>
+              <line x1="15" y1="6" x2="15" y2="21"></line>
+            </svg>
+            <span>Explore Kodad Map & Stores</span>
+          </h4>
+          <p class="text-[11px] text-slate-500 font-semibold mt-0.5">Tap any restaurant pin to view menu, or tap anywhere on map to set delivery location.</p>
+        </div>
+        <button onclick="closeKodadMapModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black flex items-center justify-center shrink-0">✕</button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[11px] font-bold text-slate-600">Drop Pin:</span>
+          <span id="kodadMapPinBadge" class="text-[11px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl truncate max-w-[220px] sm:max-w-xs">📍 Bus Stand Circle, Kodad</span>
+        </div>
+        <button type="button" onclick="captureCustomerLiveGPS(false)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] px-3 py-1.5 rounded-xl shadow-xs flex items-center gap-1.5 transition active:scale-95">
+          <span>📍</span>
+          <span>Use My Live GPS</span>
+        </button>
+      </div>
+
+      <div class="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+        <div id="kodadExplorerMap"></div>
+        <div id="kodadMapOfflineFallback" class="hidden p-4 text-xs text-slate-600 space-y-2"></div>
+      </div>
+
+      <div class="space-y-1.5">
+        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Quick Jump Landmarks & Open Kitchens</span>
+        <div id="kodadMapQuickChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+        <span class="text-[11px] text-slate-500 font-bold" id="kodadMapStoreCountText">Loading stores on map...</span>
+        <button type="button" onclick="closeKodadMapModal()" class="bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs px-4 py-2 rounded-xl shadow-sm transition active:scale-95">
+          ✓ Done & Browse Food
+        </button>
       </div>
     </div>
   </div>
@@ -1476,6 +1597,11 @@
     let bannerInterval = null;
     let activeOrderId = RealtimeBus.getActiveOrderId();
     let leafletMap = null;
+    let kodadExplorerMap = null;
+    let kodadMapLayers = null;
+    let isVoiceListening = false;
+    let searchPlaceholderTimer = null;
+    let searchEventsBound = false;
     let activeCoupon = null;
     let pendingCustomerPhone = '';
     let selectedPaymentOption = 'COD'; // 'COD' or 'RAZORPAY'
@@ -1483,6 +1609,8 @@
     function startApp() {
       initUserProfile();
       initSplashScreen();
+      syncLocationDisplays(selectedLandmark);
+      initSearchEnhancements();
       renderCravingsShowcase();
       renderPromoCarousel();
       renderCategories();
@@ -1596,6 +1724,8 @@
       const mInput = document.getElementById('mobileSearchInput');
       if (input) input.value = name;
       if (mInput) mInput.value = name;
+      toggleClearSearchButtons(true);
+      closeSearchSuggestions();
 
       // Show Active Craving Banner
       const banner = document.getElementById('activeCravingBanner');
@@ -1606,6 +1736,7 @@
       }
 
       renderCravingsShowcase();
+      renderRestaurants();
       applyFilters();
 
       const h = document.getElementById('dishesHeading');
@@ -1620,15 +1751,85 @@
       const mInput = document.getElementById('mobileSearchInput');
       if (input) input.value = '';
       if (mInput) mInput.value = '';
+      toggleClearSearchButtons(false);
+      closeSearchSuggestions();
 
       const banner = document.getElementById('activeCravingBanner');
       if (banner) banner.classList.add('hidden');
 
       renderCravingsShowcase();
+      renderRestaurants();
       applyFilters();
     }
 
-    // 3. Voice Search Integration (Requirement 1)
+    // 3. Zomato-Style Smart Search, Live Suggestions & Voice Search
+    const RECENT_SEARCHES_KEY = 'eatin_recent_searches';
+
+    function escSearchHtml(str) {
+      if (window.RealtimeBus && RealtimeBus.escapeHtml) return RealtimeBus.escapeHtml(String(str ?? ''));
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function toggleClearSearchButtons(visible) {
+      ['clearSearchBtn', 'mobileClearSearchBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', !visible);
+      });
+    }
+
+    function getRecentSearches() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
+        return Array.isArray(raw) ? raw.filter(Boolean).slice(0, 5) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRecentSearch(term) {
+      const clean = String(term || '').trim();
+      if (!clean || clean.length < 2) return;
+      try {
+        const next = [clean, ...getRecentSearches().filter(x => x.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
+        localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      } catch (e) {}
+    }
+
+    function clearRecentSearches() {
+      try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch (e) {}
+      renderSearchSuggestions(searchQuery);
+    }
+
+    function initSearchEnhancements() {
+      const placeholders = [
+        'Search "Chicken Dum Biryani"...',
+        'Search "Raja Hamsa" or restaurants...',
+        'Search "Mandi", "Dosa", "Burger"...',
+        'Search bakery, tiffins, meat, pharmacy...'
+      ];
+      let pIdx = 0;
+      if (searchPlaceholderTimer) clearInterval(searchPlaceholderTimer);
+      searchPlaceholderTimer = setInterval(() => {
+        if (isVoiceListening) return;
+        pIdx = (pIdx + 1) % placeholders.length;
+        ['mainSearchInput', 'mobileSearchInput'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && !el.value && document.activeElement !== el) {
+            el.placeholder = placeholders[pIdx];
+          }
+        });
+      }, 3200);
+
+      if (!searchEventsBound) {
+        searchEventsBound = true;
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#desktopSearchWrapper') && !e.target.closest('#mobileSearchWrapper')) {
+            closeSearchSuggestions();
+          }
+        });
+      }
+    }
+
     function startVoiceSearch() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
@@ -1640,6 +1841,7 @@
       recognition.lang = 'en-IN';
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
+      isVoiceListening = true;
 
       const vBtn = document.getElementById('voiceSearchBtn');
       const mVBtn = document.getElementById('mobileVoiceBtn');
@@ -1651,34 +1853,308 @@
 
       recognition.onresult = (event) => {
         const text = event.results[0][0].transcript;
+        isVoiceListening = false;
         [input, mInput].forEach(i => { if (i) i.value = text; });
-        handleSearch(text);
+        handleSearch(text, 'voice');
       };
 
       recognition.onerror = () => {
-        [input, mInput].forEach(i => { if (i) i.placeholder = 'Search restaurants, dishes, bakery, meat...'; });
+        isVoiceListening = false;
+        [input, mInput].forEach(i => { if (i) i.placeholder = 'Search for restaurant, cuisine or a dish...'; });
       };
 
       recognition.onend = () => {
+        isVoiceListening = false;
         [vBtn, mVBtn].forEach(b => { if (b) b.classList.remove('animate-pulse', 'text-rose-600', 'bg-rose-50'); });
-        [input, mInput].forEach(i => { if (i && !i.value) i.placeholder = 'Search restaurants, dishes, bakery, meat...'; });
+        [input, mInput].forEach(i => { if (i && !i.value) i.placeholder = 'Search for restaurant, cuisine or a dish...'; });
       };
 
       recognition.start();
     }
 
-    function handleSearch(term) {
-      searchQuery = (term || '').trim();
-      const clearBtn = document.getElementById('clearSearchBtn');
-      if (clearBtn) clearBtn.classList.toggle('hidden', !searchQuery);
+    function openSearchSuggestions(mode = 'desktop') {
+      renderSearchSuggestions(searchQuery);
+      const desktopDd = document.getElementById('searchSuggestionsDropdown');
+      const mobileDd = document.getElementById('mobileSearchSuggestionsDropdown');
+      if (mode === 'mobile') {
+        if (mobileDd) mobileDd.classList.remove('hidden');
+        if (desktopDd) desktopDd.classList.add('hidden');
+      } else {
+        if (desktopDd) desktopDd.classList.remove('hidden');
+        if (mobileDd) mobileDd.classList.add('hidden');
+      }
+    }
+
+    function closeSearchSuggestions() {
+      ['searchSuggestionsDropdown', 'mobileSearchSuggestionsDropdown'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+    }
+
+    function renderSearchSuggestions(rawQuery) {
+      const desktopDd = document.getElementById('searchSuggestionsDropdown');
+      const mobileDd = document.getElementById('mobileSearchSuggestionsDropdown');
+      if (!desktopDd && !mobileDd) return;
+
+      const html = buildSearchSuggestionsHtml((rawQuery || '').trim());
+      if (desktopDd) desktopDd.innerHTML = html;
+      if (mobileDd) mobileDd.innerHTML = html;
+    }
+
+    function buildSearchSuggestionsHtml(query) {
+      const rests = RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+      const prods = RealtimeBus.getProducts ? RealtimeBus.getProducts() : (KODAD_DATA.products || []);
+      const cravings = (window.RealtimeBus && RealtimeBus.getCravings) ? RealtimeBus.getCravings() : (KODAD_DATA.cravingsShowcase || []);
+
+      if (!query) {
+        const recent = getRecentSearches();
+        const openRests = rests.filter(r => r.isOpen !== false).slice(0, 4);
+        return `
+          ${recent.length > 0 ? `
+            <div class="p-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Recent Searches</span>
+                <button type="button" onclick="clearRecentSearches()" class="text-[10px] font-bold text-[#E23744] hover:underline">Clear</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${recent.map(term => `
+                  <button type="button" onclick="applyQuickSearchEncoded('${encodeURIComponent(term)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-[#E23744] text-slate-700 text-[11px] font-bold transition">
+                    <span>🕒</span>
+                    <span>${escSearchHtml(term)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+          <div class="p-3.5">
+            <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">Trending Cravings in Kodad</span>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${cravings.slice(0, 8).map(c => `
+                <button type="button" onclick="applyQuickSearchEncoded('${encodeURIComponent(c.query || c.name)}')" class="flex items-center gap-2 p-1.5 rounded-xl border border-slate-100 hover:border-[#E23744]/50 hover:bg-rose-50/40 text-left transition">
+                  <img src="${escSearchHtml(c.image)}" alt="" onerror="this.src='icon-192.png'" class="w-9 h-9 rounded-full object-contain bg-slate-50 border border-slate-200 shrink-0">
+                  <span class="text-[11px] font-extrabold text-slate-800 leading-tight line-clamp-2 break-words">${escSearchHtml(c.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          ${openRests.length > 0 ? `
+            <div class="p-3.5">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2">Popular Open Restaurants</span>
+              <div class="space-y-1.5">
+                ${openRests.map(r => `
+                  <button type="button" onclick="openStoreFromSearch('${escSearchHtml(r.id)}')" class="w-full flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-slate-50 text-left transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <img src="${escSearchHtml(r.image)}" alt="" onerror="this.src='icon-192.png'" class="w-10 h-10 rounded-xl object-contain bg-slate-50 border border-slate-200 shrink-0">
+                      <div class="min-w-0">
+                        <p class="text-xs font-black text-slate-900 leading-snug break-words">${escSearchHtml(r.name)}</p>
+                        <p class="text-[10px] text-slate-500 leading-snug line-clamp-1">${escSearchHtml(r.cuisine || 'Kodad Kitchen')}</p>
+                      </div>
+                    </div>
+                    <span class="text-[10px] font-black bg-emerald-700 text-white px-1.5 py-0.5 rounded-md shrink-0">★ ${escSearchHtml(r.rating || 4.8)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+          <button type="button" onclick="closeSearchSuggestions(); openKodadMapModal();" class="w-full p-3 bg-rose-50/80 hover:bg-rose-100/80 text-[#E23744] text-xs font-black flex items-center justify-center gap-1.5 transition">
+            <span>🗺️</span>
+            <span>Explore All Stores on Interactive Kodad Map ➔</span>
+          </button>
+        `;
+      }
+
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const matchedRests = rests.filter(r => {
+        const hay = `${r.name} ${r.cuisine || ''} ${r.location || ''} ${r.category || ''} ${r.badge || ''}`.toLowerCase();
+        return words.every(w => hay.includes(w));
+      }).slice(0, 4);
+
+      const matchedProds = prods.filter(p => {
+        const hay = `${p.name} ${p.restName || ''} ${p.description || ''} ${p.category || ''} ${p.badge || ''}`.toLowerCase();
+        return words.every(w => hay.includes(w));
+      });
+      const topProds = matchedProds.slice(0, 8);
+
+      if (matchedRests.length === 0 && topProds.length === 0) {
+        return `
+          <div class="p-6 text-center space-y-2">
+            <span class="text-2xl block">🔍</span>
+            <p class="text-xs font-black text-slate-800">No restaurants or dishes matched "${escSearchHtml(query)}"</p>
+            <p class="text-[11px] text-slate-500">Try searching "Biryani", "Mandi", "Dosa", or browse stores on the map.</p>
+            <div class="flex items-center justify-center gap-2 pt-1">
+              <button type="button" onclick="clearSearchInput()" class="text-[11px] font-black px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">Clear Search</button>
+              <button type="button" onclick="closeSearchSuggestions(); openKodadMapModal();" class="text-[11px] font-black px-3 py-1.5 rounded-xl bg-[#E23744] text-white">🗺️ Open Map</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        ${matchedRests.length > 0 ? `
+          <div class="p-3">
+            <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5 px-1">Restaurants & Stores (${matchedRests.length})</span>
+            <div class="space-y-1">
+              ${matchedRests.map(r => {
+                const isOpen = r.isOpen !== false;
+                return `
+                  <button type="button" onclick="openStoreFromSearch('${escSearchHtml(r.id)}')" class="w-full flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-rose-50/60 text-left transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <img src="${escSearchHtml(r.image)}" alt="" onerror="this.src='icon-192.png'" class="w-11 h-11 rounded-xl object-contain bg-slate-50 border border-slate-200 shrink-0">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-xs font-black text-slate-900 leading-snug break-words">${escSearchHtml(r.name)}</span>
+                          <span class="text-[9px] font-black px-1.5 py-0.2 rounded-full ${isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${isOpen ? 'OPEN' : 'CLOSED'}</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 leading-snug line-clamp-1">${escSearchHtml(r.cuisine || r.location || 'Kodad')}</p>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span class="text-[10px] font-black bg-emerald-700 text-white px-1.5 py-0.5 rounded-md block">★ ${escSearchHtml(r.rating || 4.8)}</span>
+                      <span class="text-[9px] text-slate-400 font-bold block mt-0.5">${escSearchHtml(r.deliveryTime || '20m')}</span>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
+        ${topProds.length > 0 ? `
+          <div class="p-3">
+            <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5 px-1">Dishes & Items (${matchedProds.length})</span>
+            <div class="space-y-1">
+              ${topProds.map(p => {
+                const inStock = p.inStock !== false;
+                const cartItem = cart.find(c => c.id === p.id);
+                const qty = cartItem ? cartItem.quantity : 0;
+                return `
+                  <div onclick="openDishFromSearch('${escSearchHtml(p.restId)}', '${encodeURIComponent(p.name)}')" class="w-full flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <img src="${escSearchHtml(p.image)}" alt="" onerror="this.src='icon-192.png'" class="w-11 h-11 rounded-xl object-contain bg-slate-50 border border-slate-200 shrink-0 ${!inStock ? 'grayscale' : ''}">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="w-3 h-3 rounded-xs border ${p.isVeg ? 'border-emerald-600' : 'border-rose-600'} flex items-center justify-center p-0.5 shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full ${p.isVeg ? 'bg-emerald-600' : 'bg-rose-600'}"></span>
+                          </span>
+                          <span class="text-xs font-black text-slate-900 leading-snug break-words">${escSearchHtml(p.name)}</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 leading-tight mt-0.5">${escSearchHtml(p.restName || 'Kodad Kitchen')} • <b class="text-slate-800">₹${p.price}</b></p>
+                      </div>
+                    </div>
+                    <div class="shrink-0" onclick="event.stopPropagation()">
+                      ${!inStock ? `<span class="text-[10px] font-bold text-rose-500">Sold Out</span>` : qty > 0 ? `
+                        <div class="flex items-center bg-[#FF5A36] text-white rounded-xl px-2 py-1 gap-2 font-black text-[11px] shadow-xs">
+                          <button type="button" onclick="quickAddFromSearch('${escSearchHtml(p.id)}', -1)">−</button>
+                          <span>${qty}</span>
+                          <button type="button" onclick="quickAddFromSearch('${escSearchHtml(p.id)}', 1)">+</button>
+                        </div>
+                      ` : `
+                        <button type="button" onclick="quickAddFromSearch('${escSearchHtml(p.id)}', 1)" class="bg-rose-50 hover:bg-[#E23744] text-[#E23744] hover:text-white border border-rose-200 font-black text-[10px] px-2.5 py-1 rounded-xl transition">+ ADD</button>
+                      `}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
+        <div class="p-2.5 bg-slate-50 flex items-center justify-between gap-2 text-xs">
+          <button type="button" onclick="scrollToFilteredResults()" class="font-black text-slate-800 hover:text-[#E23744] transition">
+            Show all ${matchedProds.length} matching items on page ➔
+          </button>
+          <button type="button" onclick="closeSearchSuggestions(); openKodadMapModal();" class="text-[11px] font-black text-[#E23744] bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-200 shrink-0">
+            🗺️ View Map
+          </button>
+        </div>
+      `;
+    }
+
+    function applyQuickSearchEncoded(encodedTerm) {
+      const term = decodeURIComponent(encodedTerm || '');
+      handleSearch(term, 'suggestion');
+      scrollToFilteredResults();
+    }
+
+    function openStoreFromSearch(restId) {
+      if (searchQuery) saveRecentSearch(searchQuery);
+      closeSearchSuggestions();
+      selectStoreFilter(restId);
+    }
+
+    function openDishFromSearch(restId, encodedName) {
+      const name = decodeURIComponent(encodedName || '');
+      if (searchQuery) saveRecentSearch(searchQuery);
+      else if (name) saveRecentSearch(name);
+      closeSearchSuggestions();
+      if (restId) {
+        selectStoreFilter(restId);
+      } else {
+        scrollToFilteredResults();
+      }
+    }
+
+    function quickAddFromSearch(dishId, delta) {
+      updateCart(dishId, delta);
+      renderSearchSuggestions(searchQuery);
+    }
+
+    function scrollToFilteredResults() {
+      if (searchQuery) saveRecentSearch(searchQuery);
+      closeSearchSuggestions();
+      const target = document.getElementById('dishesHeading') || document.getElementById('storesSectionHeading');
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function handleSearchKeydown(event) {
+      if (!event) return;
+      if (event.key === 'Escape') {
+        closeSearchSuggestions();
+        event.target.blur();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        scrollToFilteredResults();
+      }
+    }
+
+    function handleSearch(term, source = 'input') {
+      if (selectedCravingQuery) {
+        selectedCravingQuery = null;
+        const banner = document.getElementById('activeCravingBanner');
+        if (banner) banner.classList.add('hidden');
+        renderCravingsShowcase();
+      }
+
+      const raw = String(term ?? '');
+      searchQuery = raw.trim();
+
+      const desktopIn = document.getElementById('mainSearchInput');
+      const mobileIn = document.getElementById('mobileSearchInput');
+      if (desktopIn && source !== 'desktop' && desktopIn.value !== raw) desktopIn.value = raw;
+      if (mobileIn && source !== 'mobile' && mobileIn.value !== raw) mobileIn.value = raw;
+
+      toggleClearSearchButtons(Boolean(searchQuery));
+      renderSearchSuggestions(searchQuery);
+      if (source === 'desktop' || source === 'mobile' || source === 'voice') {
+        const mode = source === 'mobile' ? 'mobile' : (mobileIn && mobileIn.offsetParent !== null && !desktopIn?.offsetParent ? 'mobile' : 'desktop');
+        openSearchSuggestions(mode);
+      }
+      renderRestaurants();
       applyFilters();
     }
 
     function clearSearchInput() {
+      selectedCravingQuery = null;
+      const banner = document.getElementById('activeCravingBanner');
+      if (banner) banner.classList.add('hidden');
       const input = document.getElementById('mainSearchInput');
       const mInput = document.getElementById('mobileSearchInput');
       [input, mInput].forEach(i => { if (i) i.value = ''; });
-      handleSearch('');
+      searchQuery = '';
+      toggleClearSearchButtons(false);
+      closeSearchSuggestions();
+      renderCravingsShowcase();
+      renderRestaurants();
+      applyFilters();
     }
 
     // 4. Promo Carousel for Restaurant Ads (Dynamic from Admin CMS)
@@ -1858,6 +2334,24 @@
         list = list.filter(r => r.isVeg === false);
       }
 
+      // Filter by Search Query (matches restaurant info OR stores carrying matching dishes)
+      if (searchQuery && !selectedCravingQuery && !selectedRestaurantId) {
+        const words = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+        const allProds = RealtimeBus.getProducts ? RealtimeBus.getProducts() : (KODAD_DATA.products || []);
+        const restIdsFromDishes = new Set(
+          allProds
+            .filter(p => {
+              const pHay = `${p.name} ${p.restName || ''} ${p.description || ''} ${p.category || ''} ${p.badge || ''}`.toLowerCase();
+              return words.every(w => pHay.includes(w));
+            })
+            .map(p => p.restId)
+        );
+        list = list.filter(r => {
+          const rHay = `${r.name} ${r.cuisine || ''} ${r.location || ''} ${r.category || ''} ${r.badge || ''}`.toLowerCase();
+          return words.every(w => rHay.includes(w)) || restIdsFromDishes.has(r.id);
+        });
+      }
+
       const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
       const heading = document.getElementById('storesSectionHeading');
       const clearBtn = document.getElementById('clearStoreFilterBtn');
@@ -1875,9 +2369,9 @@
         grid.innerHTML = `
           <div class="col-span-full bg-white rounded-3xl p-6 text-center border border-slate-200 space-y-2">
             <span class="text-3xl block">🏪</span>
-            <h4 class="font-black text-sm text-slate-800">No stores found in this category yet</h4>
-            <p class="text-xs text-slate-500 max-w-sm mx-auto">We are actively onboarding Kodad stores. Select another category or view all stores!</p>
-            <button onclick="filterCategory('all')" class="bg-orange-600 text-white font-black text-xs px-4 py-2 rounded-xl shadow-sm">Show All Stores</button>
+            <h4 class="font-black text-sm text-slate-800">${searchQuery ? `No stores matched "${esc(searchQuery)}"` : 'No stores found in this category yet'}</h4>
+            <p class="text-xs text-slate-500 max-w-sm mx-auto">We are actively onboarding Kodad stores. Reset filters or view all stores!</p>
+            <button onclick="resetAllFilters()" class="bg-orange-600 text-white font-black text-xs px-4 py-2 rounded-xl shadow-sm">Show All Stores</button>
           </div>
         `;
         return;
@@ -1940,6 +2434,12 @@
       selectedCategory = 'all';
       selectedCravingQuery = null;
       searchQuery = '';
+      ['mainSearchInput', 'mobileSearchInput'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      toggleClearSearchButtons(false);
+      closeSearchSuggestions();
 
       renderStoreHeroBanner(restId);
       renderRestaurants();
@@ -3227,6 +3727,10 @@
         if (nameInput) nameInput.value = user.name || 'Customer';
         if (phoneInput) phoneInput.value = user.phone || '';
         if (addrInput) addrInput.value = user.address || 'Kodad';
+        if (user.landmark) {
+          selectedLandmark = user.landmark;
+          syncLocationDisplays(user.landmark);
+        }
       } else {
         if (initialEl) initialEl.textContent = '👤';
       }
@@ -3241,7 +3745,40 @@
       }
     }
 
-    // 14. Live GPS & Landmark Detection (Requirement 7)
+    // 14. Live GPS, Landmark Detection & Interactive Kodad Map Explorer
+    function getLandmarksList() {
+      return (window.RealtimeBus && RealtimeBus.getLandmarks && RealtimeBus.getLandmarks()) || KODAD_DATA.landmarks || [];
+    }
+
+    function findNearestLandmark(lat, lng) {
+      const landmarks = getLandmarksList();
+      let closest = landmarks[0] || { name: 'Kodad Town', lat: KODAD_DATA.center.lat, lng: KODAD_DATA.center.lng };
+      let minDist = 999999;
+      landmarks.forEach(l => {
+        const d = Math.hypot(l.lat - lat, l.lng - lng);
+        if (d < minDist) { minDist = d; closest = l; }
+      });
+      return closest;
+    }
+
+    function syncLocationDisplays(label, showGpsBadge = null) {
+      const clean = label || selectedLandmark || 'Bus Stand Circle, Kodad';
+      const topEl = document.getElementById('currentLocationText');
+      const barEl = document.getElementById('zomatoBarLocationText');
+      const mapEl = document.getElementById('kodadMapPinBadge');
+      const selectEl = document.getElementById('custLandmarkSelect');
+      if (topEl) topEl.textContent = clean;
+      if (barEl) barEl.textContent = clean;
+      if (mapEl) mapEl.textContent = `📍 ${clean}`;
+      if (selectEl && Array.from(selectEl.options).some(o => o.value === clean)) {
+        selectEl.value = clean;
+      }
+      if (showGpsBadge !== null) {
+        const badge = document.getElementById('headerGpsBadge');
+        if (badge) badge.classList.toggle('hidden', !showGpsBadge);
+      }
+    }
+
     function captureCustomerLiveGPS(isSilent = false) {
       if (!navigator.geolocation) {
         if (!isSilent) alert("Geolocation is not supported by your browser.");
@@ -3258,21 +3795,9 @@
             lng: pos.coords.longitude
           };
 
-          // Find nearest landmark
-          let closest = KODAD_DATA.landmarks[0];
-          let minDist = 999999;
-          KODAD_DATA.landmarks.forEach(l => {
-            const d = Math.hypot(l.lat - pos.coords.latitude, l.lng - pos.coords.longitude);
-            if (d < minDist) { minDist = d; closest = l; }
-          });
-
+          const closest = findNearestLandmark(pos.coords.latitude, pos.coords.longitude);
           selectedLandmark = closest.name;
-          document.getElementById('currentLocationText').textContent = closest.name;
-          const badge = document.getElementById('headerGpsBadge');
-          if (badge) badge.classList.remove('hidden');
-
-          const lSelect = document.getElementById('custLandmarkSelect');
-          if (lSelect) lSelect.value = closest.name;
+          syncLocationDisplays(closest.name, true);
 
           if (btn) btn.textContent = "✓ Live House GPS Locked!";
           const card = document.getElementById('gpsStatusCard');
@@ -3281,6 +3806,7 @@
             card.classList.remove('hidden');
             disp.textContent = `📍 Live GPS: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;
           }
+          if (kodadExplorerMap) refreshKodadMapPins(true);
         },
         (err) => {
           console.warn("GPS error:", err);
@@ -3295,14 +3821,13 @@
       customerLiveCoords = null;
       const btn = document.getElementById('gpsCaptureBtnText');
       const card = document.getElementById('gpsStatusCard');
-      const badge = document.getElementById('headerGpsBadge');
       if (btn) btn.textContent = "Use My Exact Live House GPS";
       if (card) card.classList.add('hidden');
-      if (badge) badge.classList.add('hidden');
+      syncLocationDisplays(selectedLandmark, false);
     }
 
     function populateLandmarkDropdowns() {
-      const landmarks = (window.RealtimeBus && RealtimeBus.getLandmarks) ? RealtimeBus.getLandmarks() : (KODAD_DATA.landmarks || []);
+      const landmarks = getLandmarksList();
       const selects = [document.getElementById('custLandmarkSelect'), document.getElementById('newCustLandmark'), document.getElementById('editLandmarkSelect')];
       selects.forEach(s => {
         if (!s) return;
@@ -3322,14 +3847,176 @@
 
     function selectLandmark(name) {
       selectedLandmark = name;
-      document.getElementById('currentLocationText').textContent = name;
-      const select = document.getElementById('custLandmarkSelect');
-      if (select) select.value = name;
+      customerLiveCoords = null;
+      syncLocationDisplays(name, false);
       closeLocationModal();
+      if (kodadExplorerMap) refreshKodadMapPins(true);
     }
 
     function openLocationModal() { document.getElementById('locationModal').classList.remove('hidden'); }
     function closeLocationModal() { document.getElementById('locationModal').classList.add('hidden'); }
+
+    function openKodadMapModal() {
+      const modal = document.getElementById('kodadMapModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      syncLocationDisplays(selectedLandmark);
+      setTimeout(() => { initKodadExplorerMap(); }, 60);
+    }
+
+    function closeKodadMapModal() {
+      const modal = document.getElementById('kodadMapModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function selectStoreFromMap(restId) {
+      closeKodadMapModal();
+      selectStoreFilter(restId);
+    }
+
+    function jumpMapToLandmark(idx) {
+      const landmarks = getLandmarksList();
+      const lm = landmarks[idx];
+      if (!lm) return;
+      selectedLandmark = lm.name;
+      customerLiveCoords = { lat: lm.lat, lng: lm.lng };
+      syncLocationDisplays(lm.name, true);
+      refreshKodadMapPins(true);
+    }
+
+    function initKodadExplorerMap() {
+      const mapEl = document.getElementById('kodadExplorerMap');
+      const fallbackEl = document.getElementById('kodadMapOfflineFallback');
+      const rests = (RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []));
+      const countEl = document.getElementById('kodadMapStoreCountText');
+      if (countEl) countEl.textContent = `${rests.filter(r => r.isOpen !== false).length} open of ${rests.length} Kodad kitchens mapped`;
+
+      renderKodadMapQuickChips(rests);
+
+      if (typeof L === 'undefined') {
+        if (mapEl) mapEl.classList.add('hidden');
+        if (fallbackEl) {
+          fallbackEl.classList.remove('hidden');
+          fallbackEl.innerHTML = `
+            <p class="font-bold text-slate-800">Interactive map tiles offline — browse stores directly:</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${rests.map(r => `
+                <button type="button" onclick="selectStoreFromMap('${escSearchHtml(r.id)}')" class="p-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#E23744] text-left">
+                  <div class="font-black text-xs text-slate-900">${escSearchHtml(r.name)}</div>
+                  <div class="text-[10px] text-slate-500">📍 ${escSearchHtml(r.location || 'Kodad')} • ${r.isOpen !== false ? '🟢 OPEN' : '🔴 CLOSED'}</div>
+                </button>
+              `).join('')}
+            </div>
+          `;
+        }
+        return;
+      }
+
+      if (mapEl) mapEl.classList.remove('hidden');
+      if (fallbackEl) fallbackEl.classList.add('hidden');
+
+      if (!kodadExplorerMap) {
+        const center = KODAD_DATA.center || { lat: 16.9972, lng: 79.9678 };
+        kodadExplorerMap = L.map('kodadExplorerMap').setView([center.lat, center.lng], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© OpenStreetMap'
+        }).addTo(kodadExplorerMap);
+        kodadMapLayers = L.layerGroup().addTo(kodadExplorerMap);
+
+        kodadExplorerMap.on('click', (ev) => {
+          const { lat, lng } = ev.latlng;
+          customerLiveCoords = { lat, lng };
+          const nearest = findNearestLandmark(lat, lng);
+          selectedLandmark = nearest.name;
+          syncLocationDisplays(`Pinned near ${nearest.name}`, true);
+          const disp = document.getElementById('gpsCoordsDisplay');
+          const card = document.getElementById('gpsStatusCard');
+          if (card && disp) {
+            card.classList.remove('hidden');
+            disp.textContent = `📍 Map Pin: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+          }
+          refreshKodadMapPins(false);
+        });
+      } else {
+        setTimeout(() => { kodadExplorerMap.invalidateSize(); }, 80);
+      }
+
+      refreshKodadMapPins(true);
+    }
+
+    function refreshKodadMapPins(recenter = false) {
+      if (!kodadExplorerMap || !kodadMapLayers || typeof L === 'undefined') return;
+      kodadMapLayers.clearLayers();
+
+      const rests = RealtimeBus.getRestaurants ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
+      const landmarks = getLandmarksList();
+      const activeLandmark = landmarks.find(l => l.name === selectedLandmark) || landmarks[0] || KODAD_DATA.center;
+      const pinLat = customerLiveCoords ? customerLiveCoords.lat : activeLandmark.lat;
+      const pinLng = customerLiveCoords ? customerLiveCoords.lng : activeLandmark.lng;
+
+      // Customer Delivery Drop Pin
+      const dropIcon = L.divIcon({
+        html: `<div class="flex flex-col items-center"><div class="w-8 h-8 rounded-full bg-emerald-600 text-white border-2 border-white shadow-lg flex items-center justify-center text-sm font-black">📍</div></div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 28],
+        className: ''
+      });
+      L.marker([pinLat, pinLng], { icon: dropIcon })
+        .addTo(kodadMapLayers)
+        .bindPopup(`<div class="text-xs font-bold text-slate-900">Your Delivery Pin<br><span class="text-emerald-700">${escSearchHtml(selectedLandmark)}</span></div>`);
+
+      // Partner Restaurants Pins
+      const words = searchQuery ? searchQuery.toLowerCase().split(/\s+/).filter(Boolean) : [];
+      rests.forEach(r => {
+        const lat = Number(r.lat || KODAD_DATA.center.lat);
+        const lng = Number(r.lng || KODAD_DATA.center.lng);
+        const isOpen = r.isOpen !== false;
+        const isMatched = words.length > 0 && words.every(w => `${r.name} ${r.cuisine || ''} ${r.location || ''}`.toLowerCase().includes(w));
+        const pinBg = isMatched ? 'bg-[#E23744] ring-4 ring-rose-300' : (isOpen ? 'bg-[#FF5A36]' : 'bg-slate-600');
+        const restIcon = L.divIcon({
+          html: `<div class="px-2 py-1 rounded-full ${pinBg} text-white border-2 border-white shadow-md text-[10px] font-black whitespace-nowrap flex items-center gap-1"><span>🍽️</span><span>${escSearchHtml((r.name || 'Store').slice(0, 14))}</span></div>`,
+          iconSize: [120, 26],
+          iconAnchor: [60, 13],
+          className: ''
+        });
+        const safeId = escSearchHtml(r.id);
+        const popupHtml = `
+          <div class="min-w-[190px] space-y-1.5">
+            <div class="flex items-center gap-2">
+              <img src="${escSearchHtml(r.image)}" onerror="this.src='icon-192.png'" class="w-10 h-10 rounded-lg object-contain bg-slate-50 border">
+              <div>
+                <div class="font-black text-xs text-slate-900 leading-snug">${escSearchHtml(r.name)}</div>
+                <div class="text-[10px] font-bold ${isOpen ? 'text-emerald-700' : 'text-rose-600'}">${isOpen ? '🟢 OPEN NOW' : '🔴 CLOSED'} • ★ ${escSearchHtml(r.rating || 4.8)}</div>
+              </div>
+            </div>
+            <div class="text-[10px] text-slate-500">⏱️ ${escSearchHtml(r.deliveryTime || '20 mins')} • 📍 ${escSearchHtml(r.location || 'Kodad')}</div>
+            <button onclick="selectStoreFromMap('${safeId}')" class="w-full bg-[#E23744] text-white text-[11px] font-black py-1.5 px-2.5 rounded-lg">View Menu ➔</button>
+          </div>
+        `;
+        L.marker([lat, lng], { icon: restIcon }).addTo(kodadMapLayers).bindPopup(popupHtml);
+      });
+
+      if (recenter) {
+        kodadExplorerMap.setView([pinLat, pinLng], 15, { animate: true });
+      }
+    }
+
+    function renderKodadMapQuickChips(rests) {
+      const container = document.getElementById('kodadMapQuickChips');
+      if (!container) return;
+      const landmarks = getLandmarksList();
+      const lmHtml = landmarks.slice(0, 6).map((l, idx) => `
+        <button type="button" onclick="jumpMapToLandmark(${idx})" class="shrink-0 px-2.5 py-1 rounded-xl border ${selectedLandmark === l.name ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200'} text-[10px] font-black transition">
+          📍 ${escSearchHtml(l.name.replace(', Kodad', ''))}
+        </button>
+      `).join('');
+      const restHtml = rests.filter(r => r.isOpen !== false).slice(0, 5).map(r => `
+        <button type="button" onclick="selectStoreFromMap('${escSearchHtml(r.id)}')" class="shrink-0 px-2.5 py-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-[#E23744] hover:text-white text-[#E23744] text-[10px] font-black transition">
+          🍽️ ${escSearchHtml(r.name)}
+        </button>
+      `).join('');
+      container.innerHTML = lmHtml + restHtml;
+    }
 
     // 15. Bottom Navigation Bar Tab Switching (Requirement 6)
     function navSwitchTab(tab) {
@@ -3666,6 +4353,14 @@
         renderRestaurants();
         applyFilters();
         renderCravingsShowcase();
+        if (kodadExplorerMap && !document.getElementById('kodadMapModal')?.classList.contains('hidden')) {
+          refreshKodadMapPins(false);
+        }
+        const desktopOpen = !document.getElementById('searchSuggestionsDropdown')?.classList.contains('hidden');
+        const mobileOpen = !document.getElementById('mobileSearchSuggestionsDropdown')?.classList.contains('hidden');
+        if (desktopOpen || mobileOpen) {
+          renderSearchSuggestions(searchQuery);
+        }
         if (includeConfig) {
           applyTownSettings();
           const bJson = JSON.stringify((window.RealtimeBus && RealtimeBus.getBanners) ? RealtimeBus.getBanners() : []);

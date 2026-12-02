@@ -3,7 +3,7 @@
  * Never caches /api/, /socket.io/, or private portals
  */
 
-const CACHE_NAME = 'kodadeats-v8';
+const CACHE_NAME = 'kodadeats-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
