@@ -375,11 +375,17 @@
       initRestaurantRealtime();
     });
 
-    function initRestaurantApp() {
+    async function initRestaurantApp() {
       const storedRestId = localStorage.getItem('kodadeats_restaurant_id');
       const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('restaurant') : '';
       const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
       if (authToken && storedRestId && allRests.find(r => r.id === storedRestId)) {
+        const sess = (RealtimeBus.verifySession) ? await RealtimeBus.verifySession('restaurant') : { valid: true };
+        if (!sess || !sess.valid) {
+          localStorage.removeItem('kodadeats_restaurant_id');
+          openRestAuthModal('phone');
+          return;
+        }
         activeRestaurantId = storedRestId;
         document.getElementById('restAuthModal').classList.add('hidden');
         loadRestaurantDetails();

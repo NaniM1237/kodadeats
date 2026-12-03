@@ -252,6 +252,7 @@ app.use(async (req, res, next) => {
     p.startsWith('/api/') &&
     !p.startsWith('/api/admin/login') &&
     !p.startsWith('/api/admin/verify-session') &&
+    !p.startsWith('/api/auth/') &&
     !p.startsWith('/api/health')
   ) {
     try {
@@ -2066,8 +2067,22 @@ app.post('/api/auth/verify-otp', async (req, res) => {
           try { await CustomerModel.findOneAndUpdate({ phone: cleanPhone }, cust, { upsert: true }); } catch (e) {}
         }
       } else {
-        cust = { ...cust, role: 'customer', isLoggedIn: true, lastActive: new Date().toISOString() };
+        cust = {
+          ...cust,
+          role: 'customer',
+          isLoggedIn: true,
+          lastActive: new Date().toISOString()
+        };
         if (custName) cust.name = custName;
+        if (req.body?.landmark) cust.landmark = landmark;
+        if (req.body?.address) cust.address = address;
+        const idx = db.customers.findIndex(c => cleanPhoneNumber(c.phone) === cleanPhone);
+        if (idx >= 0) db.customers[idx] = cust;
+        else db.customers.push(cust);
+        writeLocalDB(db);
+        if (isMongoConnected) {
+          try { await CustomerModel.findOneAndUpdate({ phone: cleanPhone }, cust, { upsert: true }); } catch (e) {}
+        }
       }
 
       const token = signToken({ role: 'customer', phone: cleanPhone }, 7 * 24 * 60 * 60 * 1000);
@@ -2077,11 +2092,18 @@ app.post('/api/auth/verify-otp', async (req, res) => {
     if (role === 'captain') {
       const list = await getAllCaptainsMerged();
       let cap = list.find(c => cleanPhoneNumber(c.phone) === cleanPhone);
-      if (!cap && !ADMIN_PHONES.includes(cleanPhone)) {
+      if (!cap && ADMIN_PHONES.includes(cleanPhone)) {
+        cap = list[0] || { id: 'CAP-1001', name: 'Owner Rider', phone: cleanPhone, vehicle: 'Kodad Fleet', isOnDuty: true, ordersCompleted: 0, earningsTotal: 0 };
+      } else if (!cap) {
+        const allowOpenSignup = process.env.ALLOW_OPEN_CAPTAIN_SIGNUP === 'true';
         const capName = sanitizeText(req.body?.name, 80);
         const capVehicle = sanitizeText(req.body?.vehicle, 80);
-        if (!capName) {
-          return res.status(404).json({ success: false, message: 'Not registered as a Captain yet. Provide your name or contact Admin.' });
+        if (!allowOpenSignup || !capName) {
+          console.warn(`[Security Alert] Unregistered Captain OTP login blocked for +91 ${cleanPhone}`);
+          return res.status(403).json({
+            success: false,
+            message: 'This phone number is not registered as a verified Captain. Ask Eat.in Admin to register you & issue your Rider PIN.'
+          });
         }
         let nextNum = 1001;
         const existingNums = list.map(c => parseInt((c.id || '').replace(/\D/g, ''), 10)).filter(n => !isNaN(n) && n >= 1000);
@@ -2106,8 +2128,6 @@ app.post('/api/auth/verify-otp', async (req, res) => {
           try { await CaptainModel.findOneAndUpdate({ id: cap.id }, cap, { upsert: true }); } catch (e) {}
         }
         io.to('role:admin').to('role:captain').emit('CAPTAINS_UPDATED', list);
-      } else if (!cap && ADMIN_PHONES.includes(cleanPhone)) {
-        cap = list[0] || { id: 'CAP-1001', name: 'Owner Rider', phone: cleanPhone, vehicle: 'Kodad Fleet', isOnDuty: true, ordersCompleted: 0, earningsTotal: 0 };
       }
 
       const token = signToken({ role: 'captain', captainId: cap.id, phone: cleanPhone }, 7 * 24 * 60 * 60 * 1000);
@@ -2181,6 +2201,39 @@ app.post('/api/auth/partner-pin-login', async (req, res) => {
     }
 
     res.status(400).json({ success: false, message: 'Unsupported role.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.get('/api/auth/session', requireAuth(['admin', 'customer', 'restaurant', 'captain']), async (req, res) => {
+  try {
+    const auth = req.authUser || {};
+    if (auth.role === 'restaurant') {
+      const allRests = await getAllRestaurantsMerged();
+      const rest = allRests.find(r => r.id === auth.restId);
+      if (!rest && !ADMIN_PHONES.includes(auth.phone)) {
+        return res.status(401).json({ success: false, message: 'Restaurant session no longer active.' });
+      }
+      return res.json({ success: true, session: auth, restaurant: rest ? sanitizeRestaurantForPublic(rest) : null });
+    }
+    if (auth.role === 'captain') {
+      const allCaps = await getAllCaptainsMerged();
+      const cap = allCaps.find(c => c.id === auth.captainId);
+      if (!cap && !ADMIN_PHONES.includes(auth.phone)) {
+        return res.status(401).json({ success: false, message: 'Captain account is no longer active.' });
+      }
+      return res.json({ success: true, session: auth, captain: cap || null });
+    }
+    if (auth.role === 'customer') {
+      const db = readLocalDB();
+      let cust = db.customers.find(c => cleanPhoneNumber(c.phone) === cleanPhoneNumber(auth.phone));
+      if (!cust && isMongoConnected) {
+        try { cust = await CustomerModel.findOne({ phone: cleanPhoneNumber(auth.phone) }).lean(); } catch (e) {}
+      }
+      return res.json({ success: true, session: auth, user: cust || null });
+    }
+    return res.json({ success: true, session: auth });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

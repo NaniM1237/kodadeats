@@ -754,6 +754,46 @@ const RealtimeBus = (function() {
     return res;
   }
 
+  function clearRoleSession(role = 'customer') {
+    setAuthToken(role, '');
+    if (role === 'customer') {
+      try { localStorage.removeItem(STORAGE_KEY_CURRENT_USER); } catch (e) {}
+    } else if (role === 'captain') {
+      try { localStorage.removeItem(STORAGE_KEY_CURRENT_CAPTAIN); } catch (e) {}
+    } else if (role === 'restaurant') {
+      try { localStorage.removeItem('kodadeats_restaurant_id'); } catch (e) {}
+    }
+  }
+
+  async function verifySession(preferredRole = 'customer') {
+    const token = getAuthToken(preferredRole);
+    if (!token) return { valid: false, reason: 'missing_token' };
+    const res = await sendApiRequest('/api/auth/session', { method: 'GET', timeoutMs: 7000 }, preferredRole);
+    if (!res) {
+      // Offline / unreachable: only accept syntactically valid signed token locally
+      return { valid: token.includes('.'), offline: true };
+    }
+    if (res.status === 401 || res.status === 403) {
+      clearRoleSession(preferredRole);
+      return { valid: false, reason: 'unauthorized' };
+    }
+    if (!res.ok) {
+      return { valid: token.includes('.'), fallback: true };
+    }
+    try {
+      const data = await res.json();
+      if (data && data.success && data.session) {
+        if (preferredRole === 'customer' && data.user) {
+          writeJsonStorage(STORAGE_KEY_CURRENT_USER, { ...data.user, isLoggedIn: true });
+        } else if (preferredRole === 'captain' && data.captain) {
+          setCurrentCaptain(data.captain);
+        }
+        return { valid: true, session: data.session, user: data.user, captain: data.captain, restaurant: data.restaurant };
+      }
+    } catch (e) {}
+    return { valid: token.includes('.') };
+  }
+
   function showOtpBanner(phone, code) {
     if (typeof document === 'undefined' || !code) return;
     const existing = document.getElementById('kodadOtpToast');
@@ -1949,6 +1989,8 @@ Delivery Fee: ₹${order.deliveryFee}
     generateOtp,
     verifyOtp,
     loginWithPartnerPin,
+    verifySession,
+    clearRoleSession,
     listenForWebOtp,
     showOtpBanner,
     adminLogin,

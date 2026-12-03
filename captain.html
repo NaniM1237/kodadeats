@@ -84,7 +84,7 @@
       <!-- Tab Switcher: Mobile OTP vs Partner PIN (plus Admin Fleet if Admin is logged in) -->
       <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-800 rounded-2xl border border-slate-700 text-xs font-bold">
         <button id="capTabRegisterBtn" onclick="switchCapModalTab('register')" class="py-2 rounded-xl text-center transition bg-blue-600 text-white font-black shadow-xs">
-          <span>📱 OTP Login / Join</span>
+          <span>📱 Registered Rider OTP</span>
         </button>
         <button id="capTabFleetBtn" onclick="switchCapModalTab('select')" class="py-2 rounded-xl text-center text-slate-400 hover:text-white transition">
           <span>🔑 Rider PIN Login</span>
@@ -356,17 +356,24 @@
       initCaptainRealtime();
     });
 
-    function initCaptainApp() {
+    async function initCaptainApp() {
       currentCaptain = RealtimeBus.getCurrentCaptain();
       const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('captain') : '';
       if (!authToken || !currentCaptain) {
         if (!authToken) currentCaptain = null;
         openCaptainAuthModal('register');
-      } else {
-        document.getElementById('captainAuthModal').classList.add('hidden');
-        renderCaptainProfile();
-        checkAssignedDeliveries();
+        return;
       }
+      const sess = (RealtimeBus.verifySession) ? await RealtimeBus.verifySession('captain') : { valid: true };
+      if (!sess || !sess.valid) {
+        currentCaptain = null;
+        openCaptainAuthModal('register');
+        return;
+      }
+      if (sess.captain) currentCaptain = sess.captain;
+      document.getElementById('captainAuthModal').classList.add('hidden');
+      renderCaptainProfile();
+      checkAssignedDeliveries();
     }
 
     function openCaptainAuthModal(tabMode = 'register') {

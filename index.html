@@ -255,13 +255,20 @@
         s.style.transition = 'opacity 0.4s ease';
         s.style.opacity = '0';
         s.style.pointerEvents = 'none';
-        setTimeout(function() { s.style.display = 'none'; }, 400);
+        setTimeout(function() {
+          s.style.display = 'none';
+          var shell = document.getElementById('appShell');
+          var gate = document.getElementById('authGateModal');
+          if (shell && shell.classList.contains('hidden') && gate) {
+            gate.classList.remove('hidden');
+          }
+        }, 400);
       }
     }, 5800);
   </script>
 
   <!-- ================= 2. MAIN APP SHELL ================= -->
-  <div id="appShell" class="min-h-screen flex flex-col justify-between">
+  <div id="appShell" class="hidden min-h-screen flex flex-col justify-between">
     
     <!-- Live Network & Server Health Banner (Auto-detects outages) -->
     <div id="networkStatusBanner" class="hidden bg-amber-500 text-slate-950 text-xs font-black py-1.5 px-4 text-center sticky top-0 z-50 flex items-center justify-center gap-2 shadow-sm transition-all">
@@ -1141,276 +1148,342 @@
     </div>
   </div>
 
-  <!-- ================= 15. AUTH GATE MODAL: 3-BOX ROLE SELECTOR (Customer, Captain, Kitchen) ================= -->
-  <div id="authGateModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-    <div class="bg-white w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
-      
-      <!-- Modal Header -->
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div class="flex items-center gap-2.5">
-          <img src="eat-in-mark.png" alt="Eat.in Logo" class="w-10 h-10 rounded-xl object-contain shadow-sm shrink-0">
-          <div>
-            <h4 class="font-black text-base text-slate-900">Welcome to Eat.in</h4>
-            <p class="text-[10px] text-slate-500 font-semibold">Instant Delivery across Kodad</p>
+  <!-- ================= 15. SPECIAL PORTAL ACCESS PAGE: CUSTOMER / KITCHEN OWNER / CAPTAIN ================= -->
+  <div id="authGateModal" class="hidden fixed inset-0 z-50 bg-gradient-to-b from-[#FFFDF9] via-white to-[#FFF3EE] overflow-y-auto">
+    <div class="min-h-full flex flex-col items-center justify-center p-4 sm:p-6">
+      <div class="bg-white w-full max-w-md rounded-3xl p-5 sm:p-7 shadow-2xl border border-orange-100 space-y-5 my-auto">
+        
+        <!-- Portal Brand & Security Header -->
+        <div class="flex items-start justify-between border-b border-slate-100 pb-4 gap-3">
+          <div class="flex items-center gap-3">
+            <img src="eat-in-mark.png" alt="Eat.in Logo" class="w-12 h-12 rounded-2xl object-contain shadow-md shrink-0">
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h4 class="font-black text-lg text-slate-900 leading-none">Eat<span class="text-[#FF5A36]">.in</span> <span class="text-xs font-bold text-slate-400">Kodad</span></h4>
+                <span class="text-[9px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">🛡️ Secured</span>
+              </div>
+              <p class="text-[11px] text-slate-500 font-semibold mt-1">Verified Portal Login • Customer, Kitchen & Captain</p>
+            </div>
           </div>
-        </div>
-        <button onclick="closeAuthGateModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-xs transition">✕</button>
-      </div>
-
-      <!-- VIEW 1: THE 3 PROMINENT BOXES (Role Selector) -->
-      <div id="authRoleSelectorView" class="space-y-3">
-        <div class="text-center px-1">
-          <h5 class="text-xs font-black uppercase tracking-wider text-slate-700">Choose Your Portal to Login</h5>
-          <p class="text-[11px] text-slate-500 mt-0.5">Select a role to verify with real mobile SMS OTP:</p>
+          <button id="authGateCloseBtn" onclick="closeAuthGateModal()" title="Return to Store" class="hidden w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-xs transition shrink-0">✕</button>
         </div>
 
-        <!-- Box 1: Customer -->
-        <button onclick="switchAuthView('customer')" class="w-full text-left p-3.5 rounded-2xl border-2 border-orange-200 hover:border-orange-500 bg-gradient-to-r from-orange-50/80 to-amber-50/50 hover:from-orange-100/70 hover:to-amber-100/50 transition group flex items-center justify-between gap-3 shadow-xs">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-[#FF5A36] text-white flex items-center justify-center text-2xl shadow-md shadow-orange-500/30 group-hover:scale-105 transition shrink-0">
-              🛍️
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="font-black text-sm text-slate-900 group-hover:text-orange-600 transition">Customer Login</span>
-                <span class="bg-orange-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Order Food</span>
-              </div>
-              <p class="text-xs text-slate-500 font-medium mt-0.5">Order food, tiffins, dhabas, meat & groceries</p>
-            </div>
+        <!-- VIEW 1: SPECIAL PORTAL CHOOSER (Shown Right After Logo Introduction) -->
+        <div id="authRoleSelectorView" class="space-y-3">
+          <div class="text-center px-1">
+            <h5 class="text-sm font-black text-slate-900">Choose Your Portal to Continue</h5>
+            <p class="text-[11px] text-slate-500 font-medium mt-0.5">Select who you are signing in as. Every portal is OTP / PIN protected.</p>
           </div>
-          <span class="text-orange-600 font-black text-base group-hover:translate-x-1 transition shrink-0">➔</span>
-        </button>
 
-        <!-- Box 2: Captain (Delivery Partner) -->
-        <button onclick="switchAuthView('captain')" class="w-full text-left p-3.5 rounded-2xl border-2 border-blue-200 hover:border-blue-500 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 hover:from-blue-100/70 hover:to-indigo-100/50 transition group flex items-center justify-between gap-3 shadow-xs">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-2xl shadow-md shadow-blue-600/30 group-hover:scale-105 transition shrink-0">
-              🛵
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="font-black text-sm text-slate-900 group-hover:text-blue-600 transition">Captain Rider Login</span>
-                <span class="bg-blue-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">₹30 / Order</span>
+          <!-- Portal 1: Customer -->
+          <button type="button" onclick="switchAuthView('customer')" class="w-full text-left p-3.5 rounded-2xl border-2 border-orange-200 hover:border-[#FF5A36] bg-gradient-to-r from-orange-50/80 to-amber-50/50 hover:from-orange-100/70 hover:to-amber-100/50 transition group flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-[#FF5A36] text-white flex items-center justify-center text-2xl shadow-md shadow-orange-500/30 group-hover:scale-105 transition shrink-0">
+                🛍️
               </div>
-              <p class="text-xs text-slate-500 font-medium mt-0.5">Earn ₹30 commission per delivery in Kodad</p>
-            </div>
-          </div>
-          <span class="text-blue-600 font-black text-base group-hover:translate-x-1 transition shrink-0">➔</span>
-        </button>
-
-        <!-- Box 3: Restaurant / Dhaba Kitchen -->
-        <button onclick="switchAuthView('restaurant')" class="w-full text-left p-3.5 rounded-2xl border-2 border-amber-200 hover:border-amber-500 bg-gradient-to-r from-amber-50/80 to-yellow-50/50 hover:from-amber-100/70 hover:to-yellow-100/50 transition group flex items-center justify-between gap-3 shadow-xs">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-amber-600 text-white flex items-center justify-center text-2xl shadow-md shadow-amber-600/30 group-hover:scale-105 transition shrink-0">
-              🍳
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="font-black text-sm text-slate-900 group-hover:text-amber-600 transition">Kitchen Partner Login</span>
-                <span class="bg-amber-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Live Orders</span>
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-black text-sm text-slate-900 group-hover:text-[#FF5A36] transition">Customer</span>
+                  <span class="bg-[#FF5A36] text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Order Food</span>
+                </div>
+                <p class="text-xs text-slate-500 font-medium mt-0.5 leading-snug">Order from Kodad restaurants, tiffins & stores</p>
               </div>
-              <p class="text-xs text-slate-500 font-medium mt-0.5">Receive orders with sound alarm & toggle menu status</p>
             </div>
-          </div>
-          <span class="text-amber-600 font-black text-base group-hover:translate-x-1 transition shrink-0">➔</span>
-        </button>
-
-        <div class="pt-2 text-center border-t border-slate-100">
-          <button onclick="closeAuthGateModal()" class="text-xs font-bold text-slate-500 hover:text-orange-600 transition">
-            Explore Eat.in Stores as Guest ➔
+            <span class="text-[#FF5A36] font-black text-base group-hover:translate-x-1 transition shrink-0">➔</span>
           </button>
-        </div>
-      </div>
 
-      <!-- VIEW 2: CUSTOMER AUTH FLOW (Clean Mobile + Real OTP Gate) -->
-      <div id="authCustomerView" class="hidden space-y-4">
-        <div class="flex items-center justify-between text-[11px] text-slate-400 font-bold">
-          <span>📱 Quick & Secure Mobile Verification</span>
-          <span class="text-emerald-600">🔒 Encrypted</span>
-        </div>
-
-        <!-- Customer Step 1: Mobile -->
-        <div id="customerPhoneStep" class="space-y-3">
-          <div class="p-3 bg-orange-50 rounded-2xl border border-orange-100 flex items-center gap-2.5">
-            <span class="text-2xl">🛍️</span>
-            <div>
-              <h5 class="font-black text-xs text-slate-900">Customer OTP Login</h5>
-              <p class="text-[10px] text-slate-500">Order from Kodad restaurants, tiffins & dhabas</p>
+          <!-- Portal 2: Kitchen Owner -->
+          <button type="button" onclick="switchAuthView('restaurant')" class="w-full text-left p-3.5 rounded-2xl border-2 border-amber-200 hover:border-amber-500 bg-gradient-to-r from-amber-50/80 to-yellow-50/50 hover:from-amber-100/70 hover:to-yellow-100/50 transition group flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-amber-600 text-white flex items-center justify-center text-2xl shadow-md shadow-amber-600/30 group-hover:scale-105 transition shrink-0">
+                🍳
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-black text-sm text-slate-900 group-hover:text-amber-600 transition">Kitchen Owner</span>
+                  <span class="bg-amber-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">Partner Portal</span>
+                </div>
+                <p class="text-xs text-slate-500 font-medium mt-0.5 leading-snug">Manage live orders & menu via Owner OTP or PIN</p>
+              </div>
             </div>
-          </div>
-          <div>
-            <label class="text-[11px] font-bold text-slate-700 block mb-1">Enter 10-Digit Mobile Number:</label>
-            <div class="relative">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">+91</span>
-              <input id="authPhoneInput" type="tel" maxlength="10" placeholder="9848012345" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-12 pr-3 py-2.5 text-xs font-bold focus:outline-none focus:border-orange-500">
-            </div>
-          </div>
-          <button onclick="handleSendCustomerOtp()" class="w-full bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs py-3 rounded-xl shadow-md transition active:scale-95 flex items-center justify-center gap-1.5">
-            <span>Send Real SMS OTP</span> ➔
+            <span class="text-amber-600 font-black text-base group-hover:translate-x-1 transition shrink-0">➔</span>
           </button>
-          <div class="text-center pt-1">
-            <button onclick="closeAuthGateModal()" class="text-xs font-bold text-slate-400 hover:text-orange-600 transition">
-              Explore Eat.in Stores as Guest ➔
+
+          <!-- Portal 3: Captain Delivery Partner -->
+          <button type="button" onclick="switchAuthView('captain')" class="w-full text-left p-3.5 rounded-2xl border-2 border-blue-200 hover:border-blue-600 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 hover:from-blue-100/70 hover:to-indigo-100/50 transition group flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-2xl shadow-md shadow-blue-600/30 group-hover:scale-105 transition shrink-0">
+                🛵
+              </div>
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-black text-sm text-slate-900 group-hover:text-blue-600 transition">Captain Rider</span>
+                  <span class="bg-blue-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">₹30 / Order</span>
+                </div>
+                <p class="text-xs text-slate-500 font-medium mt-0.5 leading-snug">Accept deliveries & payouts via Rider OTP or PIN</p>
+              </div>
+            </div>
+            <span class="text-blue-600 font-black text-base group-hover:translate-x-1 transition shrink-0">➔</span>
+          </button>
+
+          <!-- Verified Active Partner Quick Shortcut (Shown only if valid server token already saved) -->
+          <div id="activePartnerShortcutBanner" class="hidden pt-2 border-t border-slate-100 space-y-1.5"></div>
+
+          <div class="pt-2 text-center border-t border-slate-100">
+            <p class="text-[10px] font-bold text-slate-400">
+              🔒 Protected by server-signed sessions, rate-limited OTP & doorstep verification
+            </p>
+          </div>
+        </div>
+
+        <!-- VIEW 2: CUSTOMER AUTH FLOW (Login Details + Real SMS OTP Verification) -->
+        <div id="authCustomerView" class="hidden space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="switchAuthView('selector')" class="text-xs text-slate-500 hover:text-slate-900 font-bold flex items-center gap-1">
+              <span>←</span> Portals
+            </button>
+            <div class="flex gap-1">
+              <button type="button" class="bg-[#FF5A36] text-white text-[10px] font-black px-2.5 py-1 rounded-lg">🛍️ Customer</button>
+              <button type="button" onclick="switchAuthView('restaurant')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🍳 Kitchen</button>
+              <button type="button" onclick="switchAuthView('captain')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🛵 Captain</button>
+            </div>
+          </div>
+
+          <!-- Customer Step 1: Login Details & Mobile -->
+          <form id="customerPhoneStep" onsubmit="event.preventDefault(); handleSendCustomerOtp();" class="space-y-3">
+            <div class="p-3 bg-orange-50 rounded-2xl border border-orange-100 flex items-center gap-2.5">
+              <span class="text-2xl">🛍️</span>
+              <div>
+                <h5 class="font-black text-xs text-slate-900">Customer Login & Sign Up</h5>
+                <p class="text-[10px] text-slate-500">Enter your details to verify via 6-digit SMS OTP</p>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">Full Name <span class="text-slate-400 font-semibold">(required for new users)</span>:</label>
+              <input id="authCustFullNameInput" type="text" maxlength="60" placeholder="e.g. Ramesh Kumar" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#FF5A36]">
+            </div>
+
+            <div>
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">10-Digit Mobile Number:</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-500">+91</span>
+                <input id="authPhoneInput" type="tel" maxlength="10" required placeholder="9848012345" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-12 pr-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#FF5A36] font-mono">
+              </div>
+            </div>
+
+            <div>
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">Kodad Delivery Area / Landmark:</label>
+              <select id="authCustLandmarkSelect" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-[#FF5A36]">
+                <!-- Populated via JS -->
+              </select>
+            </div>
+
+            <p id="custAuthErrorMsg" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+
+            <button id="custSendOtpBtn" type="submit" class="w-full bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs py-3 rounded-xl shadow-md transition active:scale-95 flex items-center justify-center gap-1.5">
+              <span>Send Secure 6-Digit SMS OTP</span> ➔
+            </button>
+          </form>
+
+          <!-- Customer Step 2: OTP -->
+          <form id="customerOtpStep" onsubmit="event.preventDefault(); handleVerifyCustomerOtp();" class="hidden space-y-3">
+            <div class="flex items-center justify-between bg-orange-50/70 p-2.5 rounded-xl border border-orange-100">
+              <p class="text-xs text-slate-600">
+                OTP sent to <b id="authOtpPhoneTarget" class="text-slate-900 font-mono">+91 --</b>
+              </p>
+              <button type="button" onclick="backToCustomerPhone()" class="text-xs text-[#FF5A36] font-black underline">Edit Details</button>
+            </div>
+            <input id="authOtpInput" type="tel" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-[#FF5A36] font-mono">
+            <p id="custOtpErrorMsg" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+            <button id="custVerifyOtpBtn" type="submit" class="w-full bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs py-3 rounded-xl shadow-md transition active:scale-95 flex items-center justify-center gap-1.5">
+              <span>Verify & Open Customer Portal</span> ➔
+            </button>
+            <p class="text-[10px] text-center text-slate-400">
+              📱 Auto-detecting SMS OTP via WebOTP API...
+            </p>
+          </form>
+
+          <!-- Customer Step 3: Backup Profile Step (only if needed) -->
+          <div id="customerProfileStep" class="hidden space-y-3">
+            <h5 class="font-black text-xs text-slate-900 uppercase">Complete Your Profile</h5>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 block mb-1">Your Full Name:</label>
+              <input id="newCustName" type="text" placeholder="e.g. Ramesh" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-[#FF5A36]">
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 block mb-1">Kodad Landmark:</label>
+              <select id="newCustLandmark" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-[#FF5A36]"></select>
+            </div>
+            <button type="button" onclick="handleSaveNewCustomerProfile()" class="w-full bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs py-3 rounded-xl shadow-md transition active:scale-95">
+              Start Ordering in Kodad ➔
             </button>
           </div>
         </div>
 
-        <!-- Customer Step 2: OTP -->
-        <div id="customerOtpStep" class="hidden space-y-3">
-          <div class="flex items-center justify-between">
-            <p class="text-xs text-slate-600">
-              Enter OTP sent to <b id="authOtpPhoneTarget" class="text-slate-900">+91 --</b>
-            </p>
-            <button onclick="backToCustomerPhone()" class="text-xs text-orange-600 font-bold underline">Edit Number</button>
-          </div>
-          <input id="authOtpInput" type="number" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-orange-500">
-          <button onclick="handleVerifyCustomerOtp()" class="w-full bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs py-3 rounded-xl shadow-md transition active:scale-95 flex items-center justify-center gap-1.5">
-            <span>Verify & Open Customer Portal</span> ➔
-          </button>
-          <p class="text-[10px] text-center text-slate-400">
-            📱 Auto-detecting SMS OTP via WebOTP API...
-          </p>
-        </div>
-
-        <!-- Customer Step 3: First-Time Profile Onboarding -->
-        <div id="customerProfileStep" class="hidden space-y-3">
-          <h5 class="font-black text-xs text-slate-900 uppercase">Complete Your Profile</h5>
-          <div>
-            <label class="text-[11px] font-bold text-slate-600 block mb-1">Your Full Name:</label>
-            <input id="newCustName" type="text" placeholder="e.g. Ramesh" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-orange-500">
-          </div>
-          <div>
-            <label class="text-[11px] font-bold text-slate-600 block mb-1">Kodad Landmark:</label>
-            <select id="newCustLandmark" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-orange-500">
-              <!-- Populated via JS -->
-            </select>
-          </div>
-          <button onclick="handleSaveNewCustomerProfile()" class="w-full bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs py-3 rounded-xl shadow-md transition active:scale-95">
-            Start Ordering in Kodad ➔
-          </button>
-        </div>
-      </div>
-
-      <!-- VIEW 3: CAPTAIN RIDER AUTH FLOW -->
-      <div id="authCaptainView" class="hidden space-y-4">
-        <!-- Top Switcher Row -->
-        <div class="flex items-center justify-between">
-          <button onclick="switchAuthView('selector')" class="text-xs text-slate-500 hover:text-slate-800 font-bold flex items-center gap-1">
-            <span>←</span> Back to Portals
-          </button>
-          <div class="flex gap-1">
-            <button onclick="switchAuthView('customer')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🛍️ Customer</button>
-            <button class="bg-blue-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg">🛵 Captain</button>
-            <button onclick="switchAuthView('restaurant')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🍳 Kitchen</button>
-          </div>
-        </div>
-
-        <div class="p-3 bg-blue-50 rounded-2xl border border-blue-100 flex items-center gap-2.5">
-          <span class="text-2xl">🛵</span>
-          <div>
-            <div class="flex items-center gap-1.5">
-              <h5 class="font-black text-xs text-slate-900">Captain Delivery Partner</h5>
-              <span class="bg-blue-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">₹30 / Order</span>
-            </div>
-            <p class="text-[10px] text-slate-500">Earn ₹30 commission per delivered order in Kodad</p>
-          </div>
-        </div>
-
-        <!-- Captain Step 1: Mobile -->
-        <div id="captainPhoneStep" class="space-y-3">
-          <div>
-            <label class="text-[11px] font-bold text-slate-700 block mb-1">Enter 10-Digit Mobile Number:</label>
-            <div class="relative">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">+91</span>
-              <input id="authCaptainPhoneInput" type="tel" maxlength="10" placeholder="9848012345" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-12 pr-3 py-2.5 text-xs font-bold focus:outline-none focus:border-blue-500 font-mono">
+        <!-- VIEW 3: CAPTAIN RIDER AUTH FLOW (Strict Registered OTP or Rider PIN) -->
+        <div id="authCaptainView" class="hidden space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="switchAuthView('selector')" class="text-xs text-slate-500 hover:text-slate-900 font-bold flex items-center gap-1">
+              <span>←</span> Portals
+            </button>
+            <div class="flex gap-1">
+              <button type="button" onclick="switchAuthView('customer')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🛍️ Customer</button>
+              <button type="button" onclick="switchAuthView('restaurant')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🍳 Kitchen</button>
+              <button type="button" class="bg-blue-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg">🛵 Captain</button>
             </div>
           </div>
-          <button onclick="handleSendCaptainOtp()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
-            <span>Send Real 6-Digit OTP</span> ➔
-          </button>
-        </div>
 
-        <!-- Captain Step 2: OTP & Profile -->
-        <div id="captainOtpStep" class="hidden space-y-3">
-          <div class="flex items-center justify-between">
-            <p class="text-xs text-slate-600">
-              Enter OTP sent to <b id="authCaptainOtpPhoneTarget" class="text-slate-900">+91 --</b>
-            </p>
-            <button onclick="backToCaptainPhone()" class="text-xs text-blue-600 font-bold underline">Edit Number</button>
-          </div>
-          <input id="authCaptainOtpInput" type="number" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-blue-500 font-mono">
-
-          <div id="captainNewProfileFields" class="space-y-2 pt-1">
+          <div class="p-3 bg-blue-50 rounded-2xl border border-blue-100 flex items-center gap-2.5">
+            <span class="text-2xl">🛵</span>
             <div>
-              <label class="text-[11px] font-bold text-slate-600 block mb-1">Rider Full Name:</label>
-              <input id="newCaptainName" type="text" placeholder="e.g. Ramesh Kumar" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-blue-500">
+              <div class="flex items-center gap-1.5">
+                <h5 class="font-black text-xs text-slate-900">Captain Delivery Partner</h5>
+                <span class="bg-blue-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">Verified Fleet</span>
+              </div>
+              <p class="text-[10px] text-slate-500">Restricted to Admin-registered Kodad riders</p>
+            </div>
+          </div>
+
+          <!-- Method Switcher: Registered Mobile OTP vs Partner PIN -->
+          <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl text-[11px] font-bold">
+            <button type="button" id="capMethodOtpBtn" onclick="switchGatePartnerMethod('captain', 'otp')" class="py-1.5 rounded-lg bg-blue-600 text-white font-black shadow-2xs transition">📱 Registered OTP</button>
+            <button type="button" id="capMethodPinBtn" onclick="switchGatePartnerMethod('captain', 'pin')" class="py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">🔑 Rider PIN</button>
+          </div>
+
+          <!-- Captain OTP Panel -->
+          <div id="capAuthOtpPane" class="space-y-3">
+            <div id="captainPhoneStep" class="space-y-3">
+              <div>
+                <label class="text-[11px] font-bold text-slate-700 block mb-1">Registered Rider Mobile (+91):</label>
+                <div class="relative">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">+91</span>
+                  <input id="authCaptainPhoneInput" type="tel" maxlength="10" placeholder="Registered 10-digit mobile" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-12 pr-3 py-2.5 text-xs font-bold focus:outline-none focus:border-blue-500 font-mono">
+                </div>
+              </div>
+              <p id="capGateOtpError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+              <button type="button" onclick="handleSendCaptainOtp()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
+                <span>Send Real 6-Digit OTP</span> ➔
+              </button>
+            </div>
+
+            <div id="captainOtpStep" class="hidden space-y-3">
+              <div class="flex items-center justify-between bg-blue-50/70 p-2.5 rounded-xl border border-blue-100">
+                <p class="text-xs text-slate-600">
+                  OTP sent to <b id="authCaptainOtpPhoneTarget" class="text-slate-900 font-mono">+91 --</b>
+                </p>
+                <button type="button" onclick="backToCaptainPhone()" class="text-xs text-blue-600 font-bold underline">Edit Number</button>
+              </div>
+              <input id="authCaptainOtpInput" type="tel" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-blue-500 font-mono">
+              <p id="capGateVerifyError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+              <button type="button" onclick="handleVerifyCaptainOtp()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
+                <span>Verify OTP & Open Captain Portal</span> ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Captain PIN Panel -->
+          <form id="capAuthPinPane" onsubmit="event.preventDefault(); handleCaptainPinLogin();" class="hidden space-y-3">
+            <div>
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">Registered Rider Mobile (+91):</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">+91</span>
+                <input id="gateCapPinPhone" type="tel" maxlength="10" required placeholder="10-digit rider mobile" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-12 pr-3 py-2.5 text-xs font-bold focus:outline-none focus:border-blue-500 font-mono">
+              </div>
             </div>
             <div>
-              <label class="text-[11px] font-bold text-slate-600 block mb-1">Bike / Vehicle Details:</label>
-              <input id="newCaptainVehicle" type="text" placeholder="e.g. Hero Splendor (TS-05-AB-1234)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-blue-500">
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">Rider Security PIN:</label>
+              <input id="gateCapPinCode" type="password" maxlength="20" required placeholder="Enter Admin-assigned Rider PIN" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-blue-500">
+            </div>
+            <p id="capGatePinError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+            <button id="gateCapPinBtn" type="submit" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-95">
+              🔑 Verify PIN & Open Captain Portal ➔
+            </button>
+          </form>
+        </div>
+
+        <!-- VIEW 4: KITCHEN OWNER AUTH FLOW (Registered Owner OTP or Partner PIN) -->
+        <div id="authRestaurantView" class="hidden space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="switchAuthView('selector')" class="text-xs text-slate-500 hover:text-slate-900 font-bold flex items-center gap-1">
+              <span>←</span> Portals
+            </button>
+            <div class="flex gap-1">
+              <button type="button" onclick="switchAuthView('customer')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🛍️ Customer</button>
+              <button type="button" class="bg-amber-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg">🍳 Kitchen</button>
+              <button type="button" onclick="switchAuthView('captain')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🛵 Captain</button>
             </div>
           </div>
 
-          <button onclick="handleVerifyCaptainOtp()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
-            <span>Verify OTP & Open Rider Portal</span> ➔
-          </button>
+          <div class="p-3 bg-amber-50 rounded-2xl border border-amber-100 flex items-center gap-2.5">
+            <span class="text-2xl">🍳</span>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h5 class="font-black text-xs text-slate-900">Kitchen Owner Portal</h5>
+                <span class="bg-amber-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">Partner Only</span>
+              </div>
+              <p class="text-[10px] text-slate-500">Restricted to Admin-linked restaurant kitchens</p>
+            </div>
+          </div>
+
+          <!-- Method Switcher: Owner Mobile OTP vs Partner PIN -->
+          <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl text-[11px] font-bold">
+            <button type="button" id="restMethodOtpBtn" onclick="switchGatePartnerMethod('restaurant', 'otp')" class="py-1.5 rounded-lg bg-amber-600 text-white font-black shadow-2xs transition">📱 Owner OTP</button>
+            <button type="button" id="restMethodPinBtn" onclick="switchGatePartnerMethod('restaurant', 'pin')" class="py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">🔑 Partner PIN</button>
+          </div>
+
+          <!-- Kitchen OTP Panel -->
+          <div id="restAuthOtpPane" class="space-y-3">
+            <div id="restaurantPhoneStep" class="space-y-3">
+              <div>
+                <label class="text-[11px] font-bold text-slate-700 block mb-1">Registered Kitchen Owner Mobile (+91):</label>
+                <div class="relative">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">+91</span>
+                  <input id="authRestPhoneInput" type="tel" maxlength="10" placeholder="Registered 10-digit mobile" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-12 pr-3 py-2.5 text-xs font-bold focus:outline-none focus:border-amber-500 font-mono">
+                </div>
+              </div>
+              <p id="restGateOtpError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+              <button type="button" onclick="handleSendRestaurantOtp()" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
+                <span>Send Real 6-Digit OTP</span> ➔
+              </button>
+            </div>
+
+            <div id="restaurantOtpStep" class="hidden space-y-3">
+              <div class="flex items-center justify-between bg-amber-50/70 p-2.5 rounded-xl border border-amber-100">
+                <p class="text-xs text-slate-600">
+                  OTP sent to <b id="authRestOtpPhoneTarget" class="text-slate-900 font-mono">+91 --</b>
+                </p>
+                <button type="button" onclick="backToRestaurantPhone()" class="text-xs text-amber-600 font-bold underline">Edit Number</button>
+              </div>
+              <input id="authRestOtpInput" type="tel" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-amber-500 font-mono">
+              <p id="restGateVerifyError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+              <button type="button" onclick="handleVerifyRestaurantOtp()" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
+                <span>Verify OTP & Open Kitchen Portal</span> ➔
+              </button>
+            </div>
+          </div>
+
+          <!-- Kitchen PIN Panel -->
+          <form id="restAuthPinPane" onsubmit="event.preventDefault(); handleRestaurantPinLogin();" class="hidden space-y-3">
+            <div>
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">Registered Kitchen Mobile (+91):</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">+91</span>
+                <input id="gateRestPinPhone" type="tel" maxlength="10" required placeholder="10-digit kitchen mobile" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-12 pr-3 py-2.5 text-xs font-bold focus:outline-none focus:border-amber-500 font-mono">
+              </div>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-700 block mb-1">Kitchen Partner PIN:</label>
+              <input id="gateRestPinCode" type="password" maxlength="20" required placeholder="Enter secret Kitchen PIN" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-amber-500">
+            </div>
+            <p id="restGatePinError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+            <button id="gateRestPinBtn" type="submit" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95">
+              🔑 Verify PIN & Open Kitchen Portal ➔
+            </button>
+          </form>
         </div>
+
       </div>
-
-      <!-- VIEW 4: RESTAURANT / KITCHEN AUTH FLOW -->
-      <div id="authRestaurantView" class="hidden space-y-4">
-        <!-- Top Switcher Row -->
-        <div class="flex items-center justify-between">
-          <button onclick="switchAuthView('selector')" class="text-xs text-slate-500 hover:text-slate-800 font-bold flex items-center gap-1">
-            <span>←</span> Back to Portals
-          </button>
-          <div class="flex gap-1">
-            <button onclick="switchAuthView('customer')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🛍️ Customer</button>
-            <button onclick="switchAuthView('captain')" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-slate-200">🛵 Captain</button>
-            <button class="bg-amber-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg">🍳 Kitchen</button>
-          </div>
-        </div>
-
-        <div class="p-3 bg-amber-50 rounded-2xl border border-amber-100 flex items-center gap-2.5">
-          <span class="text-2xl">🍳</span>
-          <div>
-            <div class="flex items-center gap-1.5">
-              <h5 class="font-black text-xs text-slate-900">Restaurant & Dhaba Kitchen</h5>
-              <span class="bg-amber-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full">Live Orders</span>
-            </div>
-            <p class="text-[10px] text-slate-500">Receive live orders with loud sound alert & manage menu</p>
-          </div>
-        </div>
-
-        <!-- Kitchen Step 1: Mobile -->
-        <div id="restaurantPhoneStep" class="space-y-3">
-          <div>
-            <label class="text-[11px] font-bold text-slate-700 block mb-1">Enter Registered Owner Mobile Number:</label>
-            <div class="relative">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">+91</span>
-              <input id="authRestPhoneInput" type="tel" maxlength="10" placeholder="9848011111" class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-12 pr-3 py-2.5 text-xs font-bold focus:outline-none focus:border-amber-500 font-mono">
-            </div>
-          </div>
-          <button onclick="handleSendRestaurantOtp()" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
-            <span>Send Real 6-Digit OTP</span> ➔
-          </button>
-        </div>
-
-        <!-- Kitchen Step 2: OTP -->
-        <div id="restaurantOtpStep" class="hidden space-y-3">
-          <div class="flex items-center justify-between">
-            <p class="text-xs text-slate-600">
-              Enter OTP sent to <b id="authRestOtpPhoneTarget" class="text-slate-900">+91 --</b>
-            </p>
-            <button onclick="backToRestaurantPhone()" class="text-xs text-amber-600 font-bold underline">Edit Number</button>
-          </div>
-          <input id="authRestOtpInput" type="number" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-amber-500 font-mono">
-          <button onclick="handleVerifyRestaurantOtp()" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
-            <span>Verify OTP & Open Kitchen Dashboard</span> ➔
-          </button>
-        </div>
-      </div>
-
     </div>
   </div>
 
@@ -1547,12 +1620,45 @@
     let isVoiceListening = false;
     let searchPlaceholderTimer = null;
     let searchEventsBound = false;
+    let authGateLocked = true;
+    let initialSessionCheckPromise = null;
     let activeCoupon = null;
     let pendingCustomerPhone = '';
+    let pendingCustomerName = '';
+    let pendingCustomerLandmark = '';
     let selectedPaymentOption = 'COD'; // 'COD' or 'RAZORPAY'
+
+    function unlockCustomerPortal() {
+      authGateLocked = false;
+      const shell = document.getElementById('appShell');
+      if (shell) shell.classList.remove('hidden');
+      const modal = document.getElementById('authGateModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function lockCustomerPortal() {
+      authGateLocked = true;
+      const shell = document.getElementById('appShell');
+      if (shell) shell.classList.add('hidden');
+      openAuthGateModal('selector', true);
+    }
+
+    async function verifyCustomerStartupSession() {
+      const token = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('customer') : '';
+      const currentUser = RealtimeBus.getCurrentUser();
+      if (!token || !currentUser || !currentUser.isLoggedIn || !currentUser.phone) {
+        return false;
+      }
+      if (window.RealtimeBus && RealtimeBus.verifySession) {
+        const res = await RealtimeBus.verifySession('customer');
+        return !!(res && res.valid);
+      }
+      return true;
+    }
 
     function startApp() {
       initUserProfile();
+      initialSessionCheckPromise = verifyCustomerStartupSession();
       initSplashScreen();
       syncLocationDisplays(selectedLandmark);
       initSearchEnhancements();
@@ -1574,7 +1680,7 @@
       startApp();
     }
 
-    // 1. Splash Screen with Letter Drop, Yellow Scooty on Line & Navigation Routing
+    // 1. Splash Screen with Letter Drop, Yellow Scooty on Line & Dedicated Post-Intro Portal Access Page
     function initSplashScreen() {
       const splash = document.getElementById('splashScreen');
       if (!splash) return;
@@ -1590,20 +1696,34 @@
 
       // Sequence:
       // 0.0s - 1.2s: Letters drop down one by one (E, a, t, ., i, n)
-      // 1.2s - 4.0s: Normal yellow scooty rolls slowly left-to-right ON the line top of "Connecting Kodad..." as line fills with yellow
-      // 4.1s: As scooty reaches the end of the line, splash smoothly fades out and opens the app!
+      // 1.2s - 4.0s: Normal yellow scooty rolls slowly left-to-right on top of line
+      // 4.1s: Reveal storefront ONLY if server-verified customer session exists; otherwise show Dedicated Portal Login Page
       setTimeout(() => {
         splash.classList.add('opacity-0', 'pointer-events-none');
-        setTimeout(() => {
+        setTimeout(async () => {
           splash.style.display = 'none';
 
-          // Check if customer is already logged in
-          const currentUser = RealtimeBus.getCurrentUser();
-          if (currentUser && currentUser.isLoggedIn && currentUser.phone) {
-            console.log('Customer session restored:', currentUser.phone);
+          let isVerifiedCustomer = false;
+          try {
+            if (initialSessionCheckPromise) {
+              isVerifiedCustomer = await Promise.race([
+                initialSessionCheckPromise,
+                new Promise(resolve => {
+                  const tok = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('customer') : '';
+                  const u = RealtimeBus.getCurrentUser();
+                  setTimeout(() => resolve(!!(tok && tok.includes('.') && u && u.isLoggedIn && u.phone)), 1200);
+                })
+              ]);
+            }
+          } catch (e) {}
+
+          if (isVerifiedCustomer) {
+            initUserProfile();
+            unlockCustomerPortal();
+            console.log('Verified Customer session restored');
           } else {
-            // New / unauthenticated visitor: show Customer Mobile OTP login directly
-            openAuthGateModal('customer');
+            // New / unauthenticated visitor: Keep storefront locked & show Special 3-Portal Selection & Login Page
+            lockCustomerPortal();
           }
         }, 400);
       }, 4100);
@@ -3432,20 +3552,125 @@
       if (dock) dock.classList.add('hidden');
     }
 
-    // 13. Multi-Portal Auth (Customer, Captain Rider & Restaurant Partner)
+    // 13. Multi-Portal Auth (Customer, Captain Rider & Kitchen Owner — Dedicated Secure Gate)
     let pendingCaptainPhone = '';
     let pendingRestaurantPhone = '';
 
-    function openAuthGateModal(role = 'selector') {
+    function showAuthError(elId, msg) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!msg) {
+        el.textContent = '';
+        el.classList.add('hidden');
+      } else {
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+    }
+
+    function renderActivePartnerShortcuts() {
+      const container = document.getElementById('activePartnerShortcutBanner');
+      if (!container || !window.RealtimeBus || !RealtimeBus.getAuthToken) return;
+      const restTok = RealtimeBus.getAuthToken('restaurant');
+      const restId = localStorage.getItem('kodadeats_restaurant_id');
+      const capTok = RealtimeBus.getAuthToken('captain');
+      const capObj = RealtimeBus.getCurrentCaptain ? RealtimeBus.getCurrentCaptain() : null;
+      const buttons = [];
+      if (restTok && restId) {
+        buttons.push(`
+          <a href="/restaurant" class="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-black flex items-center justify-between transition">
+            <span>🍳 Resume Verified Kitchen Session</span>
+            <span>Open ➔</span>
+          </a>
+        `);
+      }
+      if (capTok && capObj) {
+        buttons.push(`
+          <a href="/captain" class="w-full py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-[11px] font-black flex items-center justify-between transition">
+            <span>🛵 Resume Verified Captain (${RealtimeBus.escapeHtml(capObj.name || 'Rider')})</span>
+            <span>Open ➔</span>
+          </a>
+        `);
+      }
+      if (buttons.length > 0) {
+        container.innerHTML = buttons.join('');
+        container.classList.remove('hidden');
+      } else {
+        container.innerHTML = '';
+        container.classList.add('hidden');
+      }
+    }
+
+    function openAuthGateModal(role = 'selector', locked = null) {
       const modal = document.getElementById('authGateModal');
       if (!modal) return;
+      const token = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('customer') : '';
+      const hasCustSession = !!(token && RealtimeBus.getCurrentUser()?.isLoggedIn);
+      authGateLocked = (locked !== null) ? !!locked : !hasCustSession;
+
+      const closeBtn = document.getElementById('authGateCloseBtn');
+      if (closeBtn) closeBtn.classList.toggle('hidden', authGateLocked);
+
       modal.classList.remove('hidden');
+      renderActivePartnerShortcuts();
       switchAuthView(role);
     }
 
     function closeAuthGateModal() {
+      const token = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('customer') : '';
+      const hasCustSession = !!(token && RealtimeBus.getCurrentUser()?.isLoggedIn);
+      if (authGateLocked || !hasCustSession) {
+        showAuthError('custAuthErrorMsg', 'Please complete secure portal login first.');
+        return;
+      }
       const modal = document.getElementById('authGateModal');
       if (modal) modal.classList.add('hidden');
+    }
+
+    function switchGatePartnerMethod(portalRole, method = 'otp') {
+      if (portalRole === 'captain') {
+        const otpPane = document.getElementById('capAuthOtpPane');
+        const pinPane = document.getElementById('capAuthPinPane');
+        const otpBtn = document.getElementById('capMethodOtpBtn');
+        const pinBtn = document.getElementById('capMethodPinBtn');
+        showAuthError('capGateOtpError', '');
+        showAuthError('capGateVerifyError', '');
+        showAuthError('capGatePinError', '');
+        if (method === 'pin') {
+          if (otpPane) otpPane.classList.add('hidden');
+          if (pinPane) pinPane.classList.remove('hidden');
+          if (pinBtn) pinBtn.className = 'py-1.5 rounded-lg bg-blue-600 text-white font-black shadow-2xs transition';
+          if (otpBtn) otpBtn.className = 'py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+          document.getElementById('gateCapPinPhone')?.focus();
+        } else {
+          if (pinPane) pinPane.classList.add('hidden');
+          if (otpPane) otpPane.classList.remove('hidden');
+          if (otpBtn) otpBtn.className = 'py-1.5 rounded-lg bg-blue-600 text-white font-black shadow-2xs transition';
+          if (pinBtn) pinBtn.className = 'py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+          document.getElementById('authCaptainPhoneInput')?.focus();
+        }
+      } else if (portalRole === 'restaurant') {
+        const otpPane = document.getElementById('restAuthOtpPane');
+        const pinPane = document.getElementById('restAuthPinPane');
+        const otpBtn = document.getElementById('restMethodOtpBtn');
+        const pinBtn = document.getElementById('restMethodPinBtn');
+        showAuthError('restGateOtpError', '');
+        showAuthError('restGateVerifyError', '');
+        showAuthError('restGatePinError', '');
+        if (method === 'pin') {
+          if (otpPane) otpPane.classList.add('hidden');
+          if (pinPane) pinPane.classList.remove('hidden');
+          if (pinBtn) pinBtn.className = 'py-1.5 rounded-lg bg-amber-600 text-white font-black shadow-2xs transition';
+          if (otpBtn) otpBtn.className = 'py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+          document.getElementById('gateRestPinPhone')?.focus();
+        } else {
+          if (pinPane) pinPane.classList.add('hidden');
+          if (otpPane) otpPane.classList.remove('hidden');
+          if (otpBtn) otpBtn.className = 'py-1.5 rounded-lg bg-amber-600 text-white font-black shadow-2xs transition';
+          if (pinBtn) pinBtn.className = 'py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+          document.getElementById('authRestPhoneInput')?.focus();
+        }
+      }
     }
 
     function switchAuthView(viewName = 'selector') {
@@ -3459,102 +3684,156 @@
       if (capView) capView.classList.add('hidden');
       if (restView) restView.classList.add('hidden');
 
+      showAuthError('custAuthErrorMsg', '');
+      showAuthError('custOtpErrorMsg', '');
+      showAuthError('capGateOtpError', '');
+      showAuthError('capGateVerifyError', '');
+      showAuthError('capGatePinError', '');
+      showAuthError('restGateOtpError', '');
+      showAuthError('restGateVerifyError', '');
+      showAuthError('restGatePinError', '');
+
       if (viewName === 'customer') {
         if (custView) custView.classList.remove('hidden');
         document.getElementById('customerPhoneStep').classList.remove('hidden');
         document.getElementById('customerOtpStep').classList.add('hidden');
         document.getElementById('customerProfileStep').classList.add('hidden');
-        const inp = document.getElementById('authPhoneInput');
-        if (inp) { inp.focus(); }
+        populateLandmarkDropdowns();
+        const lmSel = document.getElementById('authCustLandmarkSelect');
+        if (lmSel && selectedLandmark) lmSel.value = selectedLandmark;
+        const nameInp = document.getElementById('authCustFullNameInput');
+        if (nameInp) nameInp.focus();
       } else if (viewName === 'captain') {
         if (capView) capView.classList.remove('hidden');
+        switchGatePartnerMethod('captain', 'otp');
         document.getElementById('captainPhoneStep').classList.remove('hidden');
         document.getElementById('captainOtpStep').classList.add('hidden');
         const inp = document.getElementById('authCaptainPhoneInput');
-        if (inp) { inp.focus(); }
+        if (inp) inp.focus();
       } else if (viewName === 'restaurant') {
         if (restView) restView.classList.remove('hidden');
+        switchGatePartnerMethod('restaurant', 'otp');
         document.getElementById('restaurantPhoneStep').classList.remove('hidden');
         document.getElementById('restaurantOtpStep').classList.add('hidden');
         const inp = document.getElementById('authRestPhoneInput');
-        if (inp) { inp.focus(); }
+        if (inp) inp.focus();
       } else {
-        // Default: Show 3 prominent boxes (Customer, Captain, Kitchen)
+        // Default: Special Page showing 3 Equal Portals (Customer, Kitchen Owner, Captain)
+        renderActivePartnerShortcuts();
         if (selView) selView.classList.remove('hidden');
       }
     }
 
-    // --- Customer OTP Flow (Server-Verified Real OTP) ---
+    // --- Customer Login Details & OTP Flow (Server-Verified Real OTP) ---
     async function handleSendCustomerOtp() {
-      const input = document.getElementById('authPhoneInput');
-      const phone = (input.value || '').replace(/\D/g, '').slice(-10);
+      const fullNameInput = document.getElementById('authCustFullNameInput');
+      const phoneInput = document.getElementById('authPhoneInput');
+      const landmarkSelect = document.getElementById('authCustLandmarkSelect');
+      const sendBtn = document.getElementById('custSendOtpBtn');
 
+      const fullName = (fullNameInput?.value || '').trim();
+      const phone = (phoneInput?.value || '').replace(/\D/g, '').slice(-10);
+      const landmark = landmarkSelect?.value || selectedLandmark;
+
+      showAuthError('custAuthErrorMsg', '');
       if (phone.length < 10) {
-        alert("Please enter a valid 10-digit mobile number!");
+        showAuthError('custAuthErrorMsg', 'Please enter a valid 10-digit mobile number.');
         return;
       }
 
-      pendingCustomerPhone = phone;
-      const otpRes = await RealtimeBus.generateOtp(phone);
-      if (!otpRes || !otpRes.success) {
-        alert(otpRes?.message || "Could not send OTP right now. Please try again.");
-        return;
-      }
+      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Sending Secure OTP...'; }
+      try {
+        pendingCustomerPhone = phone;
+        pendingCustomerName = fullName;
+        pendingCustomerLandmark = landmark;
 
-      document.getElementById('authOtpPhoneTarget').textContent = `+91 ${phone}`;
-      if (otpRes.smsGatewayConfigured === false && !otpRes.smsDelivered) {
-        const hint = document.getElementById('customerOtpStep').querySelector('p.text-center');
-        if (hint) {
-          hint.textContent = '⚠️ Live SMS gateway pending on server (contact Admin Support 9640103505 or check Admin OTP Desk).';
-          hint.className = 'text-[10px] text-center text-amber-600 font-bold';
+        const otpRes = await RealtimeBus.generateOtp(phone);
+        if (!otpRes || !otpRes.success) {
+          showAuthError('custAuthErrorMsg', otpRes?.message || 'Could not send OTP right now. Please try again.');
+          return;
         }
-      }
 
-      RealtimeBus.listenForWebOtp('authOtpInput', () => {
-        handleVerifyCustomerOtp();
-      });
+        document.getElementById('authOtpPhoneTarget').textContent = `+91 ${phone}`;
+        const otpHint = document.getElementById('customerOtpStep').querySelector('p.text-center');
+        if (otpHint) {
+          if (otpRes.smsGatewayConfigured === false && !otpRes.smsDelivered) {
+            otpHint.textContent = '⚠️ Live SMS gateway pending on server (contact Admin Support 9640103505 or check Admin OTP Desk).';
+            otpHint.className = 'text-[10px] text-center text-amber-600 font-bold';
+          } else {
+            otpHint.textContent = '📱 Auto-detecting SMS OTP via WebOTP API...';
+            otpHint.className = 'text-[10px] text-center text-slate-400';
+          }
+        }
 
-      document.getElementById('customerPhoneStep').classList.add('hidden');
-      document.getElementById('customerOtpStep').classList.remove('hidden');
-      const otpIn = document.getElementById('authOtpInput');
-      if (otpIn) {
-        otpIn.value = '';
-        otpIn.focus();
+        RealtimeBus.listenForWebOtp('authOtpInput', () => {
+          handleVerifyCustomerOtp();
+        });
+
+        document.getElementById('customerPhoneStep').classList.add('hidden');
+        document.getElementById('customerOtpStep').classList.remove('hidden');
+        const otpIn = document.getElementById('authOtpInput');
+        if (otpIn) {
+          otpIn.value = '';
+          otpIn.focus();
+        }
+      } finally {
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.innerHTML = '<span>Send Secure 6-Digit SMS OTP</span> ➔'; }
       }
     }
 
     function backToCustomerPhone() {
+      showAuthError('custOtpErrorMsg', '');
       document.getElementById('customerOtpStep').classList.add('hidden');
       document.getElementById('customerPhoneStep').classList.remove('hidden');
     }
 
     async function handleVerifyCustomerOtp() {
-      const otpVal = document.getElementById('authOtpInput').value.trim();
-      const res = await RealtimeBus.verifyOtp(pendingCustomerPhone, otpVal, { role: 'customer' });
-
-      if (!res.success) {
-        alert(res.message || "Incorrect or expired OTP code!");
+      const otpVal = (document.getElementById('authOtpInput').value || '').trim();
+      const verifyBtn = document.getElementById('custVerifyOtpBtn');
+      showAuthError('custOtpErrorMsg', '');
+      if (otpVal.length < 4) {
+        showAuthError('custOtpErrorMsg', 'Enter the 6-digit OTP sent to your mobile.');
         return;
       }
 
-      const existing = res.user || RealtimeBus.getCustomerByPhone(pendingCustomerPhone);
-      if (existing && existing.name && !existing.name.startsWith('Customer')) {
-        RealtimeBus.setCurrentUser(existing);
-        initUserProfile();
-        closeAuthGateModal();
-        RealtimeBus.syncOrders();
-        setTimeout(() => { captureCustomerLiveGPS(true); }, 500);
-      } else {
-        document.getElementById('customerOtpStep').classList.add('hidden');
-        document.getElementById('customerProfileStep').classList.remove('hidden');
-        const nInput = document.getElementById('newCustName');
-        if (nInput) nInput.focus();
+      if (verifyBtn) { verifyBtn.disabled = true; verifyBtn.textContent = 'Verifying OTP...'; }
+      try {
+        const res = await RealtimeBus.verifyOtp(pendingCustomerPhone, otpVal, {
+          role: 'customer',
+          name: pendingCustomerName || undefined,
+          landmark: pendingCustomerLandmark || selectedLandmark,
+          address: pendingCustomerLandmark ? `${pendingCustomerLandmark}, Kodad` : undefined
+        });
+
+        if (!res || !res.success) {
+          showAuthError('custOtpErrorMsg', res?.message || 'Incorrect or expired OTP code!');
+          return;
+        }
+
+        const existing = res.user || RealtimeBus.getCustomerByPhone(pendingCustomerPhone);
+        const hasRealName = existing && existing.name && !/^Customer\s*\(\d+\)$/i.test(existing.name.trim());
+        if (hasRealName) {
+          RealtimeBus.setCurrentUser({ ...existing, isLoggedIn: true });
+          selectedLandmark = existing.landmark || pendingCustomerLandmark || selectedLandmark;
+          syncLocationDisplays(selectedLandmark);
+          initUserProfile();
+          unlockCustomerPortal();
+          RealtimeBus.syncOrders();
+          setTimeout(() => { captureCustomerLiveGPS(true); }, 500);
+        } else {
+          document.getElementById('customerOtpStep').classList.add('hidden');
+          document.getElementById('customerProfileStep').classList.remove('hidden');
+          const nInput = document.getElementById('newCustName');
+          if (nInput) nInput.focus();
+        }
+      } finally {
+        if (verifyBtn) { verifyBtn.disabled = false; verifyBtn.innerHTML = '<span>Verify & Open Customer Portal</span> ➔'; }
       }
     }
 
     function handleSaveNewCustomerProfile() {
       const name = document.getElementById('newCustName').value.trim() || `Customer (${pendingCustomerPhone.slice(-4)})`;
-      const landmark = document.getElementById('newCustLandmark').value || selectedLandmark;
+      const landmark = document.getElementById('newCustLandmark').value || pendingCustomerLandmark || selectedLandmark;
 
       const profile = RealtimeBus.saveCustomerProfile({
         phone: pendingCustomerPhone,
@@ -3563,9 +3842,11 @@
         address: `${landmark}, Kodad`
       });
 
-      RealtimeBus.setCurrentUser(profile);
+      RealtimeBus.setCurrentUser({ ...profile, isLoggedIn: true });
+      selectedLandmark = landmark;
+      syncLocationDisplays(landmark);
       initUserProfile();
-      closeAuthGateModal();
+      unlockCustomerPortal();
       RealtimeBus.syncOrders();
 
       setTimeout(() => {
@@ -3573,24 +3854,24 @@
       }, 500);
     }
 
-    // --- Captain Rider OTP Flow ---
+    // --- Captain Rider Auth Flows (Strict Registered OTP or Rider PIN) ---
     async function handleSendCaptainOtp() {
       const input = document.getElementById('authCaptainPhoneInput');
       const phone = (input.value || '').replace(/\D/g, '').slice(-10);
+      showAuthError('capGateOtpError', '');
 
       if (phone.length < 10) {
-        alert("Please enter a valid 10-digit mobile number for Captain login!");
+        showAuthError('capGateOtpError', 'Please enter a valid 10-digit registered Captain mobile number.');
         return;
       }
 
       pendingCaptainPhone = phone;
       const otpRes = await RealtimeBus.generateOtp(phone);
       if (!otpRes || !otpRes.success) {
-        alert(otpRes?.message || "OTP request failed.");
+        showAuthError('capGateOtpError', otpRes?.message || 'OTP request failed.');
         return;
       }
       document.getElementById('authCaptainOtpPhoneTarget').textContent = `+91 ${phone}`;
-
       document.getElementById('captainPhoneStep').classList.add('hidden');
       document.getElementById('captainOtpStep').classList.remove('hidden');
       const otpIn = document.getElementById('authCaptainOtpInput');
@@ -3598,43 +3879,68 @@
     }
 
     function backToCaptainPhone() {
+      showAuthError('capGateVerifyError', '');
       document.getElementById('captainOtpStep').classList.add('hidden');
       document.getElementById('captainPhoneStep').classList.remove('hidden');
     }
 
     async function handleVerifyCaptainOtp() {
-      const otpVal = document.getElementById('authCaptainOtpInput').value.trim();
-      const name = (document.getElementById('newCaptainName')?.value || '').trim();
-      const vehicle = (document.getElementById('newCaptainVehicle')?.value || '').trim();
-      const res = await RealtimeBus.verifyOtp(pendingCaptainPhone, otpVal, { role: 'captain', name, vehicle });
+      const otpVal = (document.getElementById('authCaptainOtpInput').value || '').trim();
+      showAuthError('capGateVerifyError', '');
+      if (otpVal.length < 4) {
+        showAuthError('capGateVerifyError', 'Enter the 6-digit OTP.');
+        return;
+      }
+      const res = await RealtimeBus.verifyOtp(pendingCaptainPhone, otpVal, { role: 'captain' });
 
-      if (!res.success) {
-        alert(res.message || "Incorrect or expired OTP code!");
+      if (!res || !res.success) {
+        showAuthError('capGateVerifyError', res?.message || 'Incorrect OTP or unregistered rider number.');
         return;
       }
 
-      closeAuthGateModal();
       window.location.href = '/captain';
     }
 
-    // --- Restaurant / Dhaba Kitchen OTP Flow ---
+    async function handleCaptainPinLogin() {
+      const phone = (document.getElementById('gateCapPinPhone')?.value || '').replace(/\D/g, '').slice(-10);
+      const pin = (document.getElementById('gateCapPinCode')?.value || '').trim();
+      const btn = document.getElementById('gateCapPinBtn');
+      showAuthError('capGatePinError', '');
+      if (phone.length < 10 || !pin) {
+        showAuthError('capGatePinError', 'Enter registered 10-digit mobile and Rider PIN.');
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Verifying PIN...'; }
+      try {
+        const res = await RealtimeBus.loginWithPartnerPin({ phone, pin, role: 'captain' });
+        if (!res || !res.success || !res.captain) {
+          showAuthError('capGatePinError', res?.message || 'Invalid mobile number or Rider PIN.');
+          return;
+        }
+        window.location.href = '/captain';
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify PIN & Open Captain Portal ➔'; }
+      }
+    }
+
+    // --- Kitchen Owner Auth Flows (Registered Owner OTP or Partner PIN) ---
     async function handleSendRestaurantOtp() {
       const input = document.getElementById('authRestPhoneInput');
       const phone = (input.value || '').replace(/\D/g, '').slice(-10);
+      showAuthError('restGateOtpError', '');
 
       if (phone.length < 10) {
-        alert("Please enter a valid 10-digit owner mobile number!");
+        showAuthError('restGateOtpError', 'Please enter a valid 10-digit owner mobile number.');
         return;
       }
 
       pendingRestaurantPhone = phone;
       const otpRes = await RealtimeBus.generateOtp(phone);
       if (!otpRes || !otpRes.success) {
-        alert(otpRes?.message || "OTP request failed.");
+        showAuthError('restGateOtpError', otpRes?.message || 'OTP request failed.');
         return;
       }
       document.getElementById('authRestOtpPhoneTarget').textContent = `+91 ${phone}`;
-
       document.getElementById('restaurantPhoneStep').classList.add('hidden');
       document.getElementById('restaurantOtpStep').classList.remove('hidden');
       const otpIn = document.getElementById('authRestOtpInput');
@@ -3642,22 +3948,50 @@
     }
 
     function backToRestaurantPhone() {
+      showAuthError('restGateVerifyError', '');
       document.getElementById('restaurantOtpStep').classList.add('hidden');
       document.getElementById('restaurantPhoneStep').classList.remove('hidden');
     }
 
     async function handleVerifyRestaurantOtp() {
-      const otpVal = document.getElementById('authRestOtpInput').value.trim();
+      const otpVal = (document.getElementById('authRestOtpInput').value || '').trim();
+      showAuthError('restGateVerifyError', '');
+      if (otpVal.length < 4) {
+        showAuthError('restGateVerifyError', 'Enter the 6-digit OTP.');
+        return;
+      }
       const res = await RealtimeBus.verifyOtp(pendingRestaurantPhone, otpVal, { role: 'restaurant' });
 
-      if (!res.success) {
-        alert(res.message || "Incorrect OTP or unregistered kitchen number!");
+      if (!res || !res.success) {
+        showAuthError('restGateVerifyError', res?.message || 'Incorrect OTP or unregistered kitchen number!');
         return;
       }
 
       if (res.restId) localStorage.setItem('kodadeats_restaurant_id', res.restId);
-      closeAuthGateModal();
       window.location.href = '/restaurant';
+    }
+
+    async function handleRestaurantPinLogin() {
+      const phone = (document.getElementById('gateRestPinPhone')?.value || '').replace(/\D/g, '').slice(-10);
+      const pin = (document.getElementById('gateRestPinCode')?.value || '').trim();
+      const btn = document.getElementById('gateRestPinBtn');
+      showAuthError('restGatePinError', '');
+      if (phone.length < 10 || !pin) {
+        showAuthError('restGatePinError', 'Enter registered 10-digit kitchen mobile and Partner PIN.');
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Verifying PIN...'; }
+      try {
+        const res = await RealtimeBus.loginWithPartnerPin({ phone, pin, role: 'restaurant' });
+        if (!res || !res.success || !res.restId) {
+          showAuthError('restGatePinError', res?.message || 'Invalid mobile number or Partner PIN.');
+          return;
+        }
+        localStorage.setItem('kodadeats_restaurant_id', res.restId);
+        window.location.href = '/restaurant';
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify PIN & Open Kitchen Portal ➔'; }
+      }
     }
 
     function initUserProfile() {
@@ -3686,7 +4020,7 @@
         RealtimeBus.logoutUser();
         initUserProfile();
         closeProfileDrawer();
-        openAuthGateModal('customer');
+        lockCustomerPortal();
       }
     }
 
@@ -3773,7 +4107,7 @@
 
     function populateLandmarkDropdowns() {
       const landmarks = getLandmarksList();
-      const selects = [document.getElementById('custLandmarkSelect'), document.getElementById('newCustLandmark'), document.getElementById('editLandmarkSelect')];
+      const selects = [document.getElementById('custLandmarkSelect'), document.getElementById('newCustLandmark'), document.getElementById('editLandmarkSelect'), document.getElementById('authCustLandmarkSelect')];
       selects.forEach(s => {
         if (!s) return;
         s.innerHTML = landmarks.map(l => `<option value="${RealtimeBus.escapeHtml(l.name)}">${RealtimeBus.escapeHtml(l.name)}</option>`).join('');
