@@ -11,8 +11,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Eat.in">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -118,63 +119,11 @@
   <div id="splashScreen" class="fixed inset-0 z-[120] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8F3] to-[#FFF0E6] flex flex-col items-center justify-center text-slate-900 transition-opacity duration-500 select-none overflow-hidden">
     <div class="text-center space-y-3 px-6 max-w-sm w-full">
       
-      <!-- Attractive Pro Brand Emblem on top of Eat.in letters (Requirement: Premium Logo Graphic) -->
-      <div class="relative w-20 h-20 mx-auto flex items-center justify-center">
+      <!-- Attractive Pro Brand Emblem on top of Eat.in letters (Logo 3 Official Mark) -->
+      <div class="relative w-22 h-22 mx-auto flex items-center justify-center">
         <!-- Ambient Warm Glow Behind Badge -->
-        <div class="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-orange-500/30 via-amber-400/25 to-orange-400/20 blur-lg animate-pulse"></div>
-        
-        <!-- Premium Glassmorphic / Gradient Emblem -->
-        <div class="relative w-20 h-20 rounded-3xl bg-gradient-to-tr from-[#FF5A36] via-[#FF7347] to-[#FFA048] flex items-center justify-center shadow-xl shadow-orange-500/30 ring-4 ring-orange-100/90 overflow-hidden">
-          
-          <!-- Inner Top Gloss Highlight -->
-          <div class="absolute top-0 inset-x-0 h-8 bg-gradient-to-b from-white/30 to-transparent pointer-events-none"></div>
-
-          <!-- Professional Food Delivery Vector Graphic -->
-          <svg class="w-12 h-12 drop-shadow-md" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <!-- Cloche Dome Gold Gradient -->
-              <linearGradient id="clocheGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#FFF3B0" />
-                <stop offset="40%" stop-color="#FFD166" />
-                <stop offset="100%" stop-color="#F77F00" />
-              </linearGradient>
-              <!-- Silver Platter Gradient -->
-              <linearGradient id="platterSilver" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#E2E8F0" />
-                <stop offset="50%" stop-color="#FFFFFF" />
-                <stop offset="100%" stop-color="#CBD5E1" />
-              </linearGradient>
-              <!-- Steam Glow -->
-              <linearGradient id="steamGrad" x1="50%" y1="100%" x2="50%" y2="0%">
-                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8" />
-                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-              </linearGradient>
-            </defs>
-
-            <!-- Rising Steam Swirls -->
-            <path d="M 28 17 C 26 13 30 11 29 7" stroke="url(#steamGrad)" stroke-width="2" stroke-linecap="round" />
-            <path d="M 35 15 C 33 12 37 10 36 6" stroke="url(#steamGrad)" stroke-width="2" stroke-linecap="round" />
-
-            <!-- Golden Serving Cloche Dome -->
-            <path d="M 16 38 C 16 26 23 20 32 20 C 41 20 48 26 48 38 Z" fill="url(#clocheGold)" />
-            <!-- Cloche Highlight Reflection Arc -->
-            <path d="M 20 36 C 21 28 26 23 33 22" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.65" />
-
-            <!-- Cloche Sphere Handle -->
-            <circle cx="32" cy="18" r="3.2" fill="#FFE082" stroke="#F57C00" stroke-width="1" />
-            <circle cx="31.2" cy="17.2" r="1" fill="#FFFFFF" />
-
-            <!-- Base Serving Platter (Silver Tray) -->
-            <rect x="11" y="38" width="42" height="4.5" rx="2.25" fill="url(#platterSilver)" stroke="#0F172A" stroke-width="1.2" />
-            <!-- Platter Rim Base -->
-            <path d="M 20 42.5 L 44 42.5 L 41 45.5 L 23 45.5 Z" fill="#E2E8F0" stroke="#0F172A" stroke-width="0.8" />
-
-            <!-- Sparkle Stars -->
-            <path d="M 45 14 L 46 17 L 49 18 L 46 19 L 45 22 L 44 19 L 41 18 L 44 17 Z" fill="#FFF9C4" opacity="0.9" />
-            <circle cx="18" cy="22" r="1.5" fill="#FFF9C4" opacity="0.8" />
-          </svg>
-
-        </div>
+        <div class="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-[#E23744]/30 via-[#FF5A36]/25 to-orange-400/20 blur-lg animate-pulse"></div>
+        <img src="eat-in-mark.png" alt="Eat.in Logo" class="relative w-20 h-20 rounded-3xl object-contain shadow-xl shadow-orange-500/30 ring-4 ring-orange-100/90">
       </div>
 
       <!-- Letter-by-Letter Animated Name: Eat.in (Dropping sequentially) -->
@@ -364,9 +313,7 @@
         
         <!-- Brand Logo: Eat.in -->
         <a href="index.html" class="flex items-center gap-2 shrink-0">
-          <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-[#FF5A36] to-[#FF8C42] text-white flex items-center justify-center text-lg shadow-md shadow-orange-500/20">
-            🍽️
-          </div>
+          <img src="eat-in-mark.png" alt="Eat.in Logo" class="w-10 h-10 rounded-xl shadow-md shadow-orange-500/20 object-contain shrink-0">
           <div>
             <div class="flex items-baseline leading-none">
               <span class="text-2xl font-black tracking-tight text-slate-900">Eat</span>
@@ -701,7 +648,7 @@
   <!-- ================= 1-TAP PWA INSTALL BANNER (Direct Download & Install) ================= -->
   <div id="pwaInstallBanner" class="hidden fixed top-3 inset-x-3 sm:inset-x-auto sm:right-3 z-[60] max-w-sm bg-gradient-to-r from-slate-950 via-slate-900 to-orange-950 text-white p-3.5 rounded-2xl shadow-2xl border border-orange-500/50 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4">
     <div class="flex items-center gap-2.5">
-      <div class="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center text-xl font-black shadow-md shrink-0">🛵</div>
+      <img src="icon-192.png" alt="Eat.in App" class="w-11 h-11 rounded-xl bg-white p-0.5 object-contain shadow-md shrink-0">
       <div>
         <h5 class="text-xs font-black tracking-tight text-white flex items-center gap-1">
           <span>Install Eat.in App</span>
@@ -1201,9 +1148,7 @@
       <!-- Modal Header -->
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-[#FF5A36] to-[#FF8C42] text-white flex items-center justify-center text-lg shadow-sm">
-            🍽️
-          </div>
+          <img src="eat-in-mark.png" alt="Eat.in Logo" class="w-10 h-10 rounded-xl object-contain shadow-sm shrink-0">
           <div>
             <h4 class="font-black text-base text-slate-900">Welcome to Eat.in</h4>
             <p class="text-[10px] text-slate-500 font-semibold">Instant Delivery across Kodad</p>

@@ -1,40 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="eatInGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FF5A36"/>
+    <linearGradient id="coralGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E23744"/>
+      <stop offset="55%" stop-color="#FF5A36"/>
       <stop offset="100%" stop-color="#FF8C42"/>
     </linearGradient>
-    <linearGradient id="innerGlow" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.3"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05"/>
-    </linearGradient>
-    <filter id="eatInShadow" x="-10%" y="-10%" width="120%" height="130%">
-      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#FF5A36" flood-opacity="0.35"/>
-    </filter>
   </defs>
-  
-  <!-- Rounded App Icon Background -->
-  <rect width="512" height="512" rx="128" fill="url(#eatInGrad)"/>
-  
-  <!-- Inner Glass Accent -->
-  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#innerGlow)" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="4"/>
-  
-  <!-- Plate / Cloche Accent -->
-  <circle cx="256" cy="200" r="100" fill="#FFFFFF" opacity="0.2"/>
-  <circle cx="256" cy="200" r="80" fill="#FFFFFF" filter="url(#eatInShadow)"/>
-  
-  <!-- Fork & Spoon Minimalist Graphic -->
-  <g fill="#FF5A36" transform="translate(206, 150) scale(1.0)">
-    <path d="M25 15 C25 35 35 48 45 52 L45 95 C45 98 48 100 50 100 C52 100 55 98 55 95 L55 52 C65 48 75 35 75 15 C75 10 70 8 68 12 C65 20 62 30 50 30 C38 30 35 20 32 12 C30 8 25 10 25 15 Z"/>
-    <path d="M47 0 L47 25 M53 0 L53 25" stroke="#FF5A36" stroke-width="3" stroke-linecap="round"/>
+  <rect width="512" height="512" rx="96" fill="#F8F9F1"/>
+  <rect x="106" y="48" width="300" height="300" rx="72" fill="url(#coralGrad)"/>
+  <g fill="#FFFFFF">
+    <!-- Bowl -->
+    <path d="M168 238 H344 C344 282 308 310 256 310 C204 310 168 282 168 238 Z"/>
+    <rect x="220" y="308" width="72" height="14" rx="7"/>
+    <!-- Food Mound & Noodles -->
+    <path d="M180 228 C196 200 232 200 248 228" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+    <path d="M254 228 C272 198 314 200 330 228" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+    <!-- Fork + Steam -->
+    <path d="M214 190 C204 170 220 156 212 136" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+    <path d="M252 192 C240 168 264 152 252 126" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+    <rect x="242" y="96" width="20" height="26" rx="4"/>
+    <rect x="241" y="76" width="4" height="22" rx="2"/>
+    <rect x="250" y="76" width="4" height="22" rx="2"/>
+    <rect x="259" y="76" width="4" height="22" rx="2"/>
+    <!-- Map Pin -->
+    <path d="M312 114 C293 114 278 129 278 148 C278 175 312 204 312 204 C312 204 346 175 346 148 C346 129 331 114 312 114 Z M312 161 A13 13 0 1 1 312 135 A13 13 0 1 1 312 161 Z"/>
   </g>
-  
-  <!-- "Eat.in" Typography -->
-  <text x="256" y="375" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-weight="900" font-size="78" fill="#FFFFFF" text-anchor="middle" letter-spacing="-1">
-    Eat<tspan fill="#FDE047">.in</tspan>
-  </text>
-  
-  <text x="256" y="420" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-weight="800" font-size="20" fill="#FFF1EE" text-anchor="middle" letter-spacing="3">
-    INSTANT KODAD
+  <text x="256" y="446" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-weight="900" font-size="112" text-anchor="middle" letter-spacing="-2">
+    <tspan fill="#0F172A">Eat</tspan><tspan fill="#FF5A36">.in</tspan>
   </text>
 </svg>
