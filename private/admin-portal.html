@@ -1380,7 +1380,7 @@
         return `
           <div class="bg-white p-3.5 rounded-2xl border ${isOpen ? 'border-slate-200' : 'border-rose-200 bg-rose-50/30'} shadow-xs flex flex-col justify-between gap-3">
             <div class="flex items-start gap-3 min-w-0">
-              <img src="${esc(img)}" alt="${esc(r.name)}" class="w-16 h-16 rounded-2xl object-contain bg-slate-50 shrink-0 border border-slate-200" onerror="this.src='icon-192.png'">
+              <img src="${esc(img)}" alt="${esc(r.name)}" class="w-20 h-12 rounded-xl object-cover object-center bg-slate-100 shrink-0 border border-slate-200" onerror="this.src='icon-192.png'">
               <div class="min-w-0 flex-1">
                 <div class="flex items-start justify-between gap-2">
                   <h5 class="font-black text-xs text-slate-900 leading-snug break-words" title="${esc(r.name)}">${esc(r.name)}</h5>
@@ -1608,7 +1608,7 @@
             <div class="flex items-start gap-2.5 min-w-0">
               <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleDishSelection('${esc(p.id)}', this.checked)" class="accent-blue-600 w-4 h-4 mt-1 shrink-0">
               <div class="relative group shrink-0">
-                <img src="${esc(img)}" alt="${esc(p.name)}" class="w-16 h-16 rounded-2xl object-contain bg-slate-50 border border-slate-200" onerror="this.src='chicken-dum-biryani.jpg'">
+                <img src="${esc(img)}" alt="${esc(p.name)}" class="w-16 h-14 rounded-2xl object-cover object-center bg-slate-100 border border-slate-200" onerror="this.src='chicken-dum-biryani.jpg'">
                 <button onclick="openEditDishModal('${esc(p.id)}')" class="absolute inset-0 bg-slate-900/40 rounded-2xl opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold">📷</button>
               </div>
               <div class="min-w-0 flex-1">
@@ -1846,7 +1846,7 @@
         cList.innerHTML = cravings.map((c, i) => `
           <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              <img src="${esc(c.image)}" onerror="this.src='icon-192.png'" class="w-12 h-12 rounded-full object-contain bg-white border shrink-0">
+              <img src="${esc(c.image)}" onerror="this.src='icon-192.png'" class="w-12 h-12 rounded-full object-cover object-center bg-white border shrink-0">
               <div class="min-w-0">
                 <p class="font-black text-xs text-slate-900 leading-snug break-words">${esc(c.name)}</p>
                 <p class="text-[10px] text-slate-500 leading-snug break-words">query: ${esc(c.query)}</p>
@@ -2317,10 +2317,15 @@
       box.innerHTML = `
         <div class="grid grid-cols-2 gap-2 text-[11px]">
           <div class="bg-slate-800 p-2 rounded-xl">MongoDB Cloud: <b class="${res.mongoConnected ? 'text-emerald-400' : 'text-amber-400'}">${res.mongoConnected ? 'CONNECTED' : 'LOCAL FALLBACK'}</b></div>
-          <div class="bg-slate-800 p-2 rounded-xl">Fast2SMS OTP: <b class="${res.fast2smsConfigured ? 'text-emerald-400' : 'text-amber-400'}">${res.fast2smsConfigured ? 'ACTIVE' : 'NOT SET IN ENV'}</b></div>
+          <div class="bg-slate-800 p-2 rounded-xl">Fast2SMS OTP: <b class="${res.fast2smsConfigured ? 'text-emerald-400' : 'text-amber-400'}">${res.fast2smsConfigured ? `ACTIVE (${esc(res.fast2smsRoute || 'q')})` : 'NOT SET IN ENV'}</b></div>
           <div class="bg-slate-800 p-2 rounded-xl">Twilio SMS: <b class="${res.twilioConfigured ? 'text-emerald-400' : 'text-slate-400'}">${res.twilioConfigured ? 'ACTIVE' : 'OFF'}</b></div>
           <div class="bg-slate-800 p-2 rounded-xl">Secret Route: <b class="text-blue-400 font-mono">${esc(res.adminPortalPath)}</b></div>
         </div>
+        ${res.lastSmsDiagnostics ? `
+          <div class="bg-slate-950 px-3 py-2 rounded-xl border ${res.lastSmsDiagnostics.sent ? 'border-emerald-800 text-emerald-300' : 'border-rose-800 text-rose-300'} text-[11px] font-mono">
+            Last SMS (${esc(res.lastSmsDiagnostics.provider)} / route:${esc(res.lastSmsDiagnostics.route)}): <b>${res.lastSmsDiagnostics.sent ? 'DELIVERED' : 'FAILED'}</b> — ${esc(res.lastSmsDiagnostics.detail)}
+          </div>
+        ` : ''}
         <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1.5 mt-2">
           <span class="text-[10px] font-black uppercase text-amber-400 block">Live Pending OTP Support Desk (Admin View Only)</span>
           ${(!res.activeOtps || res.activeOtps.length === 0) ? '<p class="text-slate-400 text-[11px]">No pending OTPs currently active.</p>' : res.activeOtps.map(o => `
