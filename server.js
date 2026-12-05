@@ -1837,7 +1837,7 @@ function sendFast2Sms(phone, code, customMessage = '') {
     if (route === 'q') {
       payloadObj = {
         route: 'q',
-        message: customMessage || `Your Eat.in Kodad OTP is ${code}. Valid for 5 minutes.`,
+        message: customMessage || `Eat.in Kodad OTP: ${code}. Valid for 5 minutes. Do not share with anyone.`,
         language: 'english',
         flash: 0,
         numbers: phone
@@ -1985,8 +1985,8 @@ app.post('/api/auth/send-otp-sms', async (req, res) => {
     }
 
     const ip = getClientIp(req);
-    const phoneRate = checkRateLimit(`otp_phone_${cleanPhone}`, 5, 15 * 60 * 1000);
-    const ipRate = checkRateLimit(`otp_ip_${ip}`, 20, 15 * 60 * 1000);
+    const phoneRate = checkRateLimit(`otp_phone_${cleanPhone}`, 10, 15 * 60 * 1000);
+    const ipRate = checkRateLimit(`otp_ip_${ip}`, 40, 15 * 60 * 1000);
     if (!phoneRate.allowed || !ipRate.allowed) {
       const waitSec = Math.max(phoneRate.retryAfter || 0, ipRate.retryAfter || 0);
       return res.status(429).json({
@@ -2017,6 +2017,17 @@ app.post('/api/auth/send-otp-sms', async (req, res) => {
     }
 
     const exposeDevOtp = process.env.ALLOW_DEV_OTP_POPUP === 'true';
+    let smsError = '';
+    if (!smsResult.sent) {
+      if (!smsGatewayConfigured) {
+        smsError = 'SMS gateway not configured on server.';
+      } else {
+        const rawErr = Array.isArray(smsResult?.data?.message)
+          ? smsResult.data.message.join(', ')
+          : (smsResult?.data?.message || smsResult?.error || lastSmsDiagnostics?.detail || 'SMS gateway rejected or timed out');
+        smsError = String(rawErr).slice(0, 140);
+      }
+    }
 
     res.json({
       success: true,
@@ -2024,6 +2035,7 @@ app.post('/api/auth/send-otp-sms', async (req, res) => {
       cleanPhone,
       smsGatewayConfigured,
       smsDelivered: smsResult.sent,
+      smsError: smsResult.sent ? '' : smsError,
       code: exposeDevOtp ? code : undefined
     });
   } catch (err) {

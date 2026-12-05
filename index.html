@@ -1294,18 +1294,21 @@
 
           <!-- Customer Step 2: OTP -->
           <form id="customerOtpStep" onsubmit="event.preventDefault(); handleVerifyCustomerOtp();" class="hidden space-y-3">
-            <div class="flex items-center justify-between bg-orange-50/70 p-2.5 rounded-xl border border-orange-100">
+            <div class="flex items-center justify-between gap-2 bg-orange-50/70 p-2.5 rounded-xl border border-orange-100">
               <p class="text-xs text-slate-600">
                 OTP sent to <b id="authOtpPhoneTarget" class="text-slate-900 font-mono">+91 --</b>
               </p>
-              <button type="button" onclick="backToCustomerPhone()" class="text-xs text-[#FF5A36] font-black underline">Edit Details</button>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <button type="button" onclick="handleSendCustomerOtp()" class="text-xs text-slate-700 hover:text-[#FF5A36] font-black underline">↻ Resend</button>
+                <button type="button" onclick="backToCustomerPhone()" class="text-xs text-[#FF5A36] font-black underline">Edit</button>
+              </div>
             </div>
             <input id="authOtpInput" type="tel" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-[#FF5A36] font-mono">
             <p id="custOtpErrorMsg" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
             <button id="custVerifyOtpBtn" type="submit" class="w-full bg-[#FF5A36] hover:bg-[#E84A27] text-white font-black text-xs py-3 rounded-xl shadow-md transition active:scale-95 flex items-center justify-center gap-1.5">
               <span>Verify & Open Customer Portal</span> ➔
             </button>
-            <p class="text-[10px] text-center text-slate-400">
+            <p id="custOtpHint" class="text-[10px] text-center text-slate-400">
               📱 Auto-detecting SMS OTP via WebOTP API...
             </p>
           </form>
@@ -1368,23 +1371,29 @@
                 </div>
               </div>
               <p id="capGateOtpError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
-              <button type="button" onclick="handleSendCaptainOtp()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
+              <button id="capSendOtpBtn" type="button" onclick="handleSendCaptainOtp()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
                 <span>Send Real 6-Digit OTP</span> ➔
               </button>
             </div>
 
             <div id="captainOtpStep" class="hidden space-y-3">
-              <div class="flex items-center justify-between bg-blue-50/70 p-2.5 rounded-xl border border-blue-100">
+              <div class="flex items-center justify-between gap-2 bg-blue-50/70 p-2.5 rounded-xl border border-blue-100">
                 <p class="text-xs text-slate-600">
                   OTP sent to <b id="authCaptainOtpPhoneTarget" class="text-slate-900 font-mono">+91 --</b>
                 </p>
-                <button type="button" onclick="backToCaptainPhone()" class="text-xs text-blue-600 font-bold underline">Edit Number</button>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <button type="button" onclick="handleSendCaptainOtp()" class="text-xs text-slate-700 hover:text-blue-600 font-bold underline">↻ Resend</button>
+                  <button type="button" onclick="backToCaptainPhone()" class="text-xs text-blue-600 font-bold underline">Edit</button>
+                </div>
               </div>
               <input id="authCaptainOtpInput" type="tel" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-blue-500 font-mono">
               <p id="capGateVerifyError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
               <button type="button" onclick="handleVerifyCaptainOtp()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
                 <span>Verify OTP & Open Captain Portal</span> ➔
               </button>
+              <p id="capOtpHint" class="text-[10px] text-center text-slate-400">
+                📱 Enter the 6-digit SMS OTP sent to your registered mobile
+              </p>
             </div>
           </div>
 
@@ -1449,23 +1458,29 @@
                 </div>
               </div>
               <p id="restGateOtpError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
-              <button type="button" onclick="handleSendRestaurantOtp()" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
+              <button id="restSendOtpBtn" type="button" onclick="handleSendRestaurantOtp()" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
                 <span>Send Real 6-Digit OTP</span> ➔
               </button>
             </div>
 
             <div id="restaurantOtpStep" class="hidden space-y-3">
-              <div class="flex items-center justify-between bg-amber-50/70 p-2.5 rounded-xl border border-amber-100">
+              <div class="flex items-center justify-between gap-2 bg-amber-50/70 p-2.5 rounded-xl border border-amber-100">
                 <p class="text-xs text-slate-600">
                   OTP sent to <b id="authRestOtpPhoneTarget" class="text-slate-900 font-mono">+91 --</b>
                 </p>
-                <button type="button" onclick="backToRestaurantPhone()" class="text-xs text-amber-600 font-bold underline">Edit Number</button>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <button type="button" onclick="handleSendRestaurantOtp()" class="text-xs text-slate-700 hover:text-amber-600 font-bold underline">↻ Resend</button>
+                  <button type="button" onclick="backToRestaurantPhone()" class="text-xs text-amber-600 font-bold underline">Edit</button>
+                </div>
               </div>
               <input id="authRestOtpInput" type="tel" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-center font-black tracking-widest text-base focus:outline-none focus:border-amber-500 font-mono">
               <p id="restGateVerifyError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
               <button type="button" onclick="handleVerifyRestaurantOtp()" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95 flex items-center justify-center gap-1.5">
                 <span>Verify OTP & Open Kitchen Portal</span> ➔
               </button>
+              <p id="restOtpHint" class="text-[10px] text-center text-slate-400">
+                📱 Enter the 6-digit SMS OTP sent to your registered mobile
+              </p>
             </div>
           </div>
 
@@ -3773,61 +3788,103 @@
       }
     }
 
+    function applyOtpStepHint(hintEl, otpRes) {
+      if (!hintEl) return;
+      if (otpRes && otpRes.smsDelivered) {
+        hintEl.textContent = '📱 Real SMS OTP sent! Auto-detecting via WebOTP API...';
+        hintEl.className = 'text-[10px] text-center text-emerald-700 font-bold';
+      } else if (otpRes && otpRes.smsGatewayConfigured === false) {
+        hintEl.textContent = '⚠️ Live SMS gateway pending on server (contact Admin Support 9640103505 or check Admin OTP Desk).';
+        hintEl.className = 'text-[10px] text-center text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg font-bold';
+      } else {
+        const detail = otpRes?.smsError ? ` (${otpRes.smsError})` : '';
+        hintEl.textContent = `⚠️ SMS delivery failed${detail}. Check Fast2SMS wallet/gateway in Admin Portal or tap Resend.`;
+        hintEl.className = 'text-[10px] text-center text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg font-bold';
+      }
+    }
+
+    async function sendPortalOtpFlow(cfg) {
+      const btn = cfg.btnId ? document.getElementById(cfg.btnId) : null;
+      const hintEl = cfg.hintId ? document.getElementById(cfg.hintId) : null;
+      const step1El = document.getElementById(cfg.step1Id);
+      const step2El = document.getElementById(cfg.step2Id);
+      const inStep2 = step2El && !step2El.classList.contains('hidden');
+
+      showAuthError(cfg.step1ErrId, '');
+      showAuthError(cfg.step2ErrId, '');
+
+      if (!cfg.phone || cfg.phone.length < 10) {
+        showAuthError(inStep2 ? cfg.step2ErrId : cfg.step1ErrId, cfg.invalidMsg);
+        return false;
+      }
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Waking Server & Sending OTP...'; }
+      if (inStep2 && hintEl) {
+        hintEl.textContent = '⏳ Requesting fresh 6-digit SMS OTP...';
+        hintEl.className = 'text-[10px] text-center text-slate-500 font-bold';
+      }
+
+      try {
+        const otpRes = await RealtimeBus.generateOtp(cfg.phone);
+        if (!otpRes || !otpRes.success) {
+          const msg = otpRes?.message || 'Could not reach server. Please wait 10s and try again.';
+          showAuthError(inStep2 ? cfg.step2ErrId : cfg.step1ErrId, msg);
+          if (inStep2 && hintEl) {
+            hintEl.textContent = '⚠️ Could not resend OTP. Please try again shortly.';
+            hintEl.className = 'text-[10px] text-center text-rose-600 font-bold';
+          }
+          return false;
+        }
+
+        const targetEl = document.getElementById(cfg.targetId);
+        if (targetEl) targetEl.textContent = `+91 ${cfg.phone}`;
+        applyOtpStepHint(hintEl, otpRes);
+        if (typeof cfg.onSuccess === 'function') cfg.onSuccess(otpRes);
+
+        if (step1El) step1El.classList.add('hidden');
+        if (step2El) step2El.classList.remove('hidden');
+        const otpIn = document.getElementById(cfg.inputId);
+        if (otpIn) { otpIn.value = ''; otpIn.focus(); }
+        return true;
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = cfg.btnIdleHtml; }
+      }
+    }
+
     // --- Customer Login Details & OTP Flow (Server-Verified Real OTP) ---
     async function handleSendCustomerOtp() {
       const fullNameInput = document.getElementById('authCustFullNameInput');
       const phoneInput = document.getElementById('authPhoneInput');
       const landmarkSelect = document.getElementById('authCustLandmarkSelect');
-      const sendBtn = document.getElementById('custSendOtpBtn');
 
       const fullName = (fullNameInput?.value || '').trim();
-      const phone = (phoneInput?.value || '').replace(/\D/g, '').slice(-10);
+      const phone = (phoneInput?.value || '').replace(/\D/g, '').slice(-10) || pendingCustomerPhone;
       const landmark = landmarkSelect?.value || selectedLandmark;
 
-      showAuthError('custAuthErrorMsg', '');
-      if (phone.length < 10) {
-        showAuthError('custAuthErrorMsg', 'Please enter a valid 10-digit mobile number.');
-        return;
-      }
-
-      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Sending Secure OTP...'; }
-      try {
+      if (phone.length === 10) {
         pendingCustomerPhone = phone;
-        pendingCustomerName = fullName;
+        pendingCustomerName = fullName || pendingCustomerName;
         pendingCustomerLandmark = landmark;
-
-        const otpRes = await RealtimeBus.generateOtp(phone);
-        if (!otpRes || !otpRes.success) {
-          showAuthError('custAuthErrorMsg', otpRes?.message || 'Could not send OTP right now. Please try again.');
-          return;
-        }
-
-        document.getElementById('authOtpPhoneTarget').textContent = `+91 ${phone}`;
-        const otpHint = document.getElementById('customerOtpStep').querySelector('p.text-center');
-        if (otpHint) {
-          if (otpRes.smsGatewayConfigured === false && !otpRes.smsDelivered) {
-            otpHint.textContent = '⚠️ Live SMS gateway pending on server (contact Admin Support 9640103505 or check Admin OTP Desk).';
-            otpHint.className = 'text-[10px] text-center text-amber-600 font-bold';
-          } else {
-            otpHint.textContent = '📱 Auto-detecting SMS OTP via WebOTP API...';
-            otpHint.className = 'text-[10px] text-center text-slate-400';
-          }
-        }
-
-        RealtimeBus.listenForWebOtp('authOtpInput', () => {
-          handleVerifyCustomerOtp();
-        });
-
-        document.getElementById('customerPhoneStep').classList.add('hidden');
-        document.getElementById('customerOtpStep').classList.remove('hidden');
-        const otpIn = document.getElementById('authOtpInput');
-        if (otpIn) {
-          otpIn.value = '';
-          otpIn.focus();
-        }
-      } finally {
-        if (sendBtn) { sendBtn.disabled = false; sendBtn.innerHTML = '<span>Send Secure 6-Digit SMS OTP</span> ➔'; }
       }
+
+      await sendPortalOtpFlow({
+        phone,
+        btnId: 'custSendOtpBtn',
+        btnIdleHtml: '<span>Send Secure 6-Digit SMS OTP</span> ➔',
+        step1Id: 'customerPhoneStep',
+        step2Id: 'customerOtpStep',
+        targetId: 'authOtpPhoneTarget',
+        inputId: 'authOtpInput',
+        hintId: 'custOtpHint',
+        step1ErrId: 'custAuthErrorMsg',
+        step2ErrId: 'custOtpErrorMsg',
+        invalidMsg: 'Please enter a valid 10-digit mobile number.',
+        onSuccess: () => {
+          RealtimeBus.listenForWebOtp('authOtpInput', () => {
+            handleVerifyCustomerOtp();
+          });
+        }
+      });
     }
 
     function backToCustomerPhone() {
@@ -3906,25 +3963,22 @@
     // --- Captain Rider Auth Flows (Strict Registered OTP or Rider PIN) ---
     async function handleSendCaptainOtp() {
       const input = document.getElementById('authCaptainPhoneInput');
-      const phone = (input.value || '').replace(/\D/g, '').slice(-10);
-      showAuthError('capGateOtpError', '');
+      const phone = (input.value || '').replace(/\D/g, '').slice(-10) || pendingCaptainPhone;
+      if (phone.length === 10) pendingCaptainPhone = phone;
 
-      if (phone.length < 10) {
-        showAuthError('capGateOtpError', 'Please enter a valid 10-digit registered Captain mobile number.');
-        return;
-      }
-
-      pendingCaptainPhone = phone;
-      const otpRes = await RealtimeBus.generateOtp(phone);
-      if (!otpRes || !otpRes.success) {
-        showAuthError('capGateOtpError', otpRes?.message || 'OTP request failed.');
-        return;
-      }
-      document.getElementById('authCaptainOtpPhoneTarget').textContent = `+91 ${phone}`;
-      document.getElementById('captainPhoneStep').classList.add('hidden');
-      document.getElementById('captainOtpStep').classList.remove('hidden');
-      const otpIn = document.getElementById('authCaptainOtpInput');
-      if (otpIn) { otpIn.value = ''; otpIn.focus(); }
+      await sendPortalOtpFlow({
+        phone,
+        btnId: 'capSendOtpBtn',
+        btnIdleHtml: '<span>Send Real 6-Digit OTP</span> ➔',
+        step1Id: 'captainPhoneStep',
+        step2Id: 'captainOtpStep',
+        targetId: 'authCaptainOtpPhoneTarget',
+        inputId: 'authCaptainOtpInput',
+        hintId: 'capOtpHint',
+        step1ErrId: 'capGateOtpError',
+        step2ErrId: 'capGateVerifyError',
+        invalidMsg: 'Please enter a valid 10-digit registered Captain mobile number.'
+      });
     }
 
     function backToCaptainPhone() {
@@ -3975,25 +4029,22 @@
     // --- Kitchen Owner Auth Flows (Registered Owner OTP or Partner PIN) ---
     async function handleSendRestaurantOtp() {
       const input = document.getElementById('authRestPhoneInput');
-      const phone = (input.value || '').replace(/\D/g, '').slice(-10);
-      showAuthError('restGateOtpError', '');
+      const phone = (input.value || '').replace(/\D/g, '').slice(-10) || pendingRestaurantPhone;
+      if (phone.length === 10) pendingRestaurantPhone = phone;
 
-      if (phone.length < 10) {
-        showAuthError('restGateOtpError', 'Please enter a valid 10-digit owner mobile number.');
-        return;
-      }
-
-      pendingRestaurantPhone = phone;
-      const otpRes = await RealtimeBus.generateOtp(phone);
-      if (!otpRes || !otpRes.success) {
-        showAuthError('restGateOtpError', otpRes?.message || 'OTP request failed.');
-        return;
-      }
-      document.getElementById('authRestOtpPhoneTarget').textContent = `+91 ${phone}`;
-      document.getElementById('restaurantPhoneStep').classList.add('hidden');
-      document.getElementById('restaurantOtpStep').classList.remove('hidden');
-      const otpIn = document.getElementById('authRestOtpInput');
-      if (otpIn) { otpIn.value = ''; otpIn.focus(); }
+      await sendPortalOtpFlow({
+        phone,
+        btnId: 'restSendOtpBtn',
+        btnIdleHtml: '<span>Send Real 6-Digit OTP</span> ➔',
+        step1Id: 'restaurantPhoneStep',
+        step2Id: 'restaurantOtpStep',
+        targetId: 'authRestOtpPhoneTarget',
+        inputId: 'authRestOtpInput',
+        hintId: 'restOtpHint',
+        step1ErrId: 'restGateOtpError',
+        step2ErrId: 'restGateVerifyError',
+        invalidMsg: 'Please enter a valid 10-digit owner mobile number.'
+      });
     }
 
     function backToRestaurantPhone() {
