@@ -1,24 +1,39 @@
 {
+  "id": "/",
   "name": "Eat.in - Instant Delivery across Kodad",
   "short_name": "Eat.in",
-  "start_url": "index.html",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#F8F9F1",
   "theme_color": "#FF5A36",
   "orientation": "portrait",
+  "categories": ["food", "shopping"],
   "description": "Eat.in - Instant 15-20 min Delivery of Food, Dhabas, Tiffins, Meat, Bakery & Essentials in Kodad.",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

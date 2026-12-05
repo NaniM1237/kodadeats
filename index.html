@@ -1142,6 +1142,9 @@
           <button onclick="logoutCurrentUser()" class="w-full bg-slate-200 hover:bg-rose-100 hover:text-rose-700 text-slate-700 font-bold text-xs py-2 rounded-xl transition">
             Log Out
           </button>
+          <a href="/privacy.html" target="_blank" class="block text-center text-[10px] font-bold text-slate-400 hover:text-slate-600 pt-1">
+            Privacy Policy & Terms
+          </a>
         </div>
 
       </div>
@@ -1229,10 +1232,13 @@
           <!-- Verified Active Partner Quick Shortcut (Shown only if valid server token already saved) -->
           <div id="activePartnerShortcutBanner" class="hidden pt-2 border-t border-slate-100 space-y-1.5"></div>
 
-          <div class="pt-2 text-center border-t border-slate-100">
+          <div class="pt-2 text-center border-t border-slate-100 space-y-1">
             <p class="text-[10px] font-bold text-slate-400">
               🔒 Protected by server-signed sessions, rate-limited OTP & doorstep verification
             </p>
+            <a href="/privacy.html" target="_blank" class="inline-block text-[10px] font-bold text-slate-400 hover:text-[#FF5A36] underline">
+              Privacy Policy
+            </a>
           </div>
         </div>
 
@@ -1634,6 +1640,7 @@
       if (shell) shell.classList.remove('hidden');
       const modal = document.getElementById('authGateModal');
       if (modal) modal.classList.add('hidden');
+      requestAnimationFrame(() => applySmartFits(shell));
     }
 
     function lockCustomerPortal() {
@@ -1731,6 +1738,35 @@
 
     let selectedCravingQuery = null;
 
+    function smartFitCardImage(img, maxMismatch = 1.65) {
+      if (!img || !img.naturalWidth || !img.naturalHeight) return;
+      const wrap = img.parentElement;
+      if (!wrap || !wrap.clientWidth || !wrap.clientHeight) return;
+      const natRatio = img.naturalWidth / img.naturalHeight;
+      const boxRatio = wrap.clientWidth / wrap.clientHeight;
+      const mismatch = Math.max(natRatio / boxRatio, boxRatio / natRatio);
+      const backdrop = wrap.querySelector('[data-smart-backdrop]');
+      if (mismatch > maxMismatch) {
+        img.classList.remove('object-cover');
+        img.classList.add('object-contain');
+        if (backdrop) backdrop.classList.remove('hidden');
+      } else {
+        img.classList.remove('object-contain');
+        img.classList.add('object-cover');
+        if (backdrop) backdrop.classList.add('hidden');
+      }
+    }
+
+    function applySmartFits(container) {
+      if (!container) return;
+      container.querySelectorAll('img[data-smart-fit]').forEach(img => {
+        if (img.complete && img.naturalWidth) {
+          smartFitCardImage(img, Number(img.dataset.smartFit) || 1.65);
+        }
+      });
+    }
+    window.addEventListener('resize', () => applySmartFits(document.getElementById('appShell')));
+
     // 2. Interactive "What's on your mind?" Left-to-Right Food Showcase (Dynamic from Admin CMS)
     function renderCravingsShowcase() {
       const track = document.getElementById('cravingsScrollTrack');
@@ -1744,24 +1780,23 @@
         return `
           <button 
             onclick="selectCravingByIdx(${idx})"
-            class="shrink-0 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl transition group focus:outline-none ${
+            class="shrink-0 flex flex-col items-center gap-1.5 p-1 rounded-2xl transition group focus:outline-none ${
               isSelected ? 'scale-105' : 'hover:scale-102'
             }"
           >
-            <div class="relative w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden p-0.5 bg-gradient-to-tr ${
-              isSelected ? 'from-orange-600 to-rose-500 ring-3 ring-orange-500/30' : 'from-orange-400 to-amber-300'
+            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-[2.5px] bg-gradient-to-tr ${
+              isSelected ? 'from-[#E23744] via-[#FF5A36] to-amber-400 ring-4 ring-[#FF5A36]/25' : 'from-[#FF5A36] via-orange-400 to-amber-300'
             } shadow-md group-hover:shadow-lg transition">
-              <div class="relative w-full h-full rounded-full overflow-hidden bg-slate-900/5">
-                <img src="${esc(c.image)}" alt="" aria-hidden="true" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover blur-sm scale-110 opacity-35 rounded-full">
-                <img src="${esc(c.image)}" alt="${esc(c.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=300&auto=format&fit=crop&q=80';" class="relative z-10 w-full h-full object-contain rounded-full group-hover:scale-105 transition duration-300">
+              <div class="w-full h-full rounded-full overflow-hidden bg-white p-[2px]">
+                <img src="${esc(c.image)}" alt="${esc(c.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=300&auto=format&fit=crop&q=80';" loading="lazy" class="w-full h-full object-cover object-center rounded-full group-hover:scale-110 transition duration-300">
               </div>
             </div>
-            <span class="w-20 sm:w-24 text-[11px] font-black ${
-              isSelected ? 'text-orange-600' : 'text-slate-800'
-            } text-center whitespace-normal break-words line-clamp-2 leading-tight group-hover:text-orange-600 transition">
+            <span class="w-22 sm:w-26 text-[11px] sm:text-xs font-black ${
+              isSelected ? 'text-[#E23744]' : 'text-slate-800'
+            } text-center whitespace-normal break-words line-clamp-2 leading-tight group-hover:text-[#FF5A36] transition">
               ${esc(c.name)}
             </span>
-            <span class="text-[9px] font-extrabold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded-full border border-slate-200">
+            <span class="text-[9px] font-extrabold text-slate-500 bg-orange-50 px-2 py-0.5 rounded-full border border-orange-100">
               ⚡ ${esc(c.time)}
             </span>
           </button>
@@ -1997,7 +2032,7 @@
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               ${cravings.slice(0, 8).map(c => `
                 <button type="button" onclick="applyQuickSearchEncoded('${encodeURIComponent(c.query || c.name)}')" class="flex items-center gap-2 p-1.5 rounded-xl border border-slate-100 hover:border-[#E23744]/50 hover:bg-rose-50/40 text-left transition">
-                  <img src="${escSearchHtml(c.image)}" alt="" onerror="this.src='icon-192.png'" class="w-9 h-9 rounded-full object-contain bg-slate-50 border border-slate-200 shrink-0">
+                  <img src="${escSearchHtml(c.image)}" alt="" onerror="this.src='icon-192.png'" class="w-9 h-9 rounded-full object-cover object-center bg-slate-50 border border-slate-200 shrink-0">
                   <span class="text-[11px] font-extrabold text-slate-800 leading-tight line-clamp-2 break-words">${escSearchHtml(c.name)}</span>
                 </button>
               `).join('')}
@@ -2010,7 +2045,7 @@
                 ${openRests.map(r => `
                   <button type="button" onclick="openStoreFromSearch('${escSearchHtml(r.id)}')" class="w-full flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-slate-50 text-left transition">
                     <div class="flex items-center gap-2.5 min-w-0">
-                      <img src="${escSearchHtml(r.image)}" alt="" onerror="this.src='icon-192.png'" class="w-10 h-10 rounded-xl object-contain bg-slate-50 border border-slate-200 shrink-0">
+                      <img src="${escSearchHtml(r.image)}" alt="" onerror="this.src='icon-192.png'" class="w-14 h-10 rounded-xl object-cover object-center bg-slate-50 border border-slate-200 shrink-0">
                       <div class="min-w-0">
                         <p class="text-xs font-black text-slate-900 leading-snug break-words">${escSearchHtml(r.name)}</p>
                         <p class="text-[10px] text-slate-500 leading-snug line-clamp-1">${escSearchHtml(r.cuisine || 'Kodad Kitchen')}</p>
@@ -2065,7 +2100,7 @@
                 return `
                   <button type="button" onclick="openStoreFromSearch('${escSearchHtml(r.id)}')" class="w-full flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-rose-50/60 text-left transition">
                     <div class="flex items-center gap-2.5 min-w-0">
-                      <img src="${escSearchHtml(r.image)}" alt="" onerror="this.src='icon-192.png'" class="w-11 h-11 rounded-xl object-contain bg-slate-50 border border-slate-200 shrink-0">
+                      <img src="${escSearchHtml(r.image)}" alt="" onerror="this.src='icon-192.png'" class="w-14 h-10 rounded-xl object-cover object-center bg-slate-50 border border-slate-200 shrink-0">
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5 flex-wrap">
                           <span class="text-xs font-black text-slate-900 leading-snug break-words">${escSearchHtml(r.name)}</span>
@@ -2095,7 +2130,7 @@
                 return `
                   <div onclick="openDishFromSearch('${escSearchHtml(p.restId)}', '${encodeURIComponent(p.name)}')" class="w-full flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition">
                     <div class="flex items-center gap-2.5 min-w-0">
-                      <img src="${escSearchHtml(p.image)}" alt="" onerror="this.src='icon-192.png'" class="w-11 h-11 rounded-xl object-contain bg-slate-50 border border-slate-200 shrink-0 ${!inStock ? 'grayscale' : ''}">
+                      <img src="${escSearchHtml(p.image)}" alt="" onerror="this.src='icon-192.png'" class="w-12 h-11 rounded-xl object-cover object-center bg-slate-50 border border-slate-200 shrink-0 ${!inStock ? 'grayscale' : ''}">
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
                           <span class="w-3 h-3 rounded-xs border ${p.isVeg ? 'border-emerald-600' : 'border-rose-600'} flex items-center justify-center p-0.5 shrink-0">
@@ -2447,10 +2482,11 @@
         const isSelected = r.id === selectedRestaurantId;
 
         return `
-          <div onclick="selectStoreFilter('${esc(r.id)}')" class="bg-white rounded-3xl overflow-hidden border ${isSelected ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-slate-200'} hover:border-orange-400 hover:shadow-lg transition cursor-pointer flex flex-col justify-between group ${!isOpen ? 'opacity-75 bg-slate-50/50' : ''}">
-            <div class="relative aspect-[16/10] sm:h-48 w-full overflow-hidden bg-slate-900/5">
-              <img src="${esc(r.image)}" alt="" aria-hidden="true" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-35 ${!isOpen ? 'grayscale-[40%]' : ''}">
-              <img src="${esc(r.image)}" alt="${esc(r.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80';" loading="lazy" class="relative z-10 w-full h-full object-contain group-hover:scale-105 transition duration-300 ${!isOpen ? 'grayscale-[40%]' : ''}">
+          <div onclick="selectStoreFilter('${esc(r.id)}')" class="bg-white rounded-3xl overflow-hidden border ${isSelected ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-slate-200/90'} hover:border-[#FF5A36] hover:shadow-xl transition duration-300 cursor-pointer flex flex-col justify-between group ${!isOpen ? 'opacity-75 bg-slate-50/50' : ''}">
+            <div class="relative aspect-[16/9] w-full overflow-hidden bg-orange-50/40">
+              <img data-smart-backdrop src="${esc(r.image)}" alt="" aria-hidden="true" onerror="this.style.display='none'" class="hidden absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-40 ${!isOpen ? 'grayscale-[40%]' : ''}">
+              <img data-smart-fit="1.65" onload="smartFitCardImage(this, 1.65)" src="${esc(r.image)}" alt="${esc(r.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&auto=format&fit=crop&q=80';" loading="lazy" class="relative z-10 w-full h-full object-cover object-center group-hover:scale-105 transition duration-300 ${!isOpen ? 'grayscale-[40%]' : ''}">
+              <div class="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/15 to-transparent z-10"></div>
               
               <!-- Live Open / Closed Badge -->
               <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1 ${
@@ -2488,6 +2524,7 @@
           </div>
         `;
       }).join('');
+      applySmartFits(grid);
     }
 
     function selectStoreFilter(restId, restName) {
@@ -2580,9 +2617,9 @@
       hero.classList.remove('hidden');
       hero.innerHTML = `
         <div class="bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-lg mb-4">
-          <div class="relative h-52 sm:h-72 bg-slate-900 overflow-hidden">
-            <img src="${esc(rest.image)}" alt="" aria-hidden="true" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover blur-lg scale-110 opacity-40">
-            <img src="${esc(rest.image)}" alt="${esc(rest.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=700&auto=format&fit=crop&q=80';" class="relative z-10 w-full h-full object-contain">
+          <div class="relative aspect-[16/9] max-h-56 sm:max-h-72 w-full bg-orange-50/40 overflow-hidden">
+            <img data-smart-backdrop src="${esc(rest.image)}" alt="" aria-hidden="true" onerror="this.style.display='none'" class="hidden absolute inset-0 w-full h-full object-cover blur-lg scale-110 opacity-40">
+            <img data-smart-fit="1.65" onload="smartFitCardImage(this, 1.65)" src="${esc(rest.image)}" alt="${esc(rest.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=700&auto=format&fit=crop&q=80';" class="relative z-10 w-full h-full object-cover object-center">
 
             <button onclick="clearSelectedStore()" class="absolute top-3 left-3 z-20 bg-white/95 hover:bg-white text-slate-900 font-black text-xs px-3.5 py-1.5 rounded-full shadow-md backdrop-blur-md flex items-center gap-1.5 transition active:scale-95">
               <span>←</span>
@@ -2651,6 +2688,7 @@
           </div>
         </div>
       `;
+      applySmartFits(hero);
     }
 
     // 9. Dishes Catalog & Filtering Engine
@@ -2822,12 +2860,22 @@
         const isStoreOpen = rest ? (rest.isOpen !== false) : true;
         const isInStock = item.inStock !== false;
         const canOrder = isStoreOpen && isInStock;
+        const discountPct = (item.originalPrice && item.originalPrice > item.price)
+          ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
+          : 0;
 
         return `
-          <div class="bg-white rounded-3xl p-3 border border-slate-200/90 shadow-xs flex flex-col justify-between hover:border-orange-400 hover:shadow-md transition group ${!isInStock ? 'opacity-75' : ''}">
-            <div class="relative aspect-[4/3] sm:h-48 rounded-2xl overflow-hidden mb-2.5 bg-slate-900/5">
-              <img src="${esc(item.image)}" alt="" aria-hidden="true" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-35 ${!isInStock ? 'grayscale-[45%]' : ''}">
-              <img src="${esc(item.image)}" alt="${esc(item.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&auto=format&fit=crop&q=80';" loading="lazy" class="relative z-10 w-full h-full object-contain group-hover:scale-105 transition duration-300 ${!isInStock ? 'grayscale-[45%]' : ''}">
+          <div class="bg-white rounded-3xl p-3 border border-slate-200/90 shadow-xs flex flex-col justify-between hover:border-[#FF5A36] hover:shadow-lg transition duration-300 group ${!isInStock ? 'opacity-75' : ''}">
+            <div class="relative aspect-[4/3] w-full rounded-2xl overflow-hidden mb-2.5 bg-orange-50/40">
+              <img data-smart-backdrop src="${esc(item.image)}" alt="" aria-hidden="true" onerror="this.style.display='none'" class="hidden absolute inset-0 w-full h-full object-cover blur-md scale-110 opacity-40 ${!isInStock ? 'grayscale-[45%]' : ''}">
+              <img data-smart-fit="1.65" onload="smartFitCardImage(this, 1.65)" src="${esc(item.image)}" alt="${esc(item.name)}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&auto=format&fit=crop&q=80';" loading="lazy" class="relative z-10 w-full h-full object-cover object-center group-hover:scale-105 transition duration-300 ${!isInStock ? 'grayscale-[45%]' : ''}">
+              <div class="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/15 to-transparent z-10"></div>
+
+              ${discountPct > 0 && canOrder ? `
+                <span class="absolute top-2 right-2 z-20 bg-[#E23744] text-white text-[9px] font-black px-2 py-0.5 rounded-lg shadow-sm uppercase tracking-wide">
+                  ${discountPct}% OFF
+                </span>
+              ` : ''}
 
               ${!isStoreOpen ? `
                 <div class="absolute inset-0 z-20 bg-black/60 backdrop-blur-xs flex items-center justify-center text-white text-xs font-black">
@@ -2886,6 +2934,7 @@
           </div>
         `;
       }).join('');
+      applySmartFits(grid);
     }
 
     // 10. Cart Management & Calculations
@@ -2961,7 +3010,7 @@
       listEl.innerHTML = cart.map(item => `
         <div class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
           <div class="flex items-center gap-2.5 min-w-0">
-            <img src="${item.image}" alt="${item.name}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=200&auto=format&fit=crop&q=80';" class="w-12 h-12 rounded-xl object-contain bg-white border border-slate-100 shrink-0">
+            <img src="${item.image}" alt="${item.name}" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=200&auto=format&fit=crop&q=80';" class="w-12 h-12 rounded-xl object-cover object-center bg-slate-100 border border-slate-100 shrink-0">
             <div class="min-w-0">
               <h5 class="font-black text-xs text-slate-900 leading-snug break-words">${item.name}</h5>
               <p class="text-[10px] text-slate-500 font-bold">₹${item.price} each</p>
@@ -4430,9 +4479,8 @@
 
       list.innerHTML = KODAD_DATA.addOns.map(add => `
         <div class="shrink-0 w-32 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div class="relative h-16 rounded-xl overflow-hidden mb-1 bg-slate-900/5">
-            <img src="${add.image}" alt="" aria-hidden="true" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover blur-sm scale-110 opacity-35">
-            <img src="${add.image}" alt="${add.name}" class="relative z-10 w-full h-full object-contain">
+          <div class="relative aspect-[4/3] rounded-xl overflow-hidden mb-1 bg-orange-50/40">
+            <img src="${add.image}" alt="${add.name}" onerror="this.src='icon-192.png'" class="w-full h-full object-cover object-center">
           </div>
           <h6 class="text-[10px] font-bold text-slate-900 line-clamp-2 leading-tight min-h-[26px]">${add.name}</h6>
           <div class="flex items-center justify-between mt-1 pt-1 border-t border-slate-100">

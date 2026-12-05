@@ -333,6 +333,10 @@ app.get('/restaurant', (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.sendFile(path.join(__dirname, 'restaurant.html'));
 });
+app.get('/privacy', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.sendFile(path.join(__dirname, 'privacy.html'));
+});
 
 // Explicit Static Asset Routes
 app.get('/data.js', (req, res) => {
@@ -695,6 +699,7 @@ app.get('/api/health', (req, res) => {
 
 // ================= ADMIN AUTH & SECURITY ENDPOINTS =================
 const otpStore = {};
+let lastSmsDiagnostics = null;
 
 app.post('/api/admin/login', (req, res) => {
   const ip = getClientIp(req);
@@ -747,9 +752,13 @@ app.get('/api/admin/security-status', requireAdmin, (req, res) => {
       expiresInSec: Math.max(0, Math.round((v.expiresAt - now) / 1000))
     }));
 
+  const activeSmsRoute = (process.env.FAST2SMS_ROUTE || ((process.env.FAST2SMS_TEMPLATE_ID && process.env.FAST2SMS_SENDER_ID) ? 'dlt' : 'q')).toLowerCase().trim();
+
   res.json({
     success: true,
     fast2smsConfigured: !!process.env.FAST2SMS_API_KEY,
+    fast2smsRoute: activeSmsRoute,
+    lastSmsDiagnostics,
     twilioConfigured: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_PHONE_NUMBER),
     razorpayConfigured: !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET && !process.env.RAZORPAY_KEY_ID.includes('test_eatin')),
     mongoConnected: isMongoConnected,
@@ -1822,7 +1831,8 @@ function sendFast2Sms(phone, code, customMessage = '') {
     const apiKey = process.env.FAST2SMS_API_KEY;
     if (!apiKey) return resolve({ sent: false, reason: 'NO_API_KEY' });
 
-    const route = (process.env.FAST2SMS_ROUTE || 'otp').toLowerCase().trim();
+    const defaultRoute = (process.env.FAST2SMS_TEMPLATE_ID && process.env.FAST2SMS_SENDER_ID) ? 'dlt' : 'q';
+    const route = (process.env.FAST2SMS_ROUTE || defaultRoute).toLowerCase().trim();
     let payloadObj;
     if (route === 'q') {
       payloadObj = {
@@ -1862,20 +1872,44 @@ function sendFast2Sms(phone, code, customMessage = '') {
       }
     };
 
+    let settled = false;
     const req = https.request(options, (res) => {
       let body = '';
       res.on('data', chunk => body += chunk);
       res.on('end', () => {
+        if (settled) return;
+        settled = true;
         try {
           const parsed = JSON.parse(body);
-          resolve({ sent: parsed.return === true, route, data: parsed });
+          const sentOk = parsed.return === true;
+          lastSmsDiagnostics = {
+            time: new Date().toISOString(),
+            provider: 'fast2sms',
+            route,
+            sent: sentOk,
+            detail: Array.isArray(parsed.message) ? parsed.message.join(', ') : String(parsed.message || (sentOk ? 'Delivered' : 'Rejected'))
+          };
+          resolve({ sent: sentOk, route, data: parsed });
         } catch (e) {
+          lastSmsDiagnostics = { time: new Date().toISOString(), provider: 'fast2sms', route, sent: false, detail: 'Non-JSON gateway response' };
           resolve({ sent: false, route, raw: body });
         }
       });
     });
 
-    req.on('error', err => resolve({ sent: false, route, error: err.message }));
+    req.setTimeout(8000, () => {
+      if (settled) return;
+      settled = true;
+      req.destroy();
+      lastSmsDiagnostics = { time: new Date().toISOString(), provider: 'fast2sms', route, sent: false, detail: 'Gateway timeout (8s)' };
+      resolve({ sent: false, route, error: 'TIMEOUT' });
+    });
+    req.on('error', err => {
+      if (settled) return;
+      settled = true;
+      lastSmsDiagnostics = { time: new Date().toISOString(), provider: 'fast2sms', route, sent: false, detail: err.message };
+      resolve({ sent: false, route, error: err.message });
+    });
     req.write(postData);
     req.end();
   });
@@ -1907,14 +1941,37 @@ function sendTwilioSms(phone, code) {
       }
     };
 
+    let settled = false;
     const req = https.request(options, (res) => {
       let body = '';
       res.on('data', chunk => body += chunk);
       res.on('end', () => {
-        resolve({ sent: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode });
+        if (settled) return;
+        settled = true;
+        const sentOk = res.statusCode >= 200 && res.statusCode < 300;
+        lastSmsDiagnostics = {
+          time: new Date().toISOString(),
+          provider: 'twilio',
+          route: 'twilio',
+          sent: sentOk,
+          detail: sentOk ? 'Delivered' : `HTTP ${res.statusCode}`
+        };
+        resolve({ sent: sentOk, status: res.statusCode });
       });
     });
-    req.on('error', err => resolve({ sent: false, error: err.message }));
+    req.setTimeout(8000, () => {
+      if (settled) return;
+      settled = true;
+      req.destroy();
+      lastSmsDiagnostics = { time: new Date().toISOString(), provider: 'twilio', route: 'twilio', sent: false, detail: 'Timeout (8s)' };
+      resolve({ sent: false, error: 'TIMEOUT' });
+    });
+    req.on('error', err => {
+      if (settled) return;
+      settled = true;
+      lastSmsDiagnostics = { time: new Date().toISOString(), provider: 'twilio', route: 'twilio', sent: false, detail: err.message };
+      resolve({ sent: false, error: err.message });
+    });
     req.write(postData);
     req.end();
   });
