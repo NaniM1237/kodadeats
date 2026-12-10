@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Eat.in Kitchen - Restaurant & Dhaba Portal (Kodad)</title>
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=15">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=15">
+  <link rel="apple-touch-icon" href="icon-192.png?v=15">
   <meta name="theme-color" content="#FF5A36">
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -64,24 +64,24 @@
     <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       
       <!-- Restaurant Identity -->
-      <div class="flex items-center gap-3">
-        <img id="restHeaderImage" src="icon-192.png" alt="Kitchen Image" onerror="this.src='icon-192.png';" class="w-12 h-12 rounded-2xl object-contain border-2 border-orange-500/60 shadow-md shadow-orange-500/25 shrink-0 bg-slate-800">
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 id="restHeaderName" class="text-base md:text-lg font-black text-white">Kodad Biryani House</h1>
-            <button id="kitchenStatusToggleBtn" onclick="toggleCurrentKitchenStatus()" title="Tap to toggle Kitchen OPEN / CLOSED" class="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2.5 py-1 rounded-full border border-emerald-500/30 flex items-center gap-1.5 transition hover:scale-105 active:scale-95 shadow-sm">
+      <div class="flex items-center gap-3 min-w-0">
+        <img id="restHeaderImage" src="icon-192.png?v=15" alt="Kitchen Image" onerror="this.src='icon-192.png?v=15';" class="w-12 h-12 rounded-2xl object-contain border-2 border-orange-500/60 shadow-md shadow-orange-500/25 shrink-0 bg-slate-800">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="restHeaderName" class="text-base md:text-lg font-black text-white leading-snug">Kodad Biryani House</h1>
+            <button id="kitchenStatusToggleBtn" onclick="toggleCurrentKitchenStatus()" title="Tap to toggle Kitchen OPEN / CLOSED" class="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2.5 py-1 rounded-full border border-emerald-500/30 flex items-center gap-1.5 transition hover:scale-105 active:scale-95 shadow-sm shrink-0">
               <span id="kitchenStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span id="kitchenStatusText">🟢 OPEN FOR ORDERS</span>
             </button>
           </div>
-          <p id="restHeaderSubtitle" class="text-xs text-slate-400">
+          <p id="restHeaderSubtitle" class="text-xs text-slate-400 truncate">
             <span id="restHeaderLocation">Khammam Cross Road, Kodad</span> • Owner: <b id="restHeaderOwner" class="text-slate-200">Afzal Bhai</b> • <span id="restHeaderPhone" class="text-amber-400 font-mono">+91 9848011111</span>
           </p>
         </div>
       </div>
 
       <!-- Quick Action Buttons -->
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
         <button onclick="testKitchenBuzzer()" title="Test Loud Siren Alarm" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5 transition">
           <span>🔊</span>
           <span class="hidden sm:inline">Test Buzzer</span>
@@ -97,7 +97,7 @@
         <button onclick="handleRestaurantLogout()" title="Logout" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-400 text-xs font-bold px-2.5 py-2 rounded-xl border border-slate-700 transition">
           🚪
         </button>
-        <a href="index.html" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 transition" title="Go to Customer App">
+        <a href="/?portal=selector" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 transition" title="Switch Portal or Open Customer App">
           🛍️ Customer
         </a>
       </div>
@@ -208,8 +208,8 @@
       </div>
 
       <div class="text-center pt-2 border-t border-slate-800 text-xs">
-        <a href="index.html" class="text-slate-400 hover:text-white font-semibold">
-          ← Back to Customer App
+        <a href="/?portal=selector" class="text-slate-400 hover:text-white font-semibold">
+          ← Switch Portal / Customer App
         </a>
       </div>
 
@@ -268,8 +268,8 @@
 
       </div>
 
-      <!-- KPI Metrics (Dynamically Calculated for Selected Period) -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <!-- KPI Metrics (Operational Kitchen Metrics Only — Revenue Excluded) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Orders Received</span>
           <h3 id="statRestOrders" class="text-2xl font-black text-white mt-1">0</h3>
@@ -279,11 +279,6 @@
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Live in Kitchen</span>
           <h3 id="statItemsToCook" class="text-2xl font-black text-amber-400 mt-1">0</h3>
           <span class="text-[10px] text-amber-300 font-semibold block mt-0.5">Cooking / Awaiting Rider</span>
-        </div>
-        <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Food Sales Value</span>
-          <h3 id="statRestSales" class="text-2xl font-black text-emerald-400 mt-1">₹0</h3>
-          <span id="statPeriodLabelSales" class="text-[10px] text-emerald-300 font-semibold block mt-0.5">Gross Food Value</span>
         </div>
         <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800 shadow-md">
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Handed Over / Done</span>
@@ -375,18 +370,25 @@
       initRestaurantRealtime();
     });
 
+    let verifiedRestProfile = null;
+
     async function initRestaurantApp() {
       const storedRestId = localStorage.getItem('kodadeats_restaurant_id');
       const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('restaurant') : '';
-      const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      if (authToken && storedRestId && allRests.find(r => r.id === storedRestId)) {
+      if (authToken && storedRestId) {
         const sess = (RealtimeBus.verifySession) ? await RealtimeBus.verifySession('restaurant') : { valid: true };
         if (!sess || !sess.valid) {
           localStorage.removeItem('kodadeats_restaurant_id');
+          if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('');
           openRestAuthModal('phone');
           return;
         }
-        activeRestaurantId = storedRestId;
+        if (sess.restaurant) verifiedRestProfile = sess.restaurant;
+        activeRestaurantId = (sess.restaurant && sess.restaurant.id) || storedRestId;
+        localStorage.setItem('kodadeats_restaurant_id', activeRestaurantId);
+        if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('restaurant');
+        if (RealtimeBus.syncCatalog) RealtimeBus.syncCatalog();
+        if (RealtimeBus.syncOrders) RealtimeBus.syncOrders();
         document.getElementById('restAuthModal').classList.add('hidden');
         loadRestaurantDetails();
         renderRestaurantOrders();
@@ -478,9 +480,13 @@
       }).join('');
     }
 
-    function selectRestaurant(restId) {
+    function selectRestaurant(restId, restObj = null) {
+      if (restObj) verifiedRestProfile = restObj;
       activeRestaurantId = restId;
       localStorage.setItem('kodadeats_restaurant_id', restId);
+      if (window.RealtimeBus && RealtimeBus.setLastPortal) {
+        RealtimeBus.setLastPortal('restaurant');
+      }
       document.getElementById('restAuthModal').classList.add('hidden');
       loadRestaurantDetails();
       renderRestaurantOrders();
@@ -561,7 +567,7 @@
           alert("No linked restaurant found for this account. Contact Eat.in Kodad Admin.");
           return;
         }
-        selectRestaurant(restId);
+        selectRestaurant(restId, res.restaurant || null);
       } finally {
         if (btn) { btn.disabled = false; btn.innerHTML = '<span>✓</span><span>Verify OTP & Open Kitchen Portal ➔</span>'; }
       }
@@ -591,7 +597,7 @@
           if (errEl) { errEl.textContent = "No kitchen linked to this PIN."; errEl.classList.remove('hidden'); }
           return;
         }
-        selectRestaurant(restId);
+        selectRestaurant(restId, res.restaurant || null);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify Partner PIN & Enter Kitchen ➔'; }
       }
@@ -600,8 +606,12 @@
     function handleRestaurantLogout() {
       if (confirm("Do you want to log out of this Kitchen dashboard?")) {
         localStorage.removeItem('kodadeats_restaurant_id');
+        verifiedRestProfile = null;
         if (window.RealtimeBus && RealtimeBus.setAuthToken) {
           RealtimeBus.setAuthToken('restaurant', '');
+        }
+        if (window.RealtimeBus && RealtimeBus.setLastPortal) {
+          RealtimeBus.setLastPortal('');
         }
         activeRestaurantId = '';
         openRestAuthModal('phone');
@@ -610,7 +620,7 @@
 
     function loadRestaurantDetails() {
       const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      const rest = allRests.find(r => r.id === activeRestaurantId) || allRests[0] || {
+      const rest = allRests.find(r => r.id === activeRestaurantId) || verifiedRestProfile || allRests[0] || {
         id: 'rest-default',
         name: 'Kodad Partner Kitchen',
         location: 'Kodad Town',
@@ -680,7 +690,6 @@
         'entire': "All-Time Total"
       };
       document.getElementById('statPeriodLabelOrders').textContent = periodOrdersLabel[period] || 'Total';
-      document.getElementById('statPeriodLabelSales').textContent = `${periodOrdersLabel[period] || 'Total'} Gross Food Sales`;
 
       renderRestaurantOrders();
     }
@@ -729,9 +738,6 @@
       // Update KPI metrics for this period
       document.getElementById('statRestOrders').textContent = restOrdersInPeriod.length;
       document.getElementById('restOrderCountBadge').textContent = `${restOrdersInPeriod.length} orders`;
-
-      const sales = restOrdersInPeriod.reduce((acc, o) => acc + (o.subtotal || 0), 0);
-      document.getElementById('statRestSales').textContent = `₹${sales}`;
 
       const activeCook = restOrdersInPeriod.filter(o => o.status === 'ACCEPTED' || o.status === 'PLACED' || o.status === 'CAPTAIN_ASSIGNED').length;
       document.getElementById('statItemsToCook').textContent = activeCook;
@@ -823,7 +829,7 @@
                         ${item.isVeg !== undefined ? (item.isVeg ? '<span class="text-[10px] text-emerald-400 font-bold">🟢 Pure Veg</span>' : '<span class="text-[10px] text-red-400 font-bold">🔴 Non-Veg</span>') : ''}
                       </div>
                     </div>
-                    <span class="text-xs font-bold text-slate-300 shrink-0">₹${item.price * item.quantity}</span>
+                    <span class="text-xs font-bold text-amber-300 bg-amber-950/50 border border-amber-800/50 px-2 py-0.5 rounded-lg shrink-0">Qty: ${item.quantity}</span>
                   </div>
                 `).join('')}
               </div>
@@ -896,8 +902,8 @@
             <!-- Kitchen Action Toolbar -->
             <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
               <div>
-                <span class="text-[10px] text-slate-400 block">Food Bill Total:</span>
-                <span class="text-base font-black text-emerald-400">₹${order.subtotal}</span>
+                <span class="text-[10px] text-slate-400 block">Order Prep Summary:</span>
+                <span class="text-sm font-black text-emerald-400">${order.items.reduce((s, i) => s + (i.quantity || 1), 0)} Items • ${(order.paymentMethod || '').toLowerCase().includes('cod') ? 'Cash on Delivery' : 'Prepaid Online'}</span>
               </div>
 
               <div class="flex items-center gap-2 flex-wrap">
@@ -976,7 +982,7 @@
       alertedKitchenOrderIds.add(order.id);
       const banner = document.getElementById('kitchenAlarmBanner');
       banner.classList.remove('hidden');
-      document.getElementById('kitchenAlarmText').textContent = `Order #${order.id} from ${order.customer.name} (${order.customer.landmark})! Value: ₹${order.total}`;
+      document.getElementById('kitchenAlarmText').textContent = `Order #${order.id} from ${order.customer.name} (${order.customer.landmark}) • ${order.items ? order.items.reduce((s, i) => s + (i.quantity || 1), 0) : 1} items!`;
 
       RealtimeBus.Sounds.playIncomingOrderSiren();
 

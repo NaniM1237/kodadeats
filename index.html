@@ -6,14 +6,14 @@
   <title>Eat.in - Instant Delivery across Kodad (కొదాడ)</title>
   
   <!-- PWA & Mobile App Meta Tags -->
-  <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest.json?v=15">
   <meta name="theme-color" content="#FF5A36">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Eat.in">
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=15">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=15">
+  <link rel="apple-touch-icon" href="icon-192.png?v=15">
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -113,7 +113,7 @@
     }
   </style>
 </head>
-<body class="bg-[#F8F9FA] text-slate-900 pb-28 md:pb-16 antialiased select-none">
+<body class="bg-[#F8F9FA] text-slate-900 pb-28 md:pb-16 antialiased select-none overflow-x-hidden">
 
   <!-- ================= 1. SPLASH SCREEN WITH LETTER-BY-LETTER DROP & LITE SCOOTER ANIMATION ================= -->
   <div id="splashScreen" class="fixed inset-0 z-[120] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8F3] to-[#FFF0E6] flex flex-col items-center justify-center text-slate-900 transition-opacity duration-500 select-none overflow-hidden">
@@ -123,7 +123,7 @@
       <div class="relative w-22 h-22 mx-auto flex items-center justify-center">
         <!-- Ambient Warm Glow Behind Badge -->
         <div class="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-[#E23744]/30 via-[#FF5A36]/25 to-orange-400/20 blur-lg animate-pulse"></div>
-        <img src="eat-in-mark.png" alt="Eat.in Logo" class="relative w-20 h-20 rounded-3xl object-contain shadow-xl shadow-orange-500/30 ring-4 ring-orange-100/90">
+        <img src="eat-in-mark.png?v=15" alt="Eat.in Logo" class="relative w-20 h-20 rounded-3xl object-contain shadow-xl shadow-orange-500/30 ring-4 ring-orange-100/90">
       </div>
 
       <!-- Letter-by-Letter Animated Name: Eat.in (Dropping sequentially) -->
@@ -320,7 +320,7 @@
         
         <!-- Brand Logo: Eat.in -->
         <a href="index.html" class="flex items-center gap-2 shrink-0">
-          <img src="eat-in-mark.png" alt="Eat.in Logo" class="w-10 h-10 rounded-xl shadow-md shadow-orange-500/20 object-contain shrink-0">
+          <img src="eat-in-mark.png?v=15" alt="Eat.in Logo" class="w-10 h-10 rounded-xl shadow-md shadow-orange-500/20 object-contain shrink-0">
           <div>
             <div class="flex items-baseline leading-none">
               <span class="text-2xl font-black tracking-tight text-slate-900">Eat</span>
@@ -655,7 +655,7 @@
   <!-- ================= 1-TAP PWA INSTALL BANNER (Direct Download & Install) ================= -->
   <div id="pwaInstallBanner" class="hidden fixed top-3 inset-x-3 sm:inset-x-auto sm:right-3 z-[60] max-w-sm bg-gradient-to-r from-slate-950 via-slate-900 to-orange-950 text-white p-3.5 rounded-2xl shadow-2xl border border-orange-500/50 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4">
     <div class="flex items-center gap-2.5">
-      <img src="icon-192.png" alt="Eat.in App" class="w-11 h-11 rounded-xl bg-white p-0.5 object-contain shadow-md shrink-0">
+      <img src="icon-192.png?v=15" alt="Eat.in App" class="w-11 h-11 rounded-xl bg-white p-0.5 object-contain shadow-md shrink-0">
       <div>
         <h5 class="text-xs font-black tracking-tight text-white flex items-center gap-1">
           <span>Install Eat.in App</span>
@@ -1159,7 +1159,7 @@
         <!-- Portal Brand & Security Header -->
         <div class="flex items-start justify-between border-b border-slate-100 pb-4 gap-3">
           <div class="flex items-center gap-3">
-            <img src="eat-in-mark.png" alt="Eat.in Logo" class="w-12 h-12 rounded-2xl object-contain shadow-md shrink-0">
+            <img src="eat-in-mark.png?v=15" alt="Eat.in Logo" class="w-12 h-12 rounded-2xl object-contain shadow-md shrink-0">
             <div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h4 class="font-black text-lg text-slate-900 leading-none">Eat<span class="text-[#FF5A36]">.in</span> <span class="text-xs font-bold text-slate-400">Kodad</span></h4>
@@ -1678,7 +1678,60 @@
       return true;
     }
 
+    function registerEatInServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      try {
+        navigator.serviceWorker.register('/sw.js?v=15', { updateViaCache: 'none' }).then((reg) => {
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              reg.update().catch(() => {});
+            }
+          });
+        }).catch(() => {});
+        let refreshing = false;
+        const hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+      } catch (e) {}
+    }
+
+    async function verifyPartnerStartupRedirect() {
+      if (!window.RealtimeBus || !RealtimeBus.getLastPortal) return '';
+      const lastPortal = RealtimeBus.getLastPortal();
+      if (lastPortal === 'restaurant') {
+        const restTok = RealtimeBus.getAuthToken('restaurant');
+        const restId = localStorage.getItem('kodadeats_restaurant_id');
+        if (restTok && restId) {
+          const sess = await RealtimeBus.verifySession('restaurant');
+          if (sess && sess.valid) return '/restaurant';
+        }
+      } else if (lastPortal === 'captain') {
+        const capTok = RealtimeBus.getAuthToken('captain');
+        const capObj = RealtimeBus.getCurrentCaptain();
+        if (capTok && capObj) {
+          const sess = await RealtimeBus.verifySession('captain');
+          if (sess && sess.valid) return '/captain';
+        }
+      }
+      return '';
+    }
+
+    function hasAnyLocalSessionHint() {
+      if (!window.RealtimeBus || !RealtimeBus.getAuthToken) return false;
+      const cTok = RealtimeBus.getAuthToken('customer');
+      const u = RealtimeBus.getCurrentUser();
+      if (cTok && cTok.includes('.') && u && u.isLoggedIn && u.phone) return true;
+      const lp = RealtimeBus.getLastPortal ? RealtimeBus.getLastPortal() : '';
+      if (lp === 'restaurant' && RealtimeBus.getAuthToken('restaurant') && localStorage.getItem('kodadeats_restaurant_id')) return true;
+      if (lp === 'captain' && RealtimeBus.getAuthToken('captain') && RealtimeBus.getCurrentCaptain()) return true;
+      return false;
+    }
+
     function startApp() {
+      registerEatInServiceWorker();
       initUserProfile();
       initialSessionCheckPromise = verifyCustomerStartupSession();
       initSplashScreen();
@@ -1702,28 +1755,48 @@
       startApp();
     }
 
-    // 1. Splash Screen with Letter Drop, Yellow Scooty on Line & Dedicated Post-Intro Portal Access Page
+    // 1. Splash Screen with Letter Drop, Yellow Scooty on Line & Zomato-Style Returning Entry
     function initSplashScreen() {
       const splash = document.getElementById('splashScreen');
       if (!splash) return;
 
-      // Start filling the line with bright yellow as the normal yellow scooty rolls on it (at 1.2s after letters drop)
+      const params = new URLSearchParams(window.location.search);
+      const portalOverride = params.get('portal');
+      const isReturning = hasAnyLocalSessionHint() || portalOverride === 'selector';
+      const splashDelayMs = isReturning ? 1600 : 4100;
+
+      if (portalOverride === 'selector' && window.RealtimeBus && RealtimeBus.setLastPortal) {
+        RealtimeBus.setLastPortal('');
+      }
+
+      // Start filling the line with bright yellow cleanly
       setTimeout(() => {
         const bar = document.getElementById('splashProgressBar');
         if (bar) {
-          bar.style.transition = 'width 2.8s cubic-bezier(0.35, 0, 0.25, 1)';
+          bar.style.transition = isReturning ? 'width 1.1s cubic-bezier(0.35, 0, 0.25, 1)' : 'width 2.8s cubic-bezier(0.35, 0, 0.25, 1)';
           bar.style.width = '100%';
         }
-      }, 1200);
+      }, isReturning ? 350 : 1200);
 
-      // Sequence:
-      // 0.0s - 1.2s: Letters drop down one by one (E, a, t, ., i, n)
-      // 1.2s - 4.0s: Normal yellow scooty rolls slowly left-to-right on top of line
-      // 4.1s: Reveal storefront ONLY if server-verified customer session exists; otherwise show Dedicated Portal Login Page
+      // Returning Customer/Partner -> Open immediately without asking OTP again (Zomato-style)
+      // New / unauthenticated visitor -> Dedicated 3-Portal Security Screen
       setTimeout(() => {
         splash.classList.add('opacity-0', 'pointer-events-none');
         setTimeout(async () => {
           splash.style.display = 'none';
+
+          if (portalOverride !== 'selector') {
+            try {
+              const partnerTarget = await Promise.race([
+                verifyPartnerStartupRedirect(),
+                new Promise(resolve => setTimeout(() => resolve(''), 1200))
+              ]);
+              if (partnerTarget) {
+                window.location.replace(partnerTarget);
+                return;
+              }
+            } catch (e) {}
+          }
 
           let isVerifiedCustomer = false;
           try {
@@ -1739,16 +1812,26 @@
             }
           } catch (e) {}
 
-          if (isVerifiedCustomer) {
+          if (portalOverride === 'selector') {
+            if (isVerifiedCustomer) {
+              initUserProfile();
+              unlockCustomerPortal();
+              openAuthGateModal('selector', false);
+            } else {
+              lockCustomerPortal();
+            }
+          } else if (isVerifiedCustomer) {
+            if (window.RealtimeBus && RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('customer');
             initUserProfile();
             unlockCustomerPortal();
+            if (window.RealtimeBus && RealtimeBus.syncOrders) RealtimeBus.syncOrders();
             console.log('Verified Customer session restored');
           } else {
             // New / unauthenticated visitor: Keep storefront locked & show Special 3-Portal Selection & Login Page
             lockCustomerPortal();
           }
-        }, 400);
-      }, 4100);
+        }, 350);
+      }, splashDelayMs);
     }
 
     let selectedCravingQuery = null;
@@ -3919,7 +4002,8 @@
         const existing = res.user || RealtimeBus.getCustomerByPhone(pendingCustomerPhone);
         const hasRealName = existing && existing.name && !/^Customer\s*\(\d+\)$/i.test(existing.name.trim());
         if (hasRealName) {
-          RealtimeBus.setCurrentUser({ ...existing, isLoggedIn: true });
+          if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('customer');
+          RealtimeBus.saveCustomerProfile({ ...existing, isLoggedIn: true });
           selectedLandmark = existing.landmark || pendingCustomerLandmark || selectedLandmark;
           syncLocationDisplays(selectedLandmark);
           initUserProfile();
@@ -3941,6 +4025,7 @@
       const name = document.getElementById('newCustName').value.trim() || `Customer (${pendingCustomerPhone.slice(-4)})`;
       const landmark = document.getElementById('newCustLandmark').value || pendingCustomerLandmark || selectedLandmark;
 
+      if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('customer');
       const profile = RealtimeBus.saveCustomerProfile({
         phone: pendingCustomerPhone,
         name: name,
@@ -4001,6 +4086,7 @@
         return;
       }
 
+      if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('captain');
       window.location.href = '/captain';
     }
 
@@ -4020,6 +4106,7 @@
           showAuthError('capGatePinError', res?.message || 'Invalid mobile number or Rider PIN.');
           return;
         }
+        if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('captain');
         window.location.href = '/captain';
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify PIN & Open Captain Portal ➔'; }
@@ -4068,6 +4155,7 @@
       }
 
       if (res.restId) localStorage.setItem('kodadeats_restaurant_id', res.restId);
+      if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('restaurant');
       window.location.href = '/restaurant';
     }
 
@@ -4088,6 +4176,7 @@
           return;
         }
         localStorage.setItem('kodadeats_restaurant_id', res.restId);
+        if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('restaurant');
         window.location.href = '/restaurant';
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify PIN & Open Kitchen Portal ➔'; }
@@ -4118,6 +4207,7 @@
     function logoutCurrentUser() {
       if (confirm("Are you sure you want to log out of Eat.in?")) {
         RealtimeBus.logoutUser();
+        if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('');
         initUserProfile();
         closeProfileDrawer();
         lockCustomerPortal();

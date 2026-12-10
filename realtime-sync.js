@@ -150,9 +150,7 @@ const RealtimeBus = (function() {
 
   function getApiUrl(endpoint) {
     const isHttp = typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http');
-    if (isHttp) return endpoint;
-    const base = serverUrl || 'https://kodadeats-2.onrender.com';
-    return `${base}${endpoint}`;
+    return isHttp ? endpoint : (serverUrl ? `${serverUrl}${endpoint}` : endpoint);
   }
 
   function sendApiRequest(endpoint, options = {}, preferredRole) {
@@ -677,8 +675,7 @@ const RealtimeBus = (function() {
     const res = await apiJson('/api/auth/send-otp-sms', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: cleanPhone }),
-      timeoutMs: 40000
+      body: JSON.stringify({ phone: cleanPhone })
     });
 
     if (res && res.code) {
@@ -687,10 +684,8 @@ const RealtimeBus = (function() {
     return {
       success: !!(res && res.success),
       phone: cleanPhone,
-      offline: !!(res && res.offline),
       smsDelivered: !!(res && res.smsDelivered),
       smsGatewayConfigured: !!(res && res.smsGatewayConfigured),
-      smsError: res?.smsError || '',
       message: res?.message || 'Could not reach verification server.'
     };
   }
@@ -728,8 +723,7 @@ const RealtimeBus = (function() {
         landmark: extra.landmark,
         address: extra.address,
         restId: extra.restId
-      }),
-      timeoutMs: 30000
+      })
     });
 
     if (res && res.success && res.token) {
@@ -749,8 +743,7 @@ const RealtimeBus = (function() {
     const res = await apiJson('/api/auth/partner-pin-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      timeoutMs: 30000
+      body: JSON.stringify(payload)
     });
     if (res && res.success && res.token) {
       setAuthToken(payload.role || 'restaurant', res.token);
