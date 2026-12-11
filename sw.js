@@ -3,7 +3,7 @@
  * Never caches /api/, /socket.io/, or private portals
  */
 
-const CACHE_NAME = 'kodadeats-v13';
+const CACHE_NAME = 'kodadeats-v15';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -13,6 +13,9 @@ const ASSETS_TO_CACHE = [
   './data.js',
   './realtime-sync.js',
   './manifest.json',
+  './icon-192.png?v=15',
+  './icon-512.png?v=15',
+  './eat-in-mark.png?v=15',
   './icon-192.png',
   './icon-512.png',
   './eat-in-mark.png'

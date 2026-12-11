@@ -47,10 +47,10 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <button onclick="openCaptainAuthModal('select')" title="Switch / Select Rider" class="bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black px-2.5 py-1.5 rounded-xl transition flex items-center gap-1 shadow-sm">
+        <button id="capBtnSwitchRider" onclick="openCaptainAuthModal('select')" title="Switch / Select Rider" class="hidden bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black px-2.5 py-1.5 rounded-xl transition flex items-center gap-1 shadow-sm">
           <span>⇄ Switch Rider</span>
         </button>
-        <button onclick="openCaptainAuthModal('register')" title="Register New Rider" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-bold px-2 py-1.5 rounded-xl transition flex items-center gap-1">
+        <button id="capBtnNewRider" onclick="openCaptainAuthModal('register')" title="Register New Rider" class="hidden bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-bold px-2 py-1.5 rounded-xl transition flex items-center gap-1">
           <span>+ New</span>
         </button>
         <button onclick="handleCaptainLogout()" title="Logout Rider" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-400 text-[11px] font-bold px-2 py-1.5 rounded-xl border border-slate-700 transition">
@@ -627,15 +627,44 @@
 
     function handleCaptainLogout() {
       if (confirm("Log out of Captain Portal?")) {
-        RealtimeBus.logoutCaptain();
+        if (window.RealtimeBus && RealtimeBus.clearRoleSession) RealtimeBus.clearRoleSession('captain');
+        else RealtimeBus.logoutCaptain();
         if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('');
         currentCaptain = null;
+        updateCapHeaderControls();
         openCaptainAuthModal('register');
       }
     }
 
+    function updateCapHeaderControls() {
+      const isAdmin = !!(window.RealtimeBus && RealtimeBus.getAuthToken && RealtimeBus.getAuthToken('admin'));
+      document.getElementById('capBtnSwitchRider')?.classList.toggle('hidden', !isAdmin);
+      document.getElementById('capBtnNewRider')?.classList.toggle('hidden', !isAdmin);
+    }
+
+    function applyDutyUIState() {
+      const dutyIndicator = document.getElementById('dutyIndicator');
+      const statusText = document.getElementById('dutyStatusText');
+      const btn = document.getElementById('dutyBtn');
+      if (!dutyIndicator || !statusText || !btn) return;
+      if (isOnDuty) {
+        dutyIndicator.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400';
+        statusText.textContent = 'ON DUTY (Ready in Kodad)';
+        btn.textContent = 'Go Offline';
+        btn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-3.5 py-1.5 rounded-xl shadow-sm transition';
+      } else {
+        dutyIndicator.className = 'w-3.5 h-3.5 rounded-full bg-red-500';
+        statusText.textContent = 'OFF DUTY (Paused)';
+        btn.textContent = 'Go Online';
+        btn.className = 'bg-slate-700 hover:bg-slate-600 text-white text-xs font-black px-3.5 py-1.5 rounded-xl shadow-sm transition';
+      }
+    }
+
     function renderCaptainProfile() {
+      updateCapHeaderControls();
       if (!currentCaptain) return;
+      isOnDuty = currentCaptain.isOnDuty !== false;
+      applyDutyUIState();
       document.getElementById('captainDisplayName').textContent = currentCaptain.name;
       document.getElementById('captainIdBadge').textContent = currentCaptain.id;
       const vehEl = document.getElementById('captainDisplayVehicle');
@@ -656,20 +685,10 @@
 
     function toggleDuty() {
       isOnDuty = !isOnDuty;
-      const dutyIndicator = document.getElementById('dutyIndicator');
-      const statusText = document.getElementById('dutyStatusText');
-      const btn = document.getElementById('dutyBtn');
-
-      if (isOnDuty) {
-        dutyIndicator.className = 'w-3.5 h-3.5 rounded-full bg-emerald-400';
-        statusText.textContent = 'ON DUTY (Ready in Kodad)';
-        btn.textContent = 'Go Offline';
-        btn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-3.5 py-1.5 rounded-xl shadow-sm transition';
-      } else {
-        dutyIndicator.className = 'w-3.5 h-3.5 rounded-full bg-red-500';
-        statusText.textContent = 'OFF DUTY (Paused)';
-        btn.textContent = 'Go Online';
-        btn.className = 'bg-slate-700 hover:bg-slate-600 text-white text-xs font-black px-3.5 py-1.5 rounded-xl shadow-sm transition';
+      applyDutyUIState();
+      if (currentCaptain && window.RealtimeBus && RealtimeBus.setCaptainDutyStatus) {
+        currentCaptain.isOnDuty = isOnDuty;
+        RealtimeBus.setCaptainDutyStatus(currentCaptain.id, isOnDuty);
       }
       checkAssignedDeliveries();
     }
@@ -703,7 +722,7 @@
 
       // Check if there is an unassigned incoming order in Kodad (Not declined by this captain)
       const incomingOrder = orders.find(o => 
-        (o.status === 'PLACED' || o.status === 'ACCEPTED') && 
+        (o.status === 'PLACED' || o.status === 'ACCEPTED' || o.status === 'PREPARING' || o.status === 'READY_FOR_PICKUP') && 
         !o.captain && 
         (!o.declinedCaptains || !o.declinedCaptains.includes(currentCaptain.id))
       );
@@ -1150,18 +1169,19 @@
         return;
       }
 
+      const payout = ((window.RealtimeBus && RealtimeBus.getTownSettings) ? RealtimeBus.getTownSettings().captainPayout : 30) || 30;
       list.innerHTML = orders.map(o => {
         const restObj = getLiveRestaurant(o);
         return `
         <div class="p-3 bg-slate-900/80 rounded-2xl border border-slate-700/60 flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
-            <img src="${(restObj && restObj.image) ? restObj.image : 'icon-192.png'}" alt="${restObj ? restObj.name : o.restaurant.name}" onerror="this.src='icon-192.png';" class="w-9 h-9 rounded-xl object-cover border border-slate-700 shrink-0 bg-slate-800">
+            <img src="${(restObj && restObj.image) ? restObj.image : 'icon-192.png?v=15'}" alt="${restObj ? restObj.name : o.restaurant.name}" onerror="this.src='icon-192.png?v=15';" class="w-9 h-9 rounded-xl object-cover border border-slate-700 shrink-0 bg-slate-800">
             <div class="min-w-0">
               <span class="font-bold text-white block truncate text-xs">#${o.id} • ${restObj ? restObj.name : o.restaurant.name}</span>
               <span class="text-slate-400 text-[11px] block truncate">To: ${o.customer.landmark || o.customer.address}</span>
             </div>
           </div>
-          <span class="font-black text-emerald-400 text-xs shrink-0">+₹30.00</span>
+          <span class="font-black text-emerald-400 text-xs shrink-0">+₹${payout}.00</span>
         </div>
       `;
       }).join('');

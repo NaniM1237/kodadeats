@@ -1499,9 +1499,20 @@
             </div>
             <p id="restGatePinError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
             <button id="gateRestPinBtn" type="submit" class="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 text-white font-black text-xs py-3 rounded-xl shadow-md shadow-amber-500/20 transition active:scale-95">
-              🔑 Verify PIN & Open Kitchen Portal ➔
+              🔑 Verify PIN & Select Kitchen ➔
             </button>
           </form>
+
+          <!-- Verified Owned Kitchen Selector (Strictly ONLY the verified owner's store(s)) -->
+          <div id="restaurantSelectStep" class="hidden space-y-3 pt-1">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 space-y-0.5">
+              <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">✓ Mobile Verified</span>
+              <h5 class="font-black text-xs text-slate-900">Select Your Kitchen to Continue</h5>
+              <p class="text-[10px] text-slate-600">Only stores registered to your phone number appear below.</p>
+            </div>
+            <div id="gateOwnedKitchensList" class="max-h-56 overflow-y-auto space-y-2 pr-1"></div>
+            <p id="restGateSelectError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl"></p>
+          </div>
         </div>
 
       </div>
@@ -3799,11 +3810,14 @@
       } else if (portalRole === 'restaurant') {
         const otpPane = document.getElementById('restAuthOtpPane');
         const pinPane = document.getElementById('restAuthPinPane');
+        const selStep = document.getElementById('restaurantSelectStep');
         const otpBtn = document.getElementById('restMethodOtpBtn');
         const pinBtn = document.getElementById('restMethodPinBtn');
+        if (selStep) selStep.classList.add('hidden');
         showAuthError('restGateOtpError', '');
         showAuthError('restGateVerifyError', '');
         showAuthError('restGatePinError', '');
+        showAuthError('restGateSelectError', '');
         if (method === 'pin') {
           if (otpPane) otpPane.classList.add('hidden');
           if (pinPane) pinPane.classList.remove('hidden');
@@ -4140,6 +4154,52 @@
       document.getElementById('restaurantPhoneStep').classList.remove('hidden');
     }
 
+    function showGateOwnedKitchenSelection(ownedList = []) {
+      const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      const otpPane = document.getElementById('restAuthOtpPane');
+      const pinPane = document.getElementById('restAuthPinPane');
+      const selStep = document.getElementById('restaurantSelectStep');
+      const listEl = document.getElementById('gateOwnedKitchensList');
+      showAuthError('restGateSelectError', '');
+      if (otpPane) otpPane.classList.add('hidden');
+      if (pinPane) pinPane.classList.add('hidden');
+      if (selStep) selStep.classList.remove('hidden');
+      if (!listEl) return;
+
+      listEl.innerHTML = ownedList.map(r => `
+        <button type="button" onclick="confirmGateKitchenSelect('${esc(r.id)}', this)" class="w-full text-left p-3 rounded-2xl bg-amber-50/70 hover:bg-amber-100/70 border-2 border-amber-200 hover:border-amber-500 transition flex items-center justify-between gap-2.5 shadow-2xs">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${esc(r.image || 'icon-192.png?v=15')}" onerror="this.src='icon-192.png?v=15';" class="w-12 h-10 rounded-xl object-cover bg-white border border-amber-200 shrink-0">
+            <div class="min-w-0">
+              <h6 class="font-black text-xs text-slate-900 leading-snug break-words">${esc(r.name)}</h6>
+              <p class="text-[10px] font-mono font-bold text-amber-800">ID: ${esc(r.id)}</p>
+              <p class="text-[10px] text-slate-500 truncate">${esc(r.location || 'Kodad')}</p>
+            </div>
+          </div>
+          <span class="bg-amber-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl shrink-0">Open ➔</span>
+        </button>
+      `).join('');
+    }
+
+    async function confirmGateKitchenSelect(restId, btnEl) {
+      showAuthError('restGateSelectError', '');
+      if (btnEl) { btnEl.disabled = true; }
+      try {
+        const res = (window.RealtimeBus && RealtimeBus.selectKitchenAccount)
+          ? await RealtimeBus.selectKitchenAccount(restId)
+          : { success: true, restId };
+        if (!res || !res.success) {
+          showAuthError('restGateSelectError', res?.message || 'Unauthorized kitchen selection.');
+          return;
+        }
+        localStorage.setItem('kodadeats_restaurant_id', res.restId || restId);
+        if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('restaurant');
+        window.location.href = '/restaurant';
+      } finally {
+        if (btnEl) { btnEl.disabled = false; }
+      }
+    }
+
     async function handleVerifyRestaurantOtp() {
       const otpVal = (document.getElementById('authRestOtpInput').value || '').trim();
       showAuthError('restGateVerifyError', '');
@@ -4154,9 +4214,14 @@
         return;
       }
 
-      if (res.restId) localStorage.setItem('kodadeats_restaurant_id', res.restId);
-      if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('restaurant');
-      window.location.href = '/restaurant';
+      const ownedList = Array.isArray(res.ownedRestaurants) && res.ownedRestaurants.length > 0
+        ? res.ownedRestaurants
+        : (res.restaurant ? [res.restaurant] : []);
+      if (ownedList.length === 0) {
+        showAuthError('restGateVerifyError', 'No restaurant kitchen linked to this mobile number.');
+        return;
+      }
+      showGateOwnedKitchenSelection(ownedList);
     }
 
     async function handleRestaurantPinLogin() {
@@ -4175,11 +4240,12 @@
           showAuthError('restGatePinError', res?.message || 'Invalid mobile number or Partner PIN.');
           return;
         }
-        localStorage.setItem('kodadeats_restaurant_id', res.restId);
-        if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('restaurant');
-        window.location.href = '/restaurant';
+        const ownedList = Array.isArray(res.ownedRestaurants) && res.ownedRestaurants.length > 0
+          ? res.ownedRestaurants
+          : (res.restaurant ? [res.restaurant] : []);
+        showGateOwnedKitchenSelection(ownedList);
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify PIN & Open Kitchen Portal ➔'; }
+        if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify PIN & Select Kitchen ➔'; }
       }
     }
 

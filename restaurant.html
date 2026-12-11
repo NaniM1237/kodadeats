@@ -68,14 +68,15 @@
         <img id="restHeaderImage" src="icon-192.png?v=15" alt="Kitchen Image" onerror="this.src='icon-192.png?v=15';" class="w-12 h-12 rounded-2xl object-contain border-2 border-orange-500/60 shadow-md shadow-orange-500/25 shrink-0 bg-slate-800">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 id="restHeaderName" class="text-base md:text-lg font-black text-white leading-snug">Kodad Biryani House</h1>
+            <h1 id="restHeaderName" class="text-base md:text-lg font-black text-white leading-snug">Verify Kitchen Login</h1>
+            <span id="restHeaderIdBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">--</span>
             <button id="kitchenStatusToggleBtn" onclick="toggleCurrentKitchenStatus()" title="Tap to toggle Kitchen OPEN / CLOSED" class="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2.5 py-1 rounded-full border border-emerald-500/30 flex items-center gap-1.5 transition hover:scale-105 active:scale-95 shadow-sm shrink-0">
               <span id="kitchenStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span id="kitchenStatusText">🟢 OPEN FOR ORDERS</span>
             </button>
           </div>
           <p id="restHeaderSubtitle" class="text-xs text-slate-400 truncate">
-            <span id="restHeaderLocation">Khammam Cross Road, Kodad</span> • Owner: <b id="restHeaderOwner" class="text-slate-200">Afzal Bhai</b> • <span id="restHeaderPhone" class="text-amber-400 font-mono">+91 9848011111</span>
+            <span id="restHeaderLocation">Kodad</span> • Owner: <b id="restHeaderOwner" class="text-slate-200">--</b> • <span id="restHeaderPhone" class="text-amber-400 font-mono">+91 --</span>
           </p>
         </div>
       </div>
@@ -90,7 +91,7 @@
           <span>🚨</span>
           <span class="hidden sm:inline">Alert Admin</span>
         </button>
-        <button onclick="openRestAuthModal('switch')" title="Switch Kitchen Partner" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-3 py-2 rounded-xl transition shadow-sm flex items-center gap-1.5">
+        <button id="btnHeaderSwitchKitchen" onclick="openRestAuthModal('switch')" title="Switch Kitchen Branch" class="hidden bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-3 py-2 rounded-xl transition shadow-sm flex items-center gap-1.5">
           <span>⇄</span>
           <span>Switch Kitchen</span>
         </button>
@@ -155,26 +156,40 @@
 
         <!-- Step 2: Enter OTP -->
         <div id="restOtpStep2" class="hidden space-y-3">
-          <div class="bg-orange-950/40 border border-orange-500/40 rounded-xl p-2.5 text-center">
-            <span class="text-xs text-slate-300 block">OTP sent to: <b id="restTargetPhoneDisplay" class="text-amber-400">+91</b></span>
-            <button onclick="backToRestStep1()" class="text-[10px] text-orange-400 hover:underline font-bold mt-0.5">Change Number</button>
+          <div class="bg-orange-950/40 border border-orange-500/40 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-300">OTP sent to: <b id="restTargetPhoneDisplay" class="text-amber-400 font-mono">+91</b></span>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <button type="button" onclick="sendRestaurantOtp()" class="text-[11px] text-amber-300 hover:underline font-bold">↻ Resend</button>
+              <button type="button" onclick="backToRestStep1()" class="text-[11px] text-orange-400 hover:underline font-bold">Change</button>
+            </div>
           </div>
           <p id="restSmsGatewayHint" class="hidden text-[10px] text-amber-300 bg-amber-950/50 border border-amber-800/60 px-2.5 py-1.5 rounded-lg leading-relaxed"></p>
 
           <div>
             <label class="text-[11px] font-bold text-slate-300 block mb-1">Enter 6-Digit OTP:</label>
-            <input id="restOtpInput" type="tel" maxlength="6" placeholder="000000" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-center text-lg font-black tracking-widest font-mono text-amber-300 focus:outline-none focus:border-amber-400">
+            <input id="restOtpInput" type="tel" maxlength="6" inputmode="numeric" placeholder="000000" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-center text-lg font-black tracking-widest font-mono text-amber-300 focus:outline-none focus:border-amber-400">
           </div>
 
           <div id="restDetectedInfo" class="bg-slate-800 p-2.5 rounded-xl border border-slate-700 text-xs text-slate-300">
-            <span>Matching Restaurant: <b id="restDetectedName" class="text-white">Verifying...</b></span>
+            <span>Status: <b id="restDetectedName" class="text-white">Enter 6-digit OTP to verify ownership</b></span>
           </div>
 
           <button onclick="verifyRestaurantOtpAndLogin()" id="restVerifyOtpBtn" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-black py-3 rounded-xl text-xs shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-1.5">
             <span>✓</span>
-            <span>Verify OTP & Open Kitchen Portal ➔</span>
+            <span>Verify OTP & Select Kitchen ➔</span>
           </button>
         </div>
+      </div>
+
+      <!-- STEP 3: VERIFIED OWNED KITCHEN SELECTION (Strictly Owned Kitchen(s) Only) -->
+      <div id="restSelectKitchenView" class="hidden space-y-3">
+        <div class="bg-emerald-950/40 border border-emerald-500/40 rounded-2xl p-3 space-y-1">
+          <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 block">✓ Verified Owner Identity</span>
+          <h4 class="text-sm font-black text-white">Select Your Kitchen to Open Dashboard</h4>
+          <p class="text-[11px] text-slate-300">Only kitchens registered to your mobile number are shown below.</p>
+        </div>
+        <div id="restOwnedCardsContainer" class="max-h-60 overflow-y-auto space-y-2.5 pr-1"></div>
+        <p id="restSelectKitchenError" class="hidden text-[11px] font-bold text-rose-400"></p>
       </div>
 
       <!-- VIEW 2: Partner PIN Login (plus Admin-Only Kitchen Switcher) -->
@@ -371,6 +386,15 @@
     });
 
     let verifiedRestProfile = null;
+    let ownedKitchenList = [];
+
+    function updateKitchenSwitchButtonVisibility() {
+      const btn = document.getElementById('btnHeaderSwitchKitchen');
+      if (!btn) return;
+      const isAdmin = !!(window.RealtimeBus && RealtimeBus.getAuthToken && RealtimeBus.getAuthToken('admin'));
+      const canSwitch = isAdmin || (Array.isArray(ownedKitchenList) && ownedKitchenList.length > 1);
+      btn.classList.toggle('hidden', !canSwitch);
+    }
 
     async function initRestaurantApp() {
       const storedRestId = localStorage.getItem('kodadeats_restaurant_id');
@@ -384,38 +408,48 @@
           return;
         }
         if (sess.restaurant) verifiedRestProfile = sess.restaurant;
+        if (Array.isArray(sess.ownedRestaurants)) ownedKitchenList = sess.ownedRestaurants;
         activeRestaurantId = (sess.restaurant && sess.restaurant.id) || storedRestId;
         localStorage.setItem('kodadeats_restaurant_id', activeRestaurantId);
         if (RealtimeBus.setLastPortal) RealtimeBus.setLastPortal('restaurant');
         if (RealtimeBus.syncCatalog) RealtimeBus.syncCatalog();
         if (RealtimeBus.syncOrders) RealtimeBus.syncOrders();
+        updateKitchenSwitchButtonVisibility();
         document.getElementById('restAuthModal').classList.add('hidden');
         loadRestaurantDetails();
         renderRestaurantOrders();
         renderKitchenMenu();
       } else {
         if (!authToken) localStorage.removeItem('kodadeats_restaurant_id');
+        updateKitchenSwitchButtonVisibility();
         openRestAuthModal('phone');
       }
     }
 
-    function openRestAuthModal(mode = 'switch') {
+    function openRestAuthModal(mode = 'phone') {
       const modal = document.getElementById('restAuthModal');
       const closeBtn = document.getElementById('restModalCloseBtn');
       const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('restaurant') : '';
       const hasActive = !!(authToken && localStorage.getItem('kodadeats_restaurant_id'));
       if (closeBtn) closeBtn.style.display = hasActive ? 'flex' : 'none';
 
+      const selView = document.getElementById('restSelectKitchenView');
+      if (mode === 'switch' && Array.isArray(ownedKitchenList) && ownedKitchenList.length > 0 && hasActive) {
+        modal.classList.remove('hidden');
+        showOwnedKitchenSelection(ownedKitchenList);
+        return;
+      }
+      if (selView) selView.classList.add('hidden');
       modal.classList.remove('hidden');
       renderPartnerCards();
-      switchRestModalTab(mode === 'partner' ? 'partner' : 'phone');
+      switchRestModalTab(mode === 'partner' || mode === 'switch' ? 'partner' : 'phone');
     }
 
     function closeRestAuthModal() {
       const authToken = (window.RealtimeBus && RealtimeBus.getAuthToken) ? RealtimeBus.getAuthToken('restaurant') : '';
       const hasActive = !!(authToken && localStorage.getItem('kodadeats_restaurant_id'));
       if (!hasActive) {
-        alert("Please verify your Kitchen Partner OTP or PIN first!");
+        alert("Please verify your Kitchen Partner OTP or PIN and select your kitchen first!");
         return;
       }
       document.getElementById('restAuthModal').classList.add('hidden');
@@ -426,6 +460,8 @@
       const btnPartner = document.getElementById('restTabPartnerBtn');
       const viewPhone = document.getElementById('restViewPhone');
       const viewPartner = document.getElementById('restViewPartner');
+      const selView = document.getElementById('restSelectKitchenView');
+      if (selView) selView.classList.add('hidden');
 
       if (tab === 'phone') {
         btnPhone.className = 'py-2 rounded-xl text-center transition bg-orange-600 text-white font-black shadow-xs';
@@ -487,6 +523,7 @@
       if (window.RealtimeBus && RealtimeBus.setLastPortal) {
         RealtimeBus.setLastPortal('restaurant');
       }
+      updateKitchenSwitchButtonVisibility();
       document.getElementById('restAuthModal').classList.add('hidden');
       loadRestaurantDetails();
       renderRestaurantOrders();
@@ -494,12 +531,72 @@
       if (typeof confetti === 'function') confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
     }
 
+    function showOwnedKitchenSelection(ownedList = []) {
+      const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(String(s ?? '')) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      ownedKitchenList = Array.isArray(ownedList) ? ownedList : [];
+      updateKitchenSwitchButtonVisibility();
+
+      const viewPhone = document.getElementById('restViewPhone');
+      const viewPartner = document.getElementById('restViewPartner');
+      const selView = document.getElementById('restSelectKitchenView');
+      const container = document.getElementById('restOwnedCardsContainer');
+      const errEl = document.getElementById('restSelectKitchenError');
+      if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+      if (viewPhone) viewPhone.classList.add('hidden');
+      if (viewPartner) viewPartner.classList.add('hidden');
+      if (selView) selView.classList.remove('hidden');
+
+      if (!container) return;
+      if (ownedKitchenList.length === 0) {
+        container.innerHTML = `<p class="text-xs text-rose-400 p-3 bg-rose-950/40 rounded-xl border border-rose-800">No kitchen is registered to this mobile number.</p>`;
+        return;
+      }
+
+      container.innerHTML = ownedKitchenList.map(r => `
+        <div class="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 hover:border-orange-500 transition space-y-2.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="${esc(r.image || 'icon-192.png?v=15')}" alt="${esc(r.name)}" onerror="this.src='icon-192.png?v=15';" class="w-16 h-11 rounded-xl object-cover object-center border border-slate-700 shrink-0 bg-slate-900">
+            <div class="min-w-0 flex-1">
+              <h5 class="font-black text-sm text-white leading-snug break-words">${esc(r.name)}</h5>
+              <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-orange-500/20 text-amber-300 border border-orange-500/30">ID: ${esc(r.id)}</span>
+                <span class="text-[10px] text-slate-400">• ${esc(r.location || 'Kodad')}</span>
+              </div>
+              <p class="text-[11px] text-slate-300 mt-0.5">${esc(r.ownerName || 'Partner')} • +91 ${esc(r.phone || '--')}</p>
+            </div>
+          </div>
+          <button type="button" onclick="confirmSelectOwnedKitchen('${esc(r.id)}', this)" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-black text-xs py-2.5 rounded-xl shadow-md transition">
+            Open This Kitchen Dashboard ➔
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function confirmSelectOwnedKitchen(restId, btnEl) {
+      const errEl = document.getElementById('restSelectKitchenError');
+      if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Opening Verified Kitchen...'; }
+      try {
+        const res = (window.RealtimeBus && RealtimeBus.selectKitchenAccount)
+          ? await RealtimeBus.selectKitchenAccount(restId)
+          : { success: true, restId };
+        if (!res || !res.success) {
+          if (errEl) { errEl.textContent = res?.message || 'Access denied for this kitchen.'; errEl.classList.remove('hidden'); }
+          return;
+        }
+        const chosen = res.restaurant || ownedKitchenList.find(k => k.id === restId) || verifiedRestProfile;
+        selectRestaurant(res.restId || restId, chosen);
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Open This Kitchen Dashboard ➔'; }
+      }
+    }
+
     async function sendRestaurantOtp() {
       const phoneInput = document.getElementById('restLoginPhone');
       const errEl = document.getElementById('restOtpErrorMsg');
       const hintEl = document.getElementById('restSmsGatewayHint');
       const btn = document.getElementById('restSendOtpBtn');
-      const cleanPhone = (phoneInput.value || '').replace(/\D/g, '').slice(-10);
+      const cleanPhone = (phoneInput.value || '').replace(/\D/g, '').slice(-10) || pendingRestPhone;
 
       if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
       if (cleanPhone.length !== 10) {
@@ -507,7 +604,7 @@
         return;
       }
 
-      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Sending Real OTP...</span>'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Waking Server & Sending OTP...</span>'; }
       try {
         const res = await RealtimeBus.generateOtp(cleanPhone);
         if (!res || !res.success) {
@@ -516,21 +613,21 @@
         }
 
         pendingRestPhone = cleanPhone;
-        const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-        const match = allRests.find(r => (r.phone || '').replace(/\D/g, '').slice(-10) === cleanPhone);
         const nameEl = document.getElementById('restDetectedName');
-        if (match) {
-          nameEl.textContent = `${match.name} (${match.ownerName || 'Partner'})`;
-        } else {
-          nameEl.textContent = `Kitchen Verification (+91 ${cleanPhone})`;
+        if (nameEl) {
+          nameEl.textContent = `Enter OTP sent to +91 ${cleanPhone} to verify your kitchen`;
         }
 
         if (hintEl) {
-          if (!res.smsGatewayConfigured && !res.smsDelivered) {
+          if (res.smsDelivered) {
+            hintEl.textContent = '📱 Real SMS OTP sent! Enter the 6 digits below.';
+            hintEl.className = 'text-[10px] text-emerald-300 bg-emerald-950/50 border border-emerald-800/60 px-2.5 py-1.5 rounded-lg leading-relaxed';
+          } else if (!res.smsGatewayConfigured) {
             hintEl.textContent = '⚠️ Live SMS gateway pending — check Admin Live OTP Desk or use your Partner PIN.';
-            hintEl.classList.remove('hidden');
+            hintEl.className = 'text-[10px] text-amber-300 bg-amber-950/50 border border-amber-800/60 px-2.5 py-1.5 rounded-lg leading-relaxed';
           } else {
-            hintEl.classList.add('hidden');
+            hintEl.textContent = `⚠️ SMS delivery failed${res.smsError ? ` (${res.smsError})` : ''}. Tap Resend or use Partner PIN.`;
+            hintEl.className = 'text-[10px] text-rose-300 bg-rose-950/50 border border-rose-800/60 px-2.5 py-1.5 rounded-lg leading-relaxed';
           }
         }
 
@@ -555,7 +652,7 @@
         return;
       }
 
-      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Verifying with Server...</span>'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Verifying Ownership...</span>'; }
       try {
         const res = await RealtimeBus.verifyOtp(pendingRestPhone, otp, { role: 'restaurant' });
         if (!res || !res.success) {
@@ -563,13 +660,16 @@
           return;
         }
         const restId = res.restId || (res.restaurant && res.restaurant.id);
-        if (!restId) {
+        const ownedList = Array.isArray(res.ownedRestaurants) && res.ownedRestaurants.length > 0
+          ? res.ownedRestaurants
+          : (res.restaurant ? [res.restaurant] : []);
+        if (!restId && ownedList.length === 0) {
           alert("No linked restaurant found for this account. Contact Eat.in Kodad Admin.");
           return;
         }
-        selectRestaurant(restId, res.restaurant || null);
+        showOwnedKitchenSelection(ownedList);
       } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = '<span>✓</span><span>Verify OTP & Open Kitchen Portal ➔</span>'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = '<span>✓</span><span>Verify OTP & Select Kitchen ➔</span>'; }
       }
     }
 
@@ -593,11 +693,14 @@
           return;
         }
         const restId = res.restId || (res.restaurant && res.restaurant.id);
-        if (!restId) {
+        const ownedList = Array.isArray(res.ownedRestaurants) && res.ownedRestaurants.length > 0
+          ? res.ownedRestaurants
+          : (res.restaurant ? [res.restaurant] : []);
+        if (!restId && ownedList.length === 0) {
           if (errEl) { errEl.textContent = "No kitchen linked to this PIN."; errEl.classList.remove('hidden'); }
           return;
         }
-        selectRestaurant(restId, res.restaurant || null);
+        showOwnedKitchenSelection(ownedList);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '🔑 Verify Partner PIN & Enter Kitchen ➔'; }
       }
@@ -605,35 +708,43 @@
 
     function handleRestaurantLogout() {
       if (confirm("Do you want to log out of this Kitchen dashboard?")) {
-        localStorage.removeItem('kodadeats_restaurant_id');
         verifiedRestProfile = null;
-        if (window.RealtimeBus && RealtimeBus.setAuthToken) {
-          RealtimeBus.setAuthToken('restaurant', '');
+        ownedKitchenList = [];
+        if (window.RealtimeBus && RealtimeBus.clearRoleSession) {
+          RealtimeBus.clearRoleSession('restaurant');
+        } else {
+          localStorage.removeItem('kodadeats_restaurant_id');
+          if (window.RealtimeBus && RealtimeBus.setAuthToken) RealtimeBus.setAuthToken('restaurant', '');
         }
         if (window.RealtimeBus && RealtimeBus.setLastPortal) {
           RealtimeBus.setLastPortal('');
         }
         activeRestaurantId = '';
+        updateKitchenSwitchButtonVisibility();
         openRestAuthModal('phone');
       }
     }
 
     function loadRestaurantDetails() {
+      if (!activeRestaurantId) {
+        openRestAuthModal('phone');
+        return;
+      }
       const allRests = (window.RealtimeBus && RealtimeBus.getRestaurants) ? RealtimeBus.getRestaurants() : (KODAD_DATA.restaurants || []);
-      const rest = allRests.find(r => r.id === activeRestaurantId) || verifiedRestProfile || allRests[0] || {
-        id: 'rest-default',
-        name: 'Kodad Partner Kitchen',
-        location: 'Kodad Town',
-        ownerName: 'Kitchen Partner',
-        phone: '9640103505',
-        image: 'icon-192.png'
-      };
+      const fromCatalog = allRests.find(r => r.id === activeRestaurantId);
+      const rest = (verifiedRestProfile && verifiedRestProfile.id === activeRestaurantId)
+        ? { ...fromCatalog, ...verifiedRestProfile }
+        : fromCatalog;
+      if (!rest) return;
+
       const headerImg = document.getElementById('restHeaderImage');
-      if (headerImg) headerImg.src = rest.image || 'icon-192.png';
-      document.getElementById('restHeaderName').textContent = rest.name;
+      if (headerImg) headerImg.src = rest.image || 'icon-192.png?v=15';
+      document.getElementById('restHeaderName').textContent = rest.name || 'My Kitchen';
+      const idBadge = document.getElementById('restHeaderIdBadge');
+      if (idBadge) idBadge.textContent = `ID: ${rest.id}`;
       document.getElementById('restHeaderLocation').textContent = rest.location || 'Kodad';
       document.getElementById('restHeaderOwner').textContent = rest.ownerName || 'Partner';
-      document.getElementById('restHeaderPhone').textContent = `+91 ${rest.phone}`;
+      document.getElementById('restHeaderPhone').textContent = rest.phone ? `+91 ${rest.phone}` : 'Verified Owner';
 
       const isOpen = RealtimeBus.getRestaurantStatus ? RealtimeBus.getRestaurantStatus(rest.id, rest.isOpen !== false) : true;
       updateKitchenStatusUI(isOpen);
@@ -739,7 +850,8 @@
       document.getElementById('statRestOrders').textContent = restOrdersInPeriod.length;
       document.getElementById('restOrderCountBadge').textContent = `${restOrdersInPeriod.length} orders`;
 
-      const activeCook = restOrdersInPeriod.filter(o => o.status === 'ACCEPTED' || o.status === 'PLACED' || o.status === 'CAPTAIN_ASSIGNED').length;
+      const activeStatuses = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'CAPTAIN_ASSIGNED']);
+      const activeCook = restOrdersInPeriod.filter(o => activeStatuses.has(o.status)).length;
       document.getElementById('statItemsToCook').textContent = activeCook;
 
       const handedOverCount = restOrdersInPeriod.filter(o => o.status === 'PICKED_UP' || o.status === 'DELIVERED').length;
@@ -748,7 +860,7 @@
       // Filter by status if selected
       let displayOrders = restOrdersInPeriod;
       if (currentStatusFilter === 'ACTIVE') {
-        displayOrders = restOrdersInPeriod.filter(o => o.status === 'PLACED' || o.status === 'ACCEPTED' || o.status === 'CAPTAIN_ASSIGNED');
+        displayOrders = restOrdersInPeriod.filter(o => activeStatuses.has(o.status));
       } else if (currentStatusFilter === 'HANDED') {
         displayOrders = restOrdersInPeriod.filter(o => o.status === 'PICKED_UP');
       } else if (currentStatusFilter === 'DELIVERED') {
@@ -770,7 +882,8 @@
 
       container.innerHTML = displayOrders.map(order => {
         const isPlaced = order.status === 'PLACED';
-        const isAccepted = order.status === 'ACCEPTED';
+        const isAccepted = order.status === 'ACCEPTED' || order.status === 'PREPARING';
+        const isReady = order.status === 'READY_FOR_PICKUP';
         const isAssigned = order.status === 'CAPTAIN_ASSIGNED';
         const isPickedUp = order.status === 'PICKED_UP';
         const isDelivered = order.status === 'DELIVERED';
@@ -783,6 +896,9 @@
         } else if (isAccepted) {
           badgeBg = 'bg-amber-500/20 text-amber-300 font-extrabold border border-amber-500/40';
           badgeLabel = `⏳ Cooking (~${order.prepTime || 20}m prep)`;
+        } else if (isReady) {
+          badgeBg = 'bg-emerald-500/20 text-emerald-300 font-extrabold border border-emerald-500/40';
+          badgeLabel = '🍽️ Food Ready for Rider Pickup';
         } else if (isAssigned) {
           badgeBg = 'bg-blue-500/20 text-blue-300 font-extrabold border border-blue-500/40';
           badgeLabel = '🛵 Rider Arriving at Kitchen';
@@ -922,8 +1038,14 @@
                   </button>
                 ` : ''}
 
-                <!-- If ACCEPTED or CAPTAIN_ASSIGNED: Hand Over Food to Rider Button -->
-                ${(isAccepted || isAssigned) ? `
+                <!-- If ACCEPTED, READY_FOR_PICKUP or CAPTAIN_ASSIGNED: Mark Ready & Hand Over Food to Rider -->
+                ${isAccepted ? `
+                  <button onclick="kitchenMarkReady('${order.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-3.5 py-2.5 rounded-xl shadow-md transition flex items-center gap-1">
+                    <span>🍽️</span>
+                    <span>Mark Food Ready</span>
+                  </button>
+                ` : ''}
+                ${(isAccepted || isReady || isAssigned) ? `
                   <button onclick="kitchenHandOverToRider('${order.id}')" class="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 text-white font-black text-xs px-4 py-2.5 rounded-xl shadow-lg shadow-purple-600/30 transition flex items-center gap-1.5 animate-pulse">
                     <span>📦</span>
                     <span>Food Cooked & Given to Rider ➔</span>
@@ -967,7 +1089,13 @@
       }
     }
 
-    // Hand Over to Rider Button
+    // Mark Food Ready & Hand Over to Rider Buttons
+    function kitchenMarkReady(orderId) {
+      RealtimeBus.updateOrderStatus(orderId, 'READY_FOR_PICKUP');
+      RealtimeBus.Sounds.playBell();
+      renderRestaurantOrders();
+    }
+
     function kitchenHandOverToRider(orderId) {
       RealtimeBus.markPickedUp(orderId);
       RealtimeBus.Sounds.playBell();

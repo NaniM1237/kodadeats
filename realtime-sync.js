@@ -150,7 +150,9 @@ const RealtimeBus = (function() {
 
   function getApiUrl(endpoint) {
     const isHttp = typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http');
-    return isHttp ? endpoint : (serverUrl ? `${serverUrl}${endpoint}` : endpoint);
+    if (isHttp) return endpoint;
+    const base = serverUrl || 'https://kodadeats-2.onrender.com';
+    return `${base}${endpoint}`;
   }
 
   function sendApiRequest(endpoint, options = {}, preferredRole) {
@@ -662,6 +664,8 @@ const RealtimeBus = (function() {
   function logoutUser() {
     try {
       localStorage.removeItem(STORAGE_KEY_CURRENT_USER);
+      localStorage.removeItem(STORAGE_KEY_ORDERS);
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_ORDER);
       setAuthToken('customer', '');
       emit('USER_LOGGED_OUT', null);
     } catch (e) {}
@@ -675,7 +679,8 @@ const RealtimeBus = (function() {
     const res = await apiJson('/api/auth/send-otp-sms', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: cleanPhone })
+      body: JSON.stringify({ phone: cleanPhone }),
+      timeoutMs: 40000
     });
 
     if (res && res.code) {
@@ -684,8 +689,10 @@ const RealtimeBus = (function() {
     return {
       success: !!(res && res.success),
       phone: cleanPhone,
+      offline: !!(res && res.offline),
       smsDelivered: !!(res && res.smsDelivered),
       smsGatewayConfigured: !!(res && res.smsGatewayConfigured),
+      smsError: res?.smsError || '',
       message: res?.message || 'Could not reach verification server.'
     };
   }
@@ -723,7 +730,8 @@ const RealtimeBus = (function() {
         landmark: extra.landmark,
         address: extra.address,
         restId: extra.restId
-      })
+      }),
+      timeoutMs: 30000
     });
 
     if (res && res.success && res.token) {
@@ -743,7 +751,8 @@ const RealtimeBus = (function() {
     const res = await apiJson('/api/auth/partner-pin-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      timeoutMs: 30000
     });
     if (res && res.success && res.token) {
       setAuthToken(payload.role || 'restaurant', res.token);
@@ -754,10 +763,33 @@ const RealtimeBus = (function() {
     return res;
   }
 
+  async function selectKitchenAccount(restId) {
+    if (!restId) return { success: false, message: 'Kitchen selection required.' };
+    const res = await apiJson('/api/auth/select-kitchen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restId }),
+      timeoutMs: 25000
+    }, 'restaurant');
+    if (res && res.success && res.token) {
+      setAuthToken('restaurant', res.token);
+      try {
+        localStorage.setItem('kodadeats_restaurant_id', res.restId || restId);
+        localStorage.removeItem(STORAGE_KEY_ORDERS);
+      } catch (e) {}
+      syncCloudOrders();
+    }
+    return res;
+  }
+
   function clearRoleSession(role = 'customer') {
     setAuthToken(role, '');
+    try { localStorage.removeItem(STORAGE_KEY_ORDERS); } catch (e) {}
     if (role === 'customer') {
-      try { localStorage.removeItem(STORAGE_KEY_CURRENT_USER); } catch (e) {}
+      try {
+        localStorage.removeItem(STORAGE_KEY_CURRENT_USER);
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_ORDER);
+      } catch (e) {}
     } else if (role === 'captain') {
       try { localStorage.removeItem(STORAGE_KEY_CURRENT_CAPTAIN); } catch (e) {}
     } else if (role === 'restaurant') {
@@ -768,9 +800,9 @@ const RealtimeBus = (function() {
   async function verifySession(preferredRole = 'customer') {
     const token = getAuthToken(preferredRole);
     if (!token) return { valid: false, reason: 'missing_token' };
-    const res = await sendApiRequest('/api/auth/session', { method: 'GET', timeoutMs: 7000 }, preferredRole);
+    const res = await sendApiRequest('/api/auth/session', { method: 'GET', timeoutMs: 12000 }, preferredRole);
     if (!res) {
-      // Offline / unreachable: only accept syntactically valid signed token locally
+      // Offline / cold-start: accept syntactically valid signed token locally so returning users stay logged in
       return { valid: token.includes('.'), offline: true };
     }
     if (res.status === 401 || res.status === 403) {
@@ -783,12 +815,22 @@ const RealtimeBus = (function() {
     try {
       const data = await res.json();
       if (data && data.success && data.session) {
+        if (data.refreshedToken) {
+          setAuthToken(preferredRole, data.refreshedToken);
+        }
         if (preferredRole === 'customer' && data.user) {
           writeJsonStorage(STORAGE_KEY_CURRENT_USER, { ...data.user, isLoggedIn: true });
         } else if (preferredRole === 'captain' && data.captain) {
           setCurrentCaptain(data.captain);
         }
-        return { valid: true, session: data.session, user: data.user, captain: data.captain, restaurant: data.restaurant };
+        return {
+          valid: true,
+          session: data.session,
+          user: data.user,
+          captain: data.captain,
+          restaurant: data.restaurant,
+          ownedRestaurants: data.ownedRestaurants
+        };
       }
     } catch (e) {}
     return { valid: token.includes('.') };
@@ -882,6 +924,17 @@ const RealtimeBus = (function() {
     return getRegisteredCustomers().find(c => c.phone === cleanPhone) || null;
   }
 
+  function getLastPortal() {
+    try { return localStorage.getItem('kodadeats_last_portal') || ''; } catch (e) { return ''; }
+  }
+
+  function setLastPortal(portal = '') {
+    try {
+      if (portal) localStorage.setItem('kodadeats_last_portal', portal);
+      else localStorage.removeItem('kodadeats_last_portal');
+    } catch (e) {}
+  }
+
   function saveCustomerProfile(profile) {
     if (!profile || !profile.phone) return null;
     const cleanPhone = profile.phone.replace(/\D/g, '').slice(-10);
@@ -901,6 +954,19 @@ const RealtimeBus = (function() {
     else customers.push(fullProfile);
     writeJsonStorage(STORAGE_KEY_CUSTOMERS, customers);
     setCurrentUser(fullProfile);
+    if (getAuthToken('customer')) {
+      apiJson('/api/auth/customer-profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: fullProfile.name,
+          address: fullProfile.address,
+          landmark: fullProfile.landmark,
+          email: fullProfile.email
+        }),
+        timeoutMs: 15000
+      }, 'customer').catch(() => {});
+    }
     return fullProfile;
   }
 
@@ -929,6 +995,10 @@ const RealtimeBus = (function() {
       else list.push(res.data);
       saveCaptains(list);
       return res.data;
+    }
+
+    if (res && !res.offline) {
+      return { error: true, status: res.status, message: res.message || 'Could not save captain.' };
     }
 
     // Fallback offline registration
@@ -1014,6 +1084,7 @@ const RealtimeBus = (function() {
     try {
       sessionStorage.removeItem('kodadeats_tab_captain_id');
       localStorage.removeItem(STORAGE_KEY_CURRENT_CAPTAIN);
+      localStorage.removeItem(STORAGE_KEY_ORDERS);
       setAuthToken('captain', '');
       emit('CAPTAIN_LOGGED_OUT', null);
     } catch (e) {}
@@ -1216,6 +1287,16 @@ const RealtimeBus = (function() {
   async function saveRestaurantAsync(data) {
     const saved = saveRestaurant(data);
     const res = await saved._syncPromise;
+    if (res && !res.success && !res.offline) {
+      try {
+        const overrides = readJsonStorage(STORAGE_KEY_REST_OVERRIDES, {});
+        if (overrides[saved.id]) {
+          delete overrides[saved.id];
+          writeJsonStorage(STORAGE_KEY_REST_OVERRIDES, overrides);
+        }
+        syncCloudCatalog();
+      } catch (e) {}
+    }
     return { restaurant: saved, cloud: res };
   }
 
@@ -1638,32 +1719,37 @@ const RealtimeBus = (function() {
       .then(res => (res && res.ok && res.json) ? res.json() : null)
       .then(data => {
         if (data && data.success && Array.isArray(data.data)) {
-          const localOrders = getAllOrders();
-          let changed = false;
-          data.data.forEach(cloudOrder => {
-            const idx = localOrders.findIndex(o => o.id === cloudOrder.id);
-            if (idx === -1) {
-              localOrders.unshift(cloudOrder);
-              changed = true;
+          const prevOrders = getAllOrders();
+          const prevById = new Map(prevOrders.map(o => [o.id, o]));
+          const serverIds = new Set(data.data.map(o => o.id));
+          const mergedCloud = data.data.map(cloudOrder => {
+            const prev = prevById.get(cloudOrder.id);
+            if (!prev) {
               const ageMs = cloudOrder.createdAt ? (Date.now() - new Date(cloudOrder.createdAt).getTime()) : 0;
               if (cloudOrder.status === 'PLACED' && ageMs < 30 * 60 * 1000) {
                 emit('ORDER_PLACED', cloudOrder);
               } else {
                 emit('ORDER_UPDATED', cloudOrder);
               }
-            } else if (
-              localOrders[idx].status !== cloudOrder.status ||
-              JSON.stringify(localOrders[idx].captain) !== JSON.stringify(cloudOrder.captain) ||
-              localOrders[idx].paymentStatus !== cloudOrder.paymentStatus
-            ) {
-              localOrders[idx] = { ...localOrders[idx], ...cloudOrder };
-              changed = true;
-              emit('ORDER_UPDATED', localOrders[idx]);
-              emit(cloudOrder.status, localOrders[idx]);
-              if (cloudOrder.status === 'DELIVERED') emit('ORDER_DELIVERED', localOrders[idx]);
+              return cloudOrder;
             }
+            if (
+              prev.status !== cloudOrder.status ||
+              JSON.stringify(prev.captain) !== JSON.stringify(cloudOrder.captain) ||
+              prev.paymentStatus !== cloudOrder.paymentStatus
+            ) {
+              const nextOrder = { ...prev, ...cloudOrder };
+              emit('ORDER_UPDATED', nextOrder);
+              emit(cloudOrder.status, nextOrder);
+              if (cloudOrder.status === 'DELIVERED') emit('ORDER_DELIVERED', nextOrder);
+              return nextOrder;
+            }
+            return { ...prev, ...cloudOrder };
           });
-          if (changed) saveAllOrders(localOrders);
+          // Replace local cache strictly with server's scoped list for this role/kitchen
+          if (JSON.stringify(prevOrders) !== JSON.stringify(mergedCloud) || prevOrders.some(o => !serverIds.has(o.id))) {
+            saveAllOrders(mergedCloud);
+          }
         }
       })
       .catch(() => {});
@@ -1989,8 +2075,11 @@ Delivery Fee: ₹${order.deliveryFee}
     generateOtp,
     verifyOtp,
     loginWithPartnerPin,
+    selectKitchenAccount,
     verifySession,
     clearRoleSession,
+    getLastPortal,
+    setLastPortal,
     listenForWebOtp,
     showOtpBanner,
     adminLogin,
