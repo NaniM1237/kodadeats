@@ -3,16 +3,20 @@
  * Never caches /api/, /socket.io/, or private portals
  */
 
-const CACHE_NAME = 'kodadeats-v15';
+const CACHE_NAME = 'kodadeats-v16';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './captain.html',
   './restaurant.html',
+  './install.html',
   './privacy.html',
   './data.js',
   './realtime-sync.js',
+  './qr-engine.js',
   './manifest.json',
+  './eat-in-install-qr.png',
+  './eat-in-qr-poster.png',
   './icon-192.png?v=15',
   './icon-512.png?v=15',
   './eat-in-mark.png?v=15',

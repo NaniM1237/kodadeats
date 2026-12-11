@@ -768,6 +768,67 @@
           </div>
         </div>
       </div>
+
+      <!-- Official App Install QR Studio & PhonePe Indus Appstore Config -->
+      <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-4 text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h4 class="font-black text-sm text-slate-900 flex items-center gap-2">
+              <span>📲</span><span>App Install QR Studio & PhonePe Indus Appstore Link</span>
+            </h4>
+            <p class="text-[11px] text-slate-500">Print QR standees for restaurants, delivery bags & flyers — one scan installs Eat.in easily.</p>
+          </div>
+          <a href="/install" target="_blank" class="bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 font-black px-3 py-1.5 rounded-xl text-[11px] shrink-0 text-center">
+            Preview /install Page ↗
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+          <div class="md:col-span-7 space-y-3">
+            <div>
+              <label for="settingStoreDownloadUrl" class="font-bold text-slate-700 block mb-1">PhonePe Indus Appstore Listing URL (Optional — Leave blank for 1-Tap PWA Install):</label>
+              <input id="settingStoreDownloadUrl" type="url" oninput="renderAdminQrStudio()" placeholder="https://www.indusappstore.com/apps/food-and-drink/eat-in-kodad/in.eat.kodad" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-mono text-[11px] font-bold">
+              <p class="text-[10px] text-slate-400 mt-1">Once approved on PhonePe Indus Appstore, paste your store link here and click <b>Save & Broadcast Settings</b>. The <code>/install</code> page will automatically show a PhonePe Indus Store download button.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="adminQrTargetSelect" class="font-bold text-slate-700 block mb-1">QR Target Portal:</label>
+                <select id="adminQrTargetSelect" onchange="renderAdminQrStudio()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold">
+                  <option value="install">🌟 Universal Install Page (/install)</option>
+                  <option value="store">🏪 PhonePe Indus Appstore Link (if saved)</option>
+                  <option value="customer">🛍️ Customer App Direct (/)</option>
+                  <option value="restaurant">🍳 Kitchen Owner Portal (/restaurant)</option>
+                  <option value="captain">🛵 Captain Rider Portal (/captain)</option>
+                </select>
+              </div>
+              <div>
+                <label class="font-bold text-slate-700 block mb-1">Encoded QR URL:</label>
+                <input id="adminQrResolvedUrl" type="text" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 font-mono text-[11px] text-slate-600">
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="downloadAdminStudioQrPng()" class="bg-slate-900 hover:bg-slate-800 text-white font-black px-3.5 py-2.5 rounded-xl shadow-xs">
+                ⬇ Download QR (.png)
+              </button>
+              <a href="/eat-in-qr-poster.png" download="eat-in-qr-poster.png" class="bg-orange-600 hover:bg-orange-700 text-white font-black px-3.5 py-2.5 rounded-xl shadow-xs inline-flex items-center gap-1">
+                <span>🖼</span><span>Download Poster (.png)</span>
+              </a>
+              <button type="button" onclick="printAdminQrStandee()" class="bg-blue-600 hover:bg-blue-700 text-white font-black px-3.5 py-2.5 rounded-xl shadow-xs">
+                🖨 Print Standee
+              </button>
+            </div>
+          </div>
+
+          <div class="md:col-span-5 flex flex-col items-center justify-center bg-orange-50/70 border border-orange-200 rounded-3xl p-4 space-y-2">
+            <div class="bg-white p-2.5 rounded-2xl border border-orange-200 shadow-sm">
+              <canvas id="adminQrStudioCanvas" class="w-44 h-44 rounded-lg"></canvas>
+            </div>
+            <span class="text-[10px] font-black uppercase tracking-wider text-orange-800">ISO-18004 Verified High-Contrast QR</span>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -1160,6 +1221,7 @@
 
   <script src="/data.js?v=5.3" onerror="window.__dataErr=true"></script>
   <script src="/realtime-sync.js?v=5.3" onerror="window.__busErr=true"></script>
+  <script src="/qr-engine.js?v=16" onerror="window.__qrErr=true"></script>
   <script>
     const esc = (s) => (window.RealtimeBus && RealtimeBus.escapeHtml) ? RealtimeBus.escapeHtml(s) : String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     let currentAssignOrderId = null;
@@ -2496,6 +2558,9 @@
       document.getElementById('settingGpayPreview').src = upi.gpayQrImage || 'upi-gpay-qr.jpg';
       document.getElementById('settingPhonepeUrl').value = upi.phonePeQrImage || 'upi-phonepe-qr.jpg';
       document.getElementById('settingPhonepePreview').src = upi.phonePeQrImage || 'upi-phonepe-qr.jpg';
+      const storeInput = document.getElementById('settingStoreDownloadUrl');
+      if (storeInput) storeInput.value = s.storeDownloadUrl || '';
+      if (typeof renderAdminQrStudio === 'function') renderAdminQrStudio();
     }
 
     async function saveAndBroadcastSettings() {
@@ -2505,6 +2570,7 @@
         captainPayout: Number(document.getElementById('settingCaptainPayout').value) || 30,
         minOrderValue: Number(document.getElementById('settingMinOrderValue').value) || 0,
         isServiceActive: document.getElementById('settingServiceActive').value === 'true',
+        storeDownloadUrl: (document.getElementById('settingStoreDownloadUrl')?.value || '').trim(),
         helplinePrimary: document.getElementById('settingHelpline1').value.trim(),
         helplineSecondary: document.getElementById('settingHelpline2').value.trim(),
         announcement: {
@@ -3006,6 +3072,71 @@
       } catch (e) {
         alert(summary);
       }
+    }
+
+    function getAdminQrTargetUrl() {
+      const baseOrigin = /^https?:/i.test(window.location.origin) ? window.location.origin : 'https://kodadeats-2.onrender.com';
+      const mode = document.getElementById('adminQrTargetSelect')?.value || 'install';
+      const customStore = (document.getElementById('settingStoreDownloadUrl')?.value || '').trim();
+      if (mode === 'store' && /^https?:\/\//i.test(customStore)) return customStore;
+      if (mode === 'customer') return baseOrigin + '/';
+      if (mode === 'restaurant') return baseOrigin + '/restaurant';
+      if (mode === 'captain') return baseOrigin + '/captain';
+      return baseOrigin + '/install';
+    }
+
+    function renderAdminQrStudio() {
+      const canvas = document.getElementById('adminQrStudioCanvas');
+      const outUrl = document.getElementById('adminQrResolvedUrl');
+      if (!canvas) return;
+      const targetUrl = getAdminQrTargetUrl();
+      if (outUrl) outUrl.value = targetUrl;
+      if (typeof EatInQR !== 'undefined') {
+        try {
+          EatInQR.renderToCanvas(canvas, targetUrl, { size: 520, quietZone: 4 });
+        } catch (err) {
+          console.warn('Admin QR studio encode error:', err);
+        }
+      }
+    }
+
+    function downloadAdminStudioQrPng() {
+      renderAdminQrStudio();
+      const canvas = document.getElementById('adminQrStudioCanvas');
+      if (!canvas) return;
+      const mode = document.getElementById('adminQrTargetSelect')?.value || 'install';
+      const link = document.createElement('a');
+      link.download = `eat-in-${mode}-qr.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('Downloaded crisp QR PNG!');
+    }
+
+    function printAdminQrStandee() {
+      renderAdminQrStudio();
+      const canvas = document.getElementById('adminQrStudioCanvas');
+      const qrDataUrl = canvas ? canvas.toDataURL('image/png') : '/eat-in-install-qr.png';
+      const targetUrl = getAdminQrTargetUrl();
+      const win = window.open('', '_blank', 'width=520,height=720');
+      if (!win) {
+        showToast('Allow popups to print QR standee', '⚠️');
+        return;
+      }
+      win.document.write(
+        '<!DOCTYPE html><html><head><title>Eat.in QR Standee</title></head>' +
+        '<body style="margin:0;padding:24px;font-family:sans-serif;text-align:center;background:#fff7ed;color:#0f172a;">' +
+        '<div style="max-width:420px;margin:0 auto;background:#fff;border:3px solid #ff5c00;border-radius:24px;overflow:hidden;">' +
+        '<div style="background:#ff5c00;color:#fff;padding:18px 16px;">' +
+        '<div style="font-size:28px;font-weight:900;letter-spacing:-0.5px;">Eat.in Kodad</div>' +
+        '<div style="font-size:13px;font-weight:700;opacity:0.95;">Scan Camera to Install App</div>' +
+        '</div>' +
+        '<div style="padding:24px;">' +
+        '<img src="' + qrDataUrl + '" style="width:280px;height:280px;display:block;margin:0 auto;" alt="Eat.in QR"/>' +
+        '<p style="font-size:13px;font-weight:800;margin:14px 0 4px;">Customers • Kitchens • Delivery Riders</p>' +
+        '<p style="font-size:11px;font-family:monospace;color:#475569;word-break:break-all;margin:0;">' + esc(targetUrl) + '</p>' +
+        '</div></div><script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>'
+      );
+      win.document.close();
     }
   </script>
 </body>

@@ -63,6 +63,7 @@ const DEFAULT_TOWN_SETTINGS = {
   minOrderValue: 99,
   townName: 'Kodad',
   isServiceActive: true,
+  storeDownloadUrl: process.env.INDUS_STORE_URL || '',
   announcement: {
     enabled: false,
     text: '⚡ Fast delivery active across all Kodad landmarks!',
@@ -368,6 +369,33 @@ app.get('/privacy', (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.sendFile(path.join(__dirname, 'privacy.html'));
 });
+app.get('/install', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.sendFile(path.join(__dirname, 'install.html'));
+});
+app.get('/install.html', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.sendFile(path.join(__dirname, 'install.html'));
+});
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const pkg = (process.env.ANDROID_PACKAGE_NAME || 'in.eat.kodad').trim();
+  const rawPrints = (process.env.ANDROID_SHA256_FINGERPRINTS || '')
+    .split(',')
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  if (rawPrints.length === 0) {
+    return res.json([]);
+  }
+  res.json([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {
+      namespace: 'android_app',
+      package_name: pkg,
+      sha256_cert_fingerprints: rawPrints
+    }
+  }]);
+});
 
 // Explicit Static Asset Routes
 app.get('/data.js', (req, res) => {
@@ -377,6 +405,10 @@ app.get('/data.js', (req, res) => {
 app.get('/realtime-sync.js', (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.type('application/javascript').sendFile(path.join(__dirname, 'realtime-sync.js'));
+});
+app.get('/qr-engine.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.type('application/javascript').sendFile(path.join(__dirname, 'qr-engine.js'));
 });
 app.get('/manifest.json', (req, res) => {
   res.type('application/json').sendFile(path.join(__dirname, 'manifest.json'));
@@ -393,6 +425,12 @@ app.get('/icon-192.png', (req, res) => {
 });
 app.get('/icon-512.png', (req, res) => {
   res.type('image/png').sendFile(path.join(__dirname, 'icon-512.png'));
+});
+app.get('/eat-in-install-qr.png', (req, res) => {
+  res.type('image/png').sendFile(path.join(__dirname, 'eat-in-install-qr.png'));
+});
+app.get('/eat-in-qr-poster.png', (req, res) => {
+  res.type('image/png').sendFile(path.join(__dirname, 'eat-in-qr-poster.png'));
 });
 app.get('/upi-gpay-qr.jpg', (req, res) => {
   res.type('image/jpeg').sendFile(path.join(__dirname, 'upi-gpay-qr.jpg'));

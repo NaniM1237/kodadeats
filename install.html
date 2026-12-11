@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Install Eat.in App — Kodad Food Delivery</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#FF5C00">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png?v=16">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=16">
+  <link rel="apple-touch-icon" href="/icon-192.png?v=16">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-orange-50 via-white to-slate-50 text-slate-900 min-h-screen antialiased pb-12">
+
+  <!-- Brand Header -->
+  <header class="bg-[#FF5C00] text-white px-4 pt-6 pb-10 shadow-lg">
+    <div class="max-w-lg mx-auto flex items-center gap-3.5">
+      <div class="w-16 h-16 rounded-2xl bg-white p-1.5 shadow-md shrink-0 flex items-center justify-center">
+        <img src="/icon-192.png?v=16" alt="Eat.in Logo" class="w-full h-full object-contain rounded-xl">
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-black text-2xl tracking-tight">Eat.in</h1>
+          <span class="bg-white/20 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Kodad Official</span>
+        </div>
+        <p class="text-xs text-orange-100 font-semibold mt-0.5">Customers • Kitchen Partners • Delivery Captains</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 -mt-5 space-y-4">
+
+    <!-- Primary Install Action Card -->
+    <section class="bg-white rounded-3xl border border-orange-100 shadow-xl p-5 space-y-4">
+      <div id="installedBanner" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center gap-3">
+        <span class="text-2xl">✅</span>
+        <div>
+          <h2 class="font-black text-xs text-emerald-900">Eat.in App is Running Installed!</h2>
+          <p class="text-[11px] text-emerald-700 font-medium">Choose any portal below to begin.</p>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-1.5 bg-orange-50 text-[#FF5C00] border border-orange-200 px-3 py-1 rounded-full text-[11px] font-black">
+          <span>📲</span><span>1-Tap Install on Android & iPhone</span>
+        </span>
+        <h2 class="text-xl font-black text-slate-900 leading-tight">Install Eat.in App in 10 Seconds</h2>
+        <p class="text-xs text-slate-500 font-medium leading-relaxed">
+          Works for ordering food, managing kitchen orders, and delivering across Kodad. No heavy downloads needed.
+        </p>
+      </div>
+
+      <!-- Optional Official PhonePe Indus Appstore CTA (Shown automatically when configured in Admin) -->
+      <a id="indusStoreCard" href="#" target="_blank" rel="noopener" class="hidden block w-full bg-gradient-to-r from-indigo-700 to-violet-700 hover:from-indigo-800 hover:to-violet-800 text-white rounded-2xl p-4 shadow-md transition active:scale-[0.99]">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-xl">🏪</span>
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-wider text-indigo-200 block">Official Store Listing</span>
+              <span class="font-black text-sm block">Install via PhonePe Indus Appstore</span>
+            </div>
+          </div>
+          <span class="font-black text-lg">➔</span>
+        </div>
+      </a>
+
+      <!-- Instant PWA Install Button -->
+      <button id="pwaInstallBtn" type="button" onclick="triggerInstallApp()" class="w-full bg-[#FF5C00] hover:bg-[#E84E00] text-white font-black text-sm py-3.5 px-4 rounded-2xl shadow-lg shadow-orange-500/25 transition active:scale-95 flex items-center justify-center gap-2">
+        <span>⚡</span>
+        <span id="pwaInstallBtnLabel">Install Eat.in App Now</span>
+      </button>
+
+      <div id="manualGuideBox" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs space-y-2">
+        <p id="manualGuideTitle" class="font-black text-slate-900"></p>
+        <ol id="manualGuideSteps" class="list-decimal list-inside space-y-1 text-slate-600 font-medium text-[11px]"></ol>
+      </div>
+
+      <!-- Quick Platform Steps -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1 text-[11px]">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1">
+          <span class="font-black text-slate-900 block">🤖 Android Phone</span>
+          <p class="text-slate-500 leading-snug">Tap <b>Install Eat.in App</b> above, or Chrome menu <b>⋮ ➔ Install app</b>.</p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1">
+          <span class="font-black text-slate-900 block">🍎 iPhone Safari</span>
+          <p class="text-slate-500 leading-snug">Tap Share <b>⬆</b> at bottom ➔ <b>Add to Home Screen</b>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- All 3 Portals Launcher -->
+    <section class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-3">
+      <h3 class="font-black text-sm text-slate-900 flex items-center gap-2">
+        <span>🚪</span><span>Open Any Eat.in Portal Directly</span>
+      </h3>
+      <div class="space-y-2.5">
+        <a href="/" class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-orange-200 bg-orange-50/70 hover:border-[#FF5C00] transition">
+          <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-[#FF5C00] text-white flex items-center justify-center text-xl shadow-xs">🛍️</span>
+            <div>
+              <span class="font-black text-xs text-slate-900 block">Customer Food App</span>
+              <span class="text-[11px] text-slate-500 font-medium">Order food, tiffins, meat & essentials</span>
+            </div>
+          </div>
+          <span class="font-black text-[#FF5C00]">Open ➔</span>
+        </a>
+
+        <a href="/restaurant" class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-amber-200 bg-amber-50/60 hover:border-amber-600 transition">
+          <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center text-xl shadow-xs">🍳</span>
+            <div>
+              <span class="font-black text-xs text-slate-900 block">Kitchen Owner Portal</span>
+              <span class="text-[11px] text-slate-500 font-medium">Verify via Kitchen OTP/PIN & accept orders</span>
+            </div>
+          </div>
+          <span class="font-black text-amber-700">Open ➔</span>
+        </a>
+
+        <a href="/captain" class="flex items-center justify-between p-3.5 rounded-2xl border-2 border-blue-200 bg-blue-50/60 hover:border-blue-600 transition">
+          <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xl shadow-xs">🛵</span>
+            <div>
+              <span class="font-black text-xs text-slate-900 block">Captain Rider Portal</span>
+              <span class="text-[11px] text-slate-500 font-medium">Go online & earn ₹30+ per Kodad delivery</span>
+            </div>
+          </div>
+          <span class="font-black text-blue-700">Open ➔</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Share / Download Scan QR Card -->
+    <section class="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-3 text-center">
+      <h3 class="font-black text-sm text-slate-900">📷 Share or Print Install QR Code</h3>
+      <p class="text-[11px] text-slate-500 font-medium">Any customer, merchant, or rider can scan this QR using Phone Camera or Google Lens.</p>
+      <div class="inline-block bg-white p-3 rounded-2xl border-2 border-slate-200 shadow-inner">
+        <canvas id="installPageQrCanvas" class="w-48 h-48 mx-auto rounded-lg"></canvas>
+      </div>
+      <p id="installUrlText" class="text-[11px] font-mono font-bold text-slate-600 break-all"></p>
+      <div class="grid grid-cols-2 gap-2.5 pt-1 text-xs">
+        <a href="/eat-in-qr-poster.png" download="eat-in-qr-poster.png" class="bg-slate-900 hover:bg-slate-800 text-white font-black py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5">
+          <span>🖨️</span><span>Download Poster</span>
+        </a>
+        <button type="button" onclick="shareInstallOnWhatsApp()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5">
+          <span>💬</span><span>Share WhatsApp</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Helpline Footer -->
+    <footer class="text-center text-[11px] text-slate-400 font-semibold space-y-1.5 pt-2">
+      <p>
+        Need Help? Call
+        <a id="helpPhone1" href="tel:9640103505" class="text-slate-600 underline font-bold">9640103505</a> •
+        <a id="helpPhone2" href="tel:9182348241" class="text-slate-600 underline font-bold">9182348241</a>
+      </p>
+      <p><a href="/privacy.html" class="underline hover:text-[#FF5C00]">Privacy Policy</a> • Eat.in Kodad</p>
+    </footer>
+  </main>
+
+  <script src="/data.js"></script>
+  <script src="/realtime-sync.js"></script>
+  <script src="/qr-engine.js"></script>
+  <script>
+    let deferredInstallPrompt = null;
+    let activeShareUrl = window.location.origin + '/install';
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const lbl = document.getElementById('pwaInstallBtnLabel');
+      if (lbl) lbl.textContent = '1-Tap Install Eat.in App';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const banner = document.getElementById('installedBanner');
+      if (banner) banner.classList.remove('hidden');
+    });
+
+    async function triggerInstallApp() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+        }
+        return;
+      }
+
+      const guideBox = document.getElementById('manualGuideBox');
+      const titleEl = document.getElementById('manualGuideTitle');
+      const stepsEl = document.getElementById('manualGuideSteps');
+      if (!guideBox || !titleEl || !stepsEl) return;
+
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      guideBox.classList.remove('hidden');
+      if (isIos) {
+        titleEl.textContent = '🍎 Follow these 3 quick steps on iPhone Safari:';
+        stepsEl.innerHTML = [
+          'Open this page in <b>Safari</b> browser.',
+          'Tap the <b>Share (⬆)</b> button at the bottom of your screen.',
+          'Tap <b>Add to Home Screen</b> ➔ <b>Add</b>.'
+        ].map((s) => `<li>${s}</li>`).join('');
+      } else {
+        titleEl.textContent = '🤖 Follow these 3 quick steps on Android Chrome:';
+        stepsEl.innerHTML = [
+          'Tap the <b>3 dots (⋮)</b> menu in the top-right corner of Chrome.',
+          'Select <b>Install app</b> (or <b>Add to Home screen</b>).',
+          'Tap <b>Install</b> — the Eat.in icon will appear on your home screen.'
+        ].map((s) => `<li>${s}</li>`).join('');
+      }
+      guideBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderInstallPageDynamic() {
+      const settings = typeof RealtimeBus !== 'undefined' ? RealtimeBus.getTownSettings() : {};
+      const storeUrl = String(settings.storeDownloadUrl || '').trim();
+      const indusCard = document.getElementById('indusStoreCard');
+      if (indusCard) {
+        if (/^https?:\/\//i.test(storeUrl)) {
+          indusCard.href = storeUrl;
+          indusCard.classList.remove('hidden');
+          activeShareUrl = storeUrl;
+        } else {
+          indusCard.classList.add('hidden');
+          activeShareUrl = window.location.origin + '/install';
+        }
+      }
+
+      if (settings.helplinePrimary) {
+        const h1 = document.getElementById('helpPhone1');
+        if (h1) { h1.href = 'tel:' + settings.helplinePrimary; h1.textContent = settings.helplinePrimary; }
+      }
+      if (settings.helplineSecondary) {
+        const h2 = document.getElementById('helpPhone2');
+        if (h2) { h2.href = 'tel:' + settings.helplineSecondary; h2.textContent = settings.helplineSecondary; }
+      }
+
+      const urlLabel = document.getElementById('installUrlText');
+      if (urlLabel) urlLabel.textContent = activeShareUrl;
+
+      const canvas = document.getElementById('installPageQrCanvas');
+      if (canvas && typeof EatInQR !== 'undefined') {
+        try {
+          EatInQR.renderToCanvas(canvas, activeShareUrl, { size: 420, quietZone: 4 });
+        } catch (err) {
+          console.warn('QR render error:', err);
+        }
+      }
+    }
+
+    function shareInstallOnWhatsApp() {
+      const msg = [
+        '🍽️ *Install Eat.in Kodad App*',
+        'Order hot food, tiffins & essentials across Kodad, or login as a Kitchen Owner / Delivery Captain!',
+        '',
+        '📲 Tap here to install:',
+        activeShareUrl
+      ].join('\n');
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true;
+      if (isStandalone) {
+        document.getElementById('installedBanner')?.classList.remove('hidden');
+      }
+
+      renderInstallPageDynamic();
+      if (typeof RealtimeBus !== 'undefined') {
+        await RealtimeBus.initCloudSync();
+        renderInstallPageDynamic();
+        RealtimeBus.subscribe('town_settings_updated', renderInstallPageDynamic);
+      }
+    });
+  </script>
+</body>
+</html>
